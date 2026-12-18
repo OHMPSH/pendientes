@@ -120,13 +120,32 @@ impl Config {
 /// %APPDATA%\Pendientes (Windows) o ~/.config/pendientes (Linux).
 pub fn carpeta_config() -> PathBuf {
     directories::ProjectDirs::from("", "", "Pendientes")
-        .map(|d| d.config_dir().to_path_buf())
+        .map(|d| sin_subcarpeta(d.config_dir()))
         .unwrap_or_else(|| PathBuf::from("."))
 }
 
 /// %LOCALAPPDATA%\Pendientes (Windows) o ~/.local/share/pendientes (Linux).
 pub fn carpeta_datos() -> PathBuf {
     directories::ProjectDirs::from("", "", "Pendientes")
-        .map(|d| d.data_local_dir().to_path_buf())
+        .map(|d| sin_subcarpeta(d.data_local_dir()))
         .unwrap_or_else(|| PathBuf::from("."))
+}
+
+/// En Windows `directories` agrega `\config` o `\data` al final; se quita para que
+/// todo quede directamente en `...\Pendientes`, como dice la documentación.
+fn sin_subcarpeta(ruta: &Path) -> PathBuf {
+    if cfg!(windows) {
+        ruta.parent().unwrap_or(ruta).to_path_buf()
+    } else {
+        ruta.to_path_buf()
+    }
+}
+
+#[cfg(all(test, windows))]
+mod pruebas {
+    #[test]
+    fn carpetas_terminan_en_pendientes() {
+        assert!(super::carpeta_config().ends_with("Pendientes"));
+        assert!(super::carpeta_datos().ends_with("Pendientes"));
+    }
 }
