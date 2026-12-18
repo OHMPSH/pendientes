@@ -12,7 +12,12 @@ muchísimo mayores de lo que usa Pendientes.
    - Nombre de la app: `Pendientes`; correo de asistencia: el tuyo.
    - Público: **Externo**.
    - Datos de contacto: tu correo. Acepta y **Crear**.
-5. En **Público** presiona **Publicar app** → Confirmar. (Así el permiso no caduca cada 7 días.)
+5. Google exige página de inicio y política de privacidad para publicar. Se publican gratis en
+   GitHub Pages (repositorio público aparte, solo con esas dos páginas):
+   `powershell -ExecutionPolicy Bypass -File despliegue\privacidad\publicar.ps1`.
+   En **Marca** pon la página de inicio `https://<usuario>.github.io/pendientes-privacidad/`,
+   la política `…/privacidad.html` y el dominio autorizado `<usuario>.github.io` → **Guardar**.
+   Luego en **Público** presiona **Publicar app** → Confirmar. (Así el permiso no caduca cada 7 días.)
 6. En **Clientes** → **Crear cliente** → Tipo **App de escritorio** → nombre `motor` → **Crear**.
    Copia el **ID de cliente** y el **Secreto del cliente**.
 7. Pégalos en tu `config.toml` (`%APPDATA%\Pendientes\config.toml`):
