@@ -39,7 +39,7 @@
 <div class="pagina">
   <Encabezado
     titulo="Por revisar"
-    subtitulo="Correos que no pude ligar solo a una vacante. Elige la fila correcta o descártalos."
+    subtitulo="Correos de postulaciones que no pude ligar solos a una vacante. Elige la fila correcta o descártalos."
   />
 
   <p class="aviso" role="status">{aviso}</p>
@@ -70,7 +70,7 @@
   .aviso {
     min-height: 1.45em;
     margin: calc(-1 * var(--esp-3)) 0 var(--esp-3);
-    color: var(--estado-finalista);
+    color: var(--exito);
     font-size: var(--t-s);
   }
   .vacio {

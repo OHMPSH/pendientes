@@ -1,0 +1,271 @@
+<script lang="ts">
+  import Boton from "../componentes/Boton.svelte";
+  import * as api from "../lib/api";
+  import { COLOR_CALENDARIO } from "../lib/navegacion";
+  import { diaLocal, horaDe, relativa } from "../lib/texto";
+  import type { Evento } from "../lib/tipos";
+
+  let { vista }: { vista: string } = $props();
+
+  let eventos: Evento[] = $state([]);
+  api.eventos().then((e) => (eventos = [...e].sort((a, b) => a.inicio.localeCompare(b.inicio))));
+
+  const hoy = diaLocal();
+  let mes = $state(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+  let elegido = $state(hoy);
+
+  const visibles = $derived(eventos.filter((e) => vista === "todos" || e.calendario === vista));
+  const titulo = $derived(
+    new Intl.DateTimeFormat("es-MX", { month: "long", year: "numeric" }).format(mes).replace(/^./, (c) => c.toUpperCase()),
+  );
+  const SEMANA = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
+
+  /** 6 semanas que empiezan en lunes y contienen el mes. */
+  const dias = $derived.by(() => {
+    const inicio = new Date(mes);
+    inicio.setDate(1 - ((mes.getDay() + 6) % 7));
+    return Array.from({ length: 42 }, (_, i) => {
+      const d = new Date(inicio);
+      d.setDate(inicio.getDate() + i);
+      const dia = diaLocal(d);
+      return {
+        dia,
+        numero: d.getDate(),
+        delMes: d.getMonth() === mes.getMonth(),
+        eventos: visibles.filter((e) => diaLocal(new Date(e.inicio)) === dia),
+      };
+    });
+  });
+  const delDia = $derived(visibles.filter((e) => diaLocal(new Date(e.inicio)) === elegido));
+  const proximos = $derived(visibles.filter((e) => diaLocal(new Date(e.inicio)) >= hoy).slice(0, 6));
+  const nombreDia = $derived(
+    new Intl.DateTimeFormat("es-MX", { weekday: "long", day: "numeric", month: "long" })
+      .format(new Date(`${elegido}T12:00:00`))
+      .replace(/^./, (c) => c.toUpperCase()),
+  );
+
+  function mover(n: number) {
+    mes = new Date(mes.getFullYear(), mes.getMonth() + n, 1);
+  }
+  function irHoy() {
+    mes = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+    elegido = hoy;
+  }
+</script>
+
+<div class="contenedor">
+  <section class="mes">
+    <header>
+      <h1>{titulo}</h1>
+      <div class="nav">
+        <Boton tipo="sutil" onclick={irHoy}>Hoy</Boton>
+        <Boton icono="izquierda" titulo="Mes anterior" onclick={() => mover(-1)} />
+        <Boton icono="derecha" titulo="Mes siguiente" onclick={() => mover(1)} />
+      </div>
+    </header>
+
+    <div class="rejilla vidrio" role="grid" aria-label={titulo}>
+      {#each SEMANA as s (s)}<span class="cabeza" role="columnheader">{s}</span>{/each}
+      {#each dias as d (d.dia)}
+        <button
+          class="dia"
+          class:fuera={!d.delMes}
+          class:hoy={d.dia === hoy}
+          class:elegido={d.dia === elegido}
+          role="gridcell"
+          aria-selected={d.dia === elegido}
+          aria-label="{d.numero}, {d.eventos.length} eventos"
+          onclick={() => (elegido = d.dia)}
+        >
+          <span class="numero">{d.numero}</span>
+          {#each d.eventos.slice(0, 2) as e (e.id)}
+            <span class="evento" style:--c={COLOR_CALENDARIO[e.calendario]}>{e.titulo}</span>
+          {/each}
+          {#if d.eventos.length > 2}<span class="mas">{d.eventos.length - 2} más</span>{/if}
+        </button>
+      {/each}
+    </div>
+  </section>
+
+  <aside>
+    <h2>{nombreDia}</h2>
+    {#if delDia.length === 0}
+      <p class="vacio">Día libre.</p>
+    {:else}
+      <ul>
+        {#each delDia as e (e.id)}
+          <li class="vidrio" style:--c={COLOR_CALENDARIO[e.calendario]}>
+            <span class="titulo">{e.titulo}</span>
+            <span class="detalle">{horaDe(e.inicio)} a {horaDe(e.fin)}{e.lugar ? `, ${e.lugar}` : ""}</span>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+
+    <h2 class="segundo">Próximos</h2>
+    <ul class="proximos">
+      {#each proximos as e (e.id)}
+        <li style:--c={COLOR_CALENDARIO[e.calendario]}>
+          <span class="titulo">{e.titulo}</span>
+          <span class="detalle">{relativa(e.inicio)}</span>
+        </li>
+      {/each}
+    </ul>
+    <p class="nota">Los eventos reales llegarán desde tus calendarios en la Fase 4.</p>
+  </aside>
+</div>
+
+<style>
+  .contenedor {
+    display: flex;
+    height: 100%;
+  }
+  .mes {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    padding: var(--esp-6) var(--esp-5) var(--esp-5) var(--esp-6);
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: var(--esp-4);
+  }
+  h1 {
+    font-family: var(--letra-display);
+    font-size: var(--t-2xl);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  .nav {
+    display: flex;
+    gap: var(--esp-1);
+  }
+  .rejilla {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    grid-template-rows: auto repeat(6, 1fr);
+    flex: 1;
+    min-height: 480px;
+    overflow: hidden;
+  }
+  .cabeza {
+    padding: var(--esp-2) var(--esp-3);
+    color: var(--texto-3);
+    font-size: var(--t-s);
+    font-weight: 600;
+  }
+  .dia {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    padding: var(--esp-2);
+    border: 0;
+    border-top: 1px solid var(--borde);
+    border-left: 1px solid var(--borde);
+    background: none;
+    text-align: left;
+    transition: background var(--rapido) var(--curva);
+  }
+  .dia:nth-child(7n + 1) {
+    border-left: 0;
+  }
+  .dia:hover {
+    background: var(--superficie);
+  }
+  .dia.elegido {
+    background: var(--superficie-2);
+  }
+  .fuera .numero {
+    color: var(--texto-3);
+    opacity: 0.6;
+  }
+  .numero {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    font-size: var(--t-s);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .hoy .numero {
+    background: var(--tinte);
+    color: #0b0d1a;
+  }
+  .evento {
+    padding: 1px 6px;
+    border-left: 3px solid var(--c);
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--c) 18%, transparent);
+    font-size: var(--t-xs);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .mas {
+    padding-left: 6px;
+    color: var(--texto-3);
+    font-size: var(--t-xs);
+  }
+  aside {
+    flex: none;
+    width: 300px;
+    padding: var(--esp-6) var(--esp-5);
+    overflow-y: auto;
+    border-left: 1px solid var(--borde);
+    background: rgba(12, 14, 28, 0.35);
+  }
+  h2 {
+    margin-bottom: var(--esp-3);
+    font-size: var(--t-l);
+  }
+  .segundo {
+    margin-top: var(--esp-6);
+  }
+  ul {
+    display: flex;
+    flex-direction: column;
+    gap: var(--esp-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  li {
+    display: flex;
+    flex-direction: column;
+    padding: var(--esp-3);
+    border-left: 3px solid var(--c);
+  }
+  .proximos li {
+    padding: var(--esp-1) var(--esp-3);
+  }
+  .titulo {
+    font-weight: 500;
+  }
+  .detalle {
+    color: var(--texto-2);
+    font-size: var(--t-s);
+  }
+  .vacio,
+  .nota {
+    color: var(--texto-2);
+  }
+  .nota {
+    margin-top: var(--esp-5);
+    color: var(--texto-3);
+    font-size: var(--t-xs);
+  }
+  @media (max-width: 1150px) {
+    aside {
+      display: none;
+    }
+    .mes {
+      padding: var(--esp-5);
+    }
+  }
+</style>

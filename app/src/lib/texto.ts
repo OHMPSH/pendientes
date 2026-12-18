@@ -16,7 +16,7 @@ export const larga = (d: Date) => {
 };
 export const horaDe = (iso: string) => hora.format(new Date(iso));
 
-/** "hoy", "ayer", "hace 3 días" o la fecha corta. */
+/** "hoy", "ayer", "hace 3 días", "mañana", "en 3 días" o la fecha corta. */
 export function relativa(iso: string): string {
   const d = new Date(iso);
   const hoy = new Date();
@@ -24,6 +24,9 @@ export function relativa(iso: string): string {
     (new Date(hoy.toDateString()).getTime() - new Date(d.toDateString()).getTime()) / 86_400_000,
   );
   if (dias === 0) return `hoy a las ${horaDe(iso)}`;
+  if (dias === -1) return `mañana a las ${horaDe(iso)}`;
+  if (dias < 0 && dias > -7) return `en ${-dias} días`;
+  if (dias < 0) return corta(iso);
   if (dias === 1) return "ayer";
   if (dias < 7) return `hace ${dias} días`;
   return corta(iso);
@@ -38,4 +41,29 @@ export function diasHasta(dia: string): number {
 export function saludo(d = new Date()): string {
   const h = d.getHours();
   return h < 12 ? "Buenos días" : h < 19 ? "Buenas tardes" : "Buenas noches";
+}
+
+const pesos = new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 });
+export const dinero = (n: number) => pesos.format(n);
+
+/** Fecha local AAAA-MM-DD (sin el corrimiento de zona de toISOString). */
+export function diaLocal(d = new Date()): string {
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+/** Si el texto es una fecha AAAA-MM-DD la muestra como "22 dic"; si no, lo deja igual. */
+export function valorLegible(v: string): string {
+  return /^\d{4}-\d{2}-\d{2}$/.test(v) ? corta(`${v}T12:00:00`) : v;
+}
+
+/** "Hoy", "Mañana", "Venció ayer", "En 3 días" para una fecha límite. */
+export function cuandoVence(dia: string): { texto: string; tarde: boolean } {
+  const d = diasHasta(dia);
+  if (d < -1) return { texto: `Venció hace ${-d} días`, tarde: true };
+  if (d === -1) return { texto: "Venció ayer", tarde: true };
+  if (d === 0) return { texto: "Hoy", tarde: true };
+  if (d === 1) return { texto: "Mañana", tarde: false };
+  if (d < 7) return { texto: `En ${d} días`, tarde: false };
+  return { texto: corta(`${dia}T12:00:00`), tarde: false };
 }

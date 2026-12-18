@@ -7,6 +7,7 @@
   let a: Ajustes | null = $state(null);
   let revisando = $state(false);
   let mensaje = $state("");
+  let mensajeCuenta = $state("");
   api.ajustes().then((x) => (a = { ...x }));
 
   async function revisar() {
@@ -27,8 +28,28 @@
     <Encabezado titulo="Ajustes" />
 
     <section>
-      <h2>Correo</h2>
-      <div class="grupo">
+      <h2>Cuentas de correo</h2>
+      <div class="grupo vidrio">
+        {#each a.cuentas as c (c.id)}
+          <div class="fila">
+            <div class="cuenta">
+              <span class="inicial" style:background={c.color}>{c.nombre[0]}</span>
+              <div><span class="nombre">{c.nombre}</span><span class="ayuda">{c.correo}</span></div>
+            </div>
+            <span class="conectada">Conectada, solo lectura</span>
+          </div>
+        {/each}
+        <div class="fila">
+          <div><span class="nombre">Conectar otra cuenta de Gmail</span><span class="ayuda">Se abre el inicio de sesión de Google en tu navegador.</span></div>
+          <Boton icono="mas" onclick={() => (mensajeCuenta = "Esto quedará listo cuando la app se conecte al motor.")}>Conectar</Boton>
+        </div>
+      </div>
+      <p class="mensaje" role="status">{mensajeCuenta}</p>
+    </section>
+
+    <section>
+      <h2>Revisión</h2>
+      <div class="grupo vidrio">
         <div class="fila">
           <div><span class="nombre">Revisar ahora</span><span class="ayuda">El motor también revisa solo cada hora, de 7:00 a 23:00.</span></div>
           <Boton icono="recargar" deshabilitado={revisando} onclick={revisar}>{revisando ? "Revisando…" : "Revisar ahora"}</Boton>
@@ -39,7 +60,7 @@
 
     <section>
       <h2>Excel</h2>
-      <div class="grupo">
+      <div class="grupo vidrio">
         <div class="fila">
           <div><span class="nombre">Archivo</span><span class="ayuda ruta">{a.rutaExcel}</span></div>
           <Boton icono="excel" onclick={() => api.abrirExcel()}>Abrir Excel</Boton>
@@ -49,7 +70,7 @@
 
     <section>
       <h2>Resumen y avisos</h2>
-      <div class="grupo">
+      <div class="grupo vidrio">
         <label class="fila">
           <div><span class="nombre">Abrir el resumen del día a las</span><span class="ayuda">La app se abre sola en Inicio a esta hora.</span></div>
           <input type="time" bind:value={a.horaResumen} onchange={guardar} />
@@ -65,7 +86,7 @@
 
     <section>
       <h2>Sistema</h2>
-      <div class="grupo">
+      <div class="grupo vidrio">
         <label class="fila">
           <div><span class="nombre">Abrir Pendientes al iniciar Windows</span><span class="ayuda">Arranca en la bandeja, sin abrir la ventana.</span></div>
           <input class="interruptor" type="checkbox" role="switch" bind:checked={a.arranqueWindows} onchange={guardar} />
@@ -89,10 +110,29 @@
     font-size: var(--t-s);
     font-weight: 600;
   }
-  .grupo {
-    border: 1px solid var(--borde);
-    border-radius: var(--radio-panel);
-    background: var(--superficie);
+  .cuenta {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center;
+    gap: var(--esp-3);
+  }
+  .cuenta div {
+    display: flex;
+    flex-direction: column;
+  }
+  .inicial {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    color: #0b0d1a;
+    font-weight: 700;
+  }
+  .conectada {
+    color: var(--exito);
+    font-size: var(--t-s);
   }
   .fila {
     display: flex;
@@ -128,7 +168,7 @@
     padding: 0 var(--esp-2);
     border: 1px solid var(--borde);
     border-radius: var(--radio-control);
-    background: var(--superficie-2);
+    background: rgba(0, 0, 0, 0.22);
   }
   .interruptor {
     appearance: none;
@@ -155,7 +195,7 @@
     transition: transform var(--medio) var(--curva);
   }
   .interruptor:checked {
-    background: var(--acento);
+    background: var(--exito);
   }
   .interruptor:checked::after {
     transform: translateX(18px);
@@ -163,7 +203,7 @@
   .mensaje {
     min-height: 1.45em;
     margin: var(--esp-2) 0 0 var(--esp-1);
-    color: var(--estado-finalista);
+    color: var(--exito);
     font-size: var(--t-s);
   }
 </style>

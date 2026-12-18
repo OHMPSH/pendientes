@@ -1,0 +1,30 @@
+/* Tema único: oscuro. Capas de vidrio translúcido sobre un fondo de degradado.
+   Los nombres de variables se conservan para que todos los componentes los usen. */
+:root {
+  color-scheme: dark;
+  --fondo: #090b16;
+  --vidrio: rgba(22, 26, 46, 0.55);
+  --vidrio-fuerte: rgba(16, 19, 36, 0.78);
+  --superficie: rgba(255, 255, 255, 0.045);
+  --superficie-2: rgba(255, 255, 255, 0.08);
+  --superficie-3: rgba(255, 255, 255, 0.12);
+  --borde: rgba(255, 255, 255, 0.08);
+  --borde-luz: rgba(255, 255, 255, 0.14);
+  --texto: #eef0fa;
+  --texto-2: #a9aecb;
+  --texto-3: #767d9e;
+  --acento: #7c8cff;
+  --acento-fondo: rgba(124, 140, 255, 0.16);
+  --peligro: #ff7a8a;
+  --exito: #5ee3a1;
+  --foco: #a9b4ff;
+  --sombra: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 18px 40px -18px rgba(0, 0, 0, 0.6);
+
+  --estado-postulado: #a3abc4;
+  --estado-solicitado: #8fbaf0;
+  --estado-cvvisto: #5fd3e6;
+  --estado-enproceso: #8f9cff;
+  --estado-test: #ffc061;
+  --estado-finalista: #5ee3a1;
+  --estado-cerrada: #d98ca0;
+}

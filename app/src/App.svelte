@@ -1,50 +1,92 @@
 <script lang="ts">
-  import BarraLateral from "./componentes/BarraLateral.svelte";
-  import Inicio from "./pantallas/Inicio.svelte";
-  import Postulaciones from "./pantallas/Postulaciones.svelte";
+  import Riel from "./componentes/Riel.svelte";
+  import BarraModulo from "./componentes/BarraModulo.svelte";
+  import Pestanas from "./componentes/Pestanas.svelte";
+  import Hoy from "./pantallas/Hoy.svelte";
+  import Correo from "./pantallas/Correo.svelte";
   import Pendientes from "./pantallas/Pendientes.svelte";
-  import PorRevisar from "./pantallas/PorRevisar.svelte";
+  import Postulaciones from "./pantallas/Postulaciones.svelte";
+  import Deseos from "./pantallas/Deseos.svelte";
+  import Rutina from "./pantallas/Rutina.svelte";
+  import Calendario from "./pantallas/Calendario.svelte";
   import Ajustes from "./pantallas/Ajustes.svelte";
   import * as api from "./lib/api";
-  import type { Pantalla } from "./lib/navegacion";
+  import { modulo, type Modulo, type Vista } from "./lib/navegacion";
+  import type { Cuenta } from "./lib/tipos";
 
-  type Tema = "oscuro" | "claro";
-  let pantalla: Pantalla = $state("inicio");
-  let tema: Tema = $state((localStorage.getItem("tema") as Tema) ?? "oscuro");
-  let porRevisar = $state(0);
+  let actual = $state<Modulo>("hoy");
+  // Vista abierta de cada módulo: al volver a un módulo se queda donde estaba.
+  let vistas: Record<string, string> = $state({
+    correo: "importante",
+    pendientes: "hoy",
+    postulaciones: "resumen",
+    deseos: "todos",
+    rutina: "hoy",
+    calendario: "todos",
+  });
+  let contadores: Record<string, number> = $state({});
+  let deVistas: Record<string, number> = $state({});
+  let cuentas: Cuenta[] = $state([]);
+
+  const def = $derived(modulo(actual));
+  // El correo agrega una vista por cuenta conectada.
+  const listaVistas: Vista[] = $derived(
+    actual === "correo"
+      ? [...def.vistas, ...cuentas.map((c) => ({ id: `cuenta-${c.id}`, nombre: c.nombre, color: c.color, grupo: "Cuentas" }))]
+      : def.vistas,
+  );
 
   $effect(() => {
-    document.documentElement.dataset.tema = tema;
-    localStorage.setItem("tema", tema);
+    document.getElementById("app")!.style.setProperty("--tinte", def.color[0]);
   });
 
-  /** Recalcula el contador de la barra (tras asignar o descartar). */
-  async function actualizarContador() {
-    porRevisar = (await api.porRevisar()).length;
+  async function actualizar() {
+    contadores = await api.contadores();
+    deVistas = await api.contadoresVista(actual);
   }
-  actualizarContador();
+  // Al cambiar de módulo se recalculan sus contadores.
+  $effect(() => {
+    actual;
+    actualizar();
+  });
+  api.ajustes().then((a) => (cuentas = a.cuentas));
+
+  function ir(m: Modulo, vista?: string) {
+    actual = m;
+    if (vista) vistas[m] = vista;
+  }
 </script>
 
 <div class="marco">
-  <BarraLateral
-    actual={pantalla}
-    {porRevisar}
-    {tema}
-    ir={(p) => (pantalla = p)}
-    cambiarTema={() => (tema = tema === "oscuro" ? "claro" : "oscuro")}
-  />
+  <Riel {actual} {contadores} ir={(m) => ir(m)} />
+  {#if listaVistas.length}
+    <BarraModulo {def} vistas={listaVistas} actual={vistas[actual]} contadores={deVistas} elegir={(v) => (vistas[actual] = v)} />
+  {/if}
   <main>
-    {#if pantalla === "inicio"}
-      <Inicio ir={(p) => (pantalla = p)} />
-    {:else if pantalla === "postulaciones"}
-      <Postulaciones />
-    {:else if pantalla === "pendientes"}
-      <Pendientes />
-    {:else if pantalla === "revisar"}
-      <PorRevisar alCambiar={actualizarContador} />
-    {:else}
-      <Ajustes />
+    {#if listaVistas.length}
+      <Pestanas vistas={listaVistas} actual={vistas[actual]} elegir={(v) => (vistas[actual] = v)} />
     {/if}
+    {#key actual}
+      <div class="entrada">
+        {#if actual === "hoy"}
+          <Hoy {ir} alCambiar={actualizar} />
+        {:else if actual === "correo"}
+          <Correo vista={vistas.correo} {cuentas} alCambiar={actualizar} />
+        {:else if actual === "pendientes"}
+          <Pendientes vista={vistas.pendientes} alCambiar={actualizar} />
+        {:else if actual === "postulaciones"}
+          <Postulaciones vista={vistas.postulaciones} ir={(v) => (vistas.postulaciones = v)} alCambiar={actualizar} />
+        {:else if actual === "deseos"}
+          <Deseos vista={vistas.deseos} />
+        {:else if actual === "rutina"}
+          <Rutina vista={vistas.rutina} />
+        {:else if actual === "calendario"}
+          <Calendario vista={vistas.calendario} />
+        {:else}
+          <Ajustes />
+        {/if}
+      </div>
+    {/key}
   </main>
 </div>
 
@@ -54,8 +96,22 @@
     height: 100%;
   }
   main {
+    display: flex;
+    flex-direction: column;
     flex: 1;
     min-width: 0;
+    overflow: hidden;
+  }
+  .entrada {
+    flex: 1;
+    min-height: 0;
     overflow: auto;
+    animation: entrar var(--medio) var(--curva);
+  }
+  @keyframes entrar {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
   }
 </style>

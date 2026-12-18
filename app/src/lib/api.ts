@@ -2,8 +2,16 @@
 // (en memoria); en la 3b, dentro de Tauri, llamará a los comandos de la app.
 
 import * as ej from "./ejemplo";
+import * as per from "./ejemplo-personal";
+import { diaLocal } from "./texto";
 import type {
   Ajustes,
+  Correo,
+  Deseo,
+  DeseoNuevo,
+  Evento,
+  Habito,
+  HabitoNuevo,
   Cambio,
   Estado,
   Pendiente,
@@ -15,7 +23,7 @@ import type {
 } from "./tipos";
 
 const esCierre = (e: Estado | null) => e === "Finalizado" || e === "Rechazado";
-const hoy = () => new Date().toISOString().slice(0, 10);
+const hoy = () => diaLocal();
 
 export async function vacantes(): Promise<Vacante[]> {
   return ej.vacantes;
@@ -36,7 +44,12 @@ export async function guardarPendiente(p: PendienteNuevo | Pendiente): Promise<P
     ej.pendientes[i] = p;
     return p;
   }
-  const nuevo: Pendiente = { ...p, id: Math.max(0, ...ej.pendientes.map((x) => x.id)) + 1, hecho: false };
+  const nuevo: Pendiente = {
+    ...p,
+    id: Math.max(0, ...ej.pendientes.map((x) => x.id)) + 1,
+    hecho: false,
+    origen: "manual",
+  };
   ej.pendientes.unshift(nuevo);
   return nuevo;
 }
@@ -106,3 +119,128 @@ export async function revisarAhora(): Promise<void> {
 }
 
 export async function abrirExcel(): Promise<void> {}
+
+// ---- Centro personal ----
+
+export async function correos(): Promise<Correo[]> {
+  return per.correos;
+}
+
+export async function atenderCorreo(id: number, atendido = true): Promise<void> {
+  const c = per.correos.find((x) => x.id === id);
+  if (c) c.atendido = atendido;
+}
+
+export async function leerCorreo(id: number): Promise<void> {
+  const c = per.correos.find((x) => x.id === id);
+  if (c) c.leido = true;
+}
+
+/** Crea un pendiente con el asunto y la fecha límite del correo. */
+export async function pendienteDeCorreo(id: number): Promise<Pendiente> {
+  const c = per.correos.find((x) => x.id === id);
+  if (!c) throw new Error("No se encontró el correo.");
+  const nuevo = await guardarPendiente({
+    titulo: c.asunto,
+    detalle: c.remitente,
+    limite: c.limite,
+    prioridad: c.importante ? 3 : 2,
+    lista: c.categoria === "postulacion" ? "Trabajo" : "Casa",
+  });
+  nuevo.origen = "correo";
+  return nuevo;
+}
+
+export async function deseos(): Promise<Deseo[]> {
+  return per.deseos;
+}
+
+export async function guardarDeseo(d: DeseoNuevo | Deseo): Promise<Deseo> {
+  if ("id" in d) {
+    const i = per.deseos.findIndex((x) => x.id === d.id);
+    per.deseos[i] = d;
+    return d;
+  }
+  const id = Math.max(0, ...per.deseos.map((x) => x.id)) + 1;
+  const nuevo: Deseo = { ...d, id, cumplido: false, portada: id % 11 };
+  per.deseos.unshift(nuevo);
+  return nuevo;
+}
+
+export async function habitos(): Promise<Habito[]> {
+  return per.habitos;
+}
+
+/** Marca o desmarca un hábito en un día (AAAA-MM-DD). */
+export async function marcarHabito(id: number, dia: string): Promise<Habito> {
+  const h = per.habitos.find((x) => x.id === id);
+  if (!h) throw new Error("No se encontró el hábito.");
+  h.hechos = h.hechos.includes(dia) ? h.hechos.filter((x) => x !== dia) : [...h.hechos, dia];
+  return { ...h };
+}
+
+export async function guardarHabito(h: HabitoNuevo | Habito): Promise<Habito> {
+  if ("id" in h) {
+    const i = per.habitos.findIndex((x) => x.id === h.id);
+    per.habitos[i] = h;
+    return h;
+  }
+  const nuevo: Habito = { ...h, id: Math.max(0, ...per.habitos.map((x) => x.id)) + 1, hechos: [] };
+  per.habitos.push(nuevo);
+  return nuevo;
+}
+
+export async function eventos(): Promise<Evento[]> {
+  return per.eventos;
+}
+
+/** Contadores del riel: correo importante sin atender, pendientes vencidos o de hoy, correos por revisar. */
+export async function contadores(): Promise<Record<string, number>> {
+  const h = hoy();
+  return {
+    correo: per.correos.filter((c) => c.importante && !c.atendido).length,
+    pendientes: ej.pendientes.filter((p) => !p.hecho && p.limite !== null && p.limite <= h).length,
+    postulaciones: ej.revisiones.length,
+  };
+}
+
+/** Contadores de las vistas de un módulo (barra secundaria). */
+export async function contadoresVista(modulo: string): Promise<Record<string, number>> {
+  const h = hoy();
+  const n: Record<string, number> = {};
+  const sumar = (k: string) => (n[k] = (n[k] ?? 0) + 1);
+  if (modulo === "correo") {
+    for (const c of per.correos) {
+      if (c.atendido) continue;
+      if (c.importante) sumar("importante");
+      sumar(c.categoria);
+      if (!c.leido) sumar(`cuenta-${c.cuenta}`);
+    }
+  } else if (modulo === "pendientes") {
+    for (const p of ej.pendientes) {
+      if (p.hecho) continue;
+      sumar("todos");
+      sumar(p.lista);
+      if (p.limite && p.limite <= h) sumar("hoy");
+      if (p.limite) sumar("programados");
+      if (p.prioridad === 3) sumar("alta");
+    }
+  } else if (modulo === "postulaciones") {
+    n.activas = ej.vacantes.filter((v) => v.activa).length;
+    n.todas = ej.vacantes.length;
+    n.revisar = ej.revisiones.length;
+  } else if (modulo === "deseos") {
+    for (const d of per.deseos) {
+      if (d.cumplido) sumar("cumplidos");
+      else {
+        sumar("todos");
+        sumar(d.tipo);
+      }
+    }
+  } else if (modulo === "rutina") {
+    const ahora = new Date();
+    n.hoy = per.habitos.filter((x) => x.dias.includes(ahora.getDay()) && !x.hechos.includes(h)).length;
+    n.habitos = per.habitos.length;
+  }
+  return n;
+}

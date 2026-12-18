@@ -26,7 +26,8 @@
   h1 {
     font-family: var(--letra-display);
     font-size: var(--t-2xl);
-    letter-spacing: -0.01em;
+    font-weight: 700;
+    letter-spacing: -0.02em;
   }
   p {
     margin-top: var(--esp-1);

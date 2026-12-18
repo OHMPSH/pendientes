@@ -95,7 +95,8 @@
     padding: var(--esp-4) var(--esp-5);
     border: 1px solid var(--borde);
     border-radius: var(--radio-panel);
-    background: var(--superficie);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.025));
+    box-shadow: var(--sombra);
   }
   header {
     display: flex;

@@ -31,39 +31,45 @@
     align-items: center;
     justify-content: center;
     gap: var(--esp-2);
-    height: 34px;
+    height: 36px;
     padding: 0 var(--esp-4);
-    border: 1px solid var(--borde);
+    border: 1px solid var(--borde-luz);
     border-radius: var(--radio-control);
     background: var(--superficie-2);
     font-size: var(--t-s);
     font-weight: 600;
     white-space: nowrap;
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset;
     transition:
       background var(--rapido) var(--curva),
       transform var(--rapido) var(--curva);
   }
   button:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--superficie-2) 80%, var(--texto) 8%);
+    background: var(--superficie-3);
   }
   button:active:not(:disabled) {
     transform: scale(0.97);
   }
   button:disabled {
-    opacity: 0.5;
+    opacity: 0.45;
     cursor: default;
   }
+  /* El botón principal toma el color del módulo abierto. */
   .principal {
     border-color: transparent;
-    background: var(--acento);
-    color: #fff;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--tinte) 92%, #fff), var(--tinte));
+    color: #0b0d1a;
+    box-shadow:
+      0 1px 0 rgba(255, 255, 255, 0.4) inset,
+      0 8px 20px -10px var(--tinte);
   }
   .principal:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--acento) 88%, #fff);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--tinte) 80%, #fff), var(--tinte));
   }
   .sutil {
     border-color: transparent;
     background: transparent;
+    box-shadow: none;
     color: var(--texto-2);
   }
   .sutil:hover:not(:disabled) {
@@ -74,7 +80,7 @@
     color: var(--peligro);
   }
   button:not(:has(span)) {
-    width: 34px;
+    width: 36px;
     padding: 0;
   }
 </style>

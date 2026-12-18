@@ -3,130 +3,147 @@
   import FilaPendiente from "../componentes/FilaPendiente.svelte";
   import Boton from "../componentes/Boton.svelte";
   import * as api from "../lib/api";
-  import type { Pendiente, Prioridad } from "../lib/tipos";
+  import { modulo } from "../lib/navegacion";
+  import { diaLocal } from "../lib/texto";
+  import { LISTAS, type Lista, type Pendiente, type Prioridad } from "../lib/tipos";
+
+  let { vista, alCambiar }: { vista: string; alCambiar: () => void } = $props();
 
   let lista: Pendiente[] = $state([]);
   api.pendientes().then((p) => (lista = [...p]));
 
+  const hoy = diaLocal();
+  const esLista = $derived((LISTAS as string[]).includes(vista));
+  const nombre = $derived(modulo("pendientes").vistas.find((v) => v.id === vista)?.nombre ?? "");
+
   let titulo = $state("");
   let limite = $state("");
   let prioridad: Prioridad = $state(2);
-  let verHechos = $state(false);
+  let destino: Lista = $state("Personal");
+  // Al abrir una lista o "Hoy", el formulario se ajusta a esa vista.
+  $effect(() => {
+    if (esLista) destino = vista as Lista;
+    limite = vista === "hoy" ? hoy : "";
+    prioridad = vista === "alta" ? 3 : 2;
+  });
 
-  const hoy = new Date().toISOString().slice(0, 10);
+  const porFecha = (a: Pendiente, b: Pendiente) => (a.limite ?? "9").localeCompare(b.limite ?? "9") || b.prioridad - a.prioridad;
   const abiertos = $derived(lista.filter((p) => !p.hecho));
-  const grupos = $derived([
-    { nombre: "Vencidos", items: abiertos.filter((p) => p.limite && p.limite < hoy) },
-    {
-      nombre: "Próximos",
-      items: abiertos
-        .filter((p) => p.limite && p.limite >= hoy)
-        .sort((a, b) => a.limite!.localeCompare(b.limite!)),
-    },
-    { nombre: "Sin fecha", items: abiertos.filter((p) => !p.limite) },
-  ]);
-  const hechos = $derived(lista.filter((p) => p.hecho));
+
+  /** Secciones de la vista abierta. */
+  const secciones = $derived.by((): { nombre: string; items: Pendiente[] }[] => {
+    if (vista === "hechos") return [{ nombre: "", items: lista.filter((p) => p.hecho) }];
+    let base = abiertos;
+    if (vista === "hoy") base = base.filter((p) => p.limite && p.limite <= hoy);
+    if (vista === "programados") base = base.filter((p) => p.limite);
+    if (vista === "alta") base = base.filter((p) => p.prioridad === 3);
+    if (esLista) base = base.filter((p) => p.lista === vista);
+    base = [...base].sort(porFecha);
+    if (vista === "hoy" || vista === "alta") return [{ nombre: "", items: base }];
+    return [
+      { nombre: "Vencidos", items: base.filter((p) => p.limite && p.limite < hoy) },
+      { nombre: "Hoy", items: base.filter((p) => p.limite === hoy) },
+      { nombre: "Próximos", items: base.filter((p) => p.limite && p.limite > hoy) },
+      { nombre: "Sin fecha", items: base.filter((p) => !p.limite) },
+    ];
+  });
+  const total = $derived(secciones.reduce((s, x) => s + x.items.length, 0));
 
   async function agregar(e: SubmitEvent) {
     e.preventDefault();
     if (!titulo.trim()) return;
-    const nuevo = await api.guardarPendiente({ titulo: titulo.trim(), detalle: "", limite: limite || null, prioridad });
-    lista = [nuevo, ...lista];
+    const nuevo = await api.guardarPendiente({ titulo: titulo.trim(), detalle: "", limite: limite || null, prioridad, lista: destino });
+    lista = [nuevo, ...lista.filter((x) => x.id !== nuevo.id)];
     titulo = "";
-    limite = "";
+    alCambiar();
   }
 
   async function guardar(p: Pendiente) {
     await api.guardarPendiente(p);
     lista = lista.map((x) => (x.id === p.id ? p : x));
+    alCambiar();
   }
 </script>
 
 <div class="pagina">
-  <Encabezado titulo="Pendientes" subtitulo="{abiertos.length} por hacer. Los de evaluaciones y entrevistas se crean solos." />
+  <Encabezado titulo={nombre} subtitulo={vista === "hechos" ? `${total} terminados` : `${total} por hacer`} />
 
-  <form class="nuevo" onsubmit={agregar}>
-    <label class="campo">
-      <span class="oculto-visual">Nuevo pendiente</span>
-      <input placeholder="Nuevo pendiente, por ejemplo «Llamar a la reclutadora»" bind:value={titulo} />
-    </label>
-    <label>
-      <span class="oculto-visual">Fecha límite</span>
-      <input type="date" bind:value={limite} />
-    </label>
-    <label>
-      <span class="oculto-visual">Prioridad</span>
-      <select bind:value={prioridad}>
-        <option value={3}>Alta</option>
-        <option value={2}>Media</option>
-        <option value={1}>Baja</option>
-      </select>
-    </label>
-    <Boton tipo="principal" icono="mas" deshabilitado={!titulo.trim()}>Agregar</Boton>
-  </form>
+  {#if vista !== "hechos"}
+    <form class="nuevo vidrio" onsubmit={agregar}>
+      <label class="texto">
+        <span class="oculto-visual">Nuevo pendiente</span>
+        <input placeholder="Agrega un pendiente y presiona Enter" bind:value={titulo} />
+      </label>
+      <label>
+        <span class="oculto-visual">Lista</span>
+        <select class="campo" bind:value={destino}>
+          {#each LISTAS as l (l)}<option>{l}</option>{/each}
+        </select>
+      </label>
+      <label>
+        <span class="oculto-visual">Fecha límite</span>
+        <input class="campo" type="date" bind:value={limite} />
+      </label>
+      <label>
+        <span class="oculto-visual">Prioridad</span>
+        <select class="campo" bind:value={prioridad}>
+          <option value={3}>Alta</option>
+          <option value={2}>Media</option>
+          <option value={1}>Baja</option>
+        </select>
+      </label>
+      <Boton tipo="principal" icono="mas" deshabilitado={!titulo.trim()}>Agregar</Boton>
+    </form>
+  {/if}
 
-  {#each grupos as g (g.nombre)}
-    {#if g.items.length}
+  {#each secciones as s (s.nombre)}
+    {#if s.items.length}
       <section>
-        <h2>{g.nombre} <span>{g.items.length}</span></h2>
-        <ul>
-          {#each g.items as p (p.id)}<FilaPendiente {p} {guardar} />{/each}
+        {#if s.nombre}<h2>{s.nombre} <span>{s.items.length}</span></h2>{/if}
+        <ul class="vidrio">
+          {#each s.items as p (p.id)}<FilaPendiente {p} {guardar} />{/each}
         </ul>
       </section>
     {/if}
   {/each}
 
-  {#if abiertos.length === 0}
-    <p class="vacio">No tienes pendientes. Cuando llegue una evaluación o entrevista aparecerá aquí.</p>
-  {/if}
-
-  {#if hechos.length}
-    <section>
-      <button class="ver-hechos" aria-expanded={verHechos} onclick={() => (verHechos = !verHechos)}>
-        {verHechos ? "Ocultar" : "Mostrar"} hechos ({hechos.length})
-      </button>
-      {#if verHechos}
-        <ul>
-          {#each hechos as p (p.id)}<FilaPendiente {p} {guardar} />{/each}
-        </ul>
-      {/if}
-    </section>
+  {#if total === 0}
+    <p class="vacio">
+      {vista === "hechos" ? "Aún no terminas ningún pendiente." : "Nada por aquí. Agrega uno arriba o deja que lleguen desde tus correos."}
+    </p>
   {/if}
 </div>
 
 <style>
   .pagina {
-    max-width: 920px;
+    max-width: 960px;
     padding: var(--esp-6) var(--esp-6) var(--esp-7);
   }
   .nuevo {
     display: flex;
+    align-items: center;
     gap: var(--esp-2);
     margin-bottom: var(--esp-5);
+    padding: var(--esp-2);
   }
-  .campo {
+  .texto {
     flex: 1;
   }
-  input,
-  select {
+  .texto input {
     width: 100%;
-    height: 36px;
+    height: 38px;
     padding: 0 var(--esp-3);
-    border: 1px solid var(--borde);
-    border-radius: var(--radio-control);
-    background: var(--superficie);
-  }
-  input:focus,
-  select:focus {
-    border-color: var(--acento);
+    border: 0;
     outline: 0;
+    background: none;
+    font-size: var(--t-l);
   }
   section {
     margin-bottom: var(--esp-5);
   }
   h2 {
-    margin-bottom: var(--esp-2);
-    font-size: var(--t-m);
+    margin: 0 0 var(--esp-2) var(--esp-1);
+    font-size: var(--t-l);
   }
   h2 span {
     color: var(--texto-3);
@@ -136,17 +153,6 @@
     margin: 0;
     padding: 0;
     list-style: none;
-    border: 1px solid var(--borde);
-    border-radius: var(--radio-panel);
-    background: var(--superficie);
-  }
-  .ver-hechos {
-    margin-bottom: var(--esp-2);
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--acento);
-    font-weight: 600;
   }
   .vacio {
     color: var(--texto-2);
@@ -154,6 +160,12 @@
   @media (max-width: 1100px) {
     .pagina {
       padding: var(--esp-5);
+    }
+    .nuevo {
+      flex-wrap: wrap;
+    }
+    .texto {
+      flex-basis: 100%;
     }
   }
 </style>

@@ -54,9 +54,11 @@ export interface Pendiente {
   limite: string | null;
   prioridad: Prioridad;
   hecho: boolean;
+  lista: Lista;
+  origen: OrigenPendiente;
 }
 
-export type PendienteNuevo = Omit<Pendiente, "id" | "hecho">;
+export type PendienteNuevo = Omit<Pendiente, "id" | "hecho" | "origen">;
 
 export interface Sugerencia {
   fila: number;
@@ -101,6 +103,7 @@ export interface Resumen {
 
 export interface Ajustes {
   horaResumen: string;
+  cuentas: Cuenta[];
   rutaExcel: string;
   ntfyTema: string | null;
   arranqueWindows: boolean;
@@ -110,4 +113,82 @@ export interface ResultadoAsignar {
   estado: Estado | null;
   escritoEnExcel: boolean;
   enEspera: boolean;
+}
+
+// ---- Centro personal: correo, deseos, rutina y calendario ----
+
+export type Lista = "Personal" | "Casa" | "Trabajo";
+export const LISTAS: Lista[] = ["Personal", "Casa", "Trabajo"];
+export type OrigenPendiente = "manual" | "correo" | "postulacion";
+
+export interface Cuenta {
+  id: number;
+  nombre: string;
+  correo: string;
+  color: string;
+}
+
+export type Categoria = "pago" | "paquete" | "cita" | "seguridad" | "postulacion";
+
+export interface DatoCorreo {
+  etiqueta: string;
+  valor: string;
+}
+
+export interface Correo {
+  id: number;
+  cuenta: number;
+  categoria: Categoria;
+  remitente: string;
+  asunto: string;
+  fecha: string;
+  extracto: string;
+  /** Lo que las reglas sacaron del correo: monto, fecha límite, estado del envío. */
+  datos: DatoCorreo[];
+  /** Fecha límite (solo día), si el correo trae una. */
+  limite: string | null;
+  importante: boolean;
+  leido: boolean;
+  atendido: boolean;
+}
+
+export type TipoDeseo = "comprar" | "viaje" | "aprender" | "meta";
+
+export interface Deseo {
+  id: number;
+  nombre: string;
+  tipo: TipoDeseo;
+  precio: number | null;
+  enlace: string;
+  prioridad: Prioridad;
+  nota: string;
+  cumplido: boolean;
+  /** Índice de la paleta de portada. */
+  portada: number;
+}
+
+export type DeseoNuevo = Omit<Deseo, "id" | "cumplido" | "portada">;
+
+export interface Habito {
+  id: number;
+  nombre: string;
+  /** Días de la semana en que toca (0 = domingo). */
+  dias: number[];
+  hora: string | null;
+  color: string;
+  /** Días cumplidos (fechas AAAA-MM-DD). */
+  hechos: string[];
+}
+
+export type HabitoNuevo = Omit<Habito, "id" | "hechos">;
+
+export type Calendario = "personal" | "trabajo" | "postulaciones";
+
+export interface Evento {
+  id: number;
+  titulo: string;
+  inicio: string;
+  fin: string;
+  calendario: Calendario;
+  lugar: string;
 }

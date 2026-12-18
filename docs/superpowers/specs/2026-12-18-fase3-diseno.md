@@ -15,40 +15,60 @@ Una app de escritorio con Tauri v2, Svelte 5 y TypeScript. Muestra y maneja lo q
     - Dentro de Tauri llama a `invoke`.
     - En el navegador usa `app/src/lib/ejemplo.ts`. Así el diseño siempre se puede revisar sin tocar datos reales.
   - `app/src/lib/tipos.ts`: tipos compartidos (Vacante, Pendiente, Evento, Resumen, Ajustes).
-  - `app/src/pantallas/`: Inicio, Postulaciones, Pendientes, PorRevisar, Ajustes. Un archivo por pantalla.
+  - `app/src/pantallas/`: un archivo por módulo (Hoy, Correo, Pendientes, Postulaciones, Deseos, Rutina, Calendario, Ajustes) y subvistas.
   - `app/src/componentes/`: barra lateral, tarjeta, chip de estado, tabla, panel de detalle, campo, botón. Archivos pequeños.
-  - `app/src/estilo/`: tokens (colores, radios, sombras, espacios, tipografía) y temas oscuro y claro.
+  - `app/src/estilo/`: tokens (radios, espacios, tipografía) y colores del tema oscuro.
 - `app/src-tauri/`: crate `pendientes-app`, miembro del workspace. Usa `pendientes-core` para los datos.
 
+## Cambio de alcance: centro personal
+Decidido el 2026-12-18 tras ver el primer diseño ("sí a todo"). Pendientes deja de ser solo un seguimiento de postulaciones: es el centro personal donde se junta lo pendiente de todos los correos, las tareas, los deseos y la rutina. Postulaciones queda como un módulo más, sin cambios en sus reglas ni en el Excel.
+
+Orden de trabajo:
+1. Rediseño completo con datos de ejemplo de los 7 módulos (revisión del usuario).
+2. Conexión de la app a SQLite.
+3. Motor: varias cuentas de Gmail (cada una con su inicio de sesión, solo lectura) y reglas de las categorías personales.
+
 ## Interfaz
-- **Barra lateral** con iconos: Inicio, Postulaciones, Pendientes, Por revisar (con contador) y Ajustes. El Calendario se agrega en la Fase 4.
-- **Estilo**:
-  - Moderno y sobrio, inspirado en Discord y en las apps de Apple.
-  - Oscuro por defecto, con tema claro.
-  - Esquinas redondeadas, tarjetas con sombra suave y mucho aire.
+- **Solo tema oscuro.**
+- **Estructura**:
+  - Riel de iconos a la izquierda (como Discord): un cuadro redondeado con degradado y color propio por módulo, contadores en rojo y Ajustes abajo.
+  - Barra secundaria (como Apple Music) con las vistas del módulo y sus contadores. En ventanas angostas se vuelve una fila de pestañas sobre el contenido.
+  - Hoy y Ajustes ocupan todo el ancho, sin barra secundaria.
+- **Estilo visual**:
+  - Fondo con un degradado profundo (tinta, azul y violeta) que toma el color del módulo abierto.
+  - Paneles translúcidos tipo vidrio encima, con borde de luz. No se usa `backdrop-filter` en cada mosaico: sobre un degradado suave el desenfoque casi no se nota y gasta GPU.
+  - Iconos en cuadros redondeados con degradado, como las apps de iCloud.
   - Letra Segoe UI Variable (la del sistema).
-  - Animaciones sutiles que respetan "reducir movimiento".
-- **Inicio**:
-  - Saludo y fecha.
-  - Contadores: activas, en proceso, finalistas y cerradas.
-  - Tarjetas "Hoy": evaluaciones pendientes, pendientes vencidos y cambios de estado recientes.
-  - Correos por revisar.
-- **Postulaciones**:
-  - Tabla con búsqueda, filtros por plataforma y por estado, y chips de color por estado.
-  - Al hacer clic se abre un panel de detalle: lugar, sueldo, lo que piden, notas e historial de cambios con fecha y origen (correo, manual o Excel).
-- **Pendientes**:
-  - Lista al estilo Recordatorios de Apple.
-  - Permite agregar, marcar como hecho, poner fecha límite y prioridad.
-  - Se guardan solo en la base de datos.
-- **Por revisar**:
-  - Cada correo aparece con hasta 3 filas sugeridas.
-  - Botones "Es esta" (asignar) y "Descartar", que hacen lo mismo que `motor asignar` y `motor descartar`.
-  - Un cierre muestra antes qué se escribirá en el Excel.
+  - Animaciones breves que respetan "reducir movimiento".
+- **Módulos**:
+  1. **Hoy**: saludo y mosaicos con datos vivos de cada módulo:
+     - agenda del día;
+     - pendientes para hoy (se marcan ahí mismo);
+     - hábitos del día;
+     - correo importante: pagos por vencer y paquetes;
+     - embudo de postulaciones;
+     - un deseo destacado.
+  2. **Correo**: lo importante de todas las cuentas.
+     - Vistas: Importante, Pagos, Paquetes, Citas, Seguridad, y una por cuenta.
+     - Lista y detalle con el dato extraído (monto, fecha límite, estado del paquete).
+     - Acciones "Crear pendiente" y "Marcar como atendido".
+  3. **Pendientes**: estilo Recordatorios.
+     - Vistas: Hoy, Programados, Todos, Prioridad alta, Hechos, más listas (Personal, Casa, Trabajo).
+     - Cada pendiente dice su origen (correo, postulación o manual).
+  4. **Postulaciones**: el módulo de la 3a.
+     - Vistas: Resumen (embudo y cambios recientes), Activas, Todas, Por revisar.
+  5. **Deseos**: mosaicos con portada de degradado y título (estilo playlists).
+     - Tipos: comprar, viaje, aprender y meta.
+     - Cada deseo tiene precio aproximado, enlace, prioridad y "cumplido".
+     - Se muestra el total aproximado de lo que quieres comprar. No hay seguimiento de precios.
+  6. **Rutina**: hábitos con días de la semana y hora opcional de recordatorio (por ntfy).
+     - Se marcan cada día.
+     - Muestra la racha y un mapa de constancia de las últimas 12 semanas.
+  7. **Calendario**: vista de mes con eventos por calendario (Personal, Trabajo, Postulaciones) y lista de próximos. Los datos reales llegan en la Fase 4 (ICS).
 - **Ajustes**:
-  - Botones "Revisar ahora" (lanza `motor.exe run`) y "Abrir Excel".
-  - Hora del resumen diario (7:30 por defecto).
-  - Ruta del Excel y tema de ntfy (solo lectura en 3b; se editan en config.toml).
-  - Tema oscuro o claro.
+  - Cuentas de correo conectadas.
+  - "Revisar ahora" y "Abrir Excel".
+  - Hora del resumen y avisos al celular.
   - Arrancar con Windows.
 
 ## Comportamiento de la ventana (3b)

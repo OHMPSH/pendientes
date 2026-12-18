@@ -11,6 +11,13 @@ body,
   margin: 0;
 }
 
+/* El tinte del fondo es una propiedad registrada: así el cambio de módulo se anima. */
+@property --tinte {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #7c8cff;
+}
+
 body {
   font-family: var(--letra);
   font-size: var(--t-m);
@@ -19,6 +26,16 @@ body {
   background: var(--fondo);
   -webkit-font-smoothing: antialiased;
   overflow: hidden;
+}
+
+/* Fondo: tres luces difusas fijas; la de arriba toma el color del módulo abierto. */
+#app {
+  background:
+    radial-gradient(900px 620px at 18% -12%, color-mix(in srgb, var(--tinte) 34%, transparent), transparent 70%),
+    radial-gradient(800px 600px at 100% 8%, rgba(150, 70, 255, 0.2), transparent 65%),
+    radial-gradient(1000px 700px at 55% 125%, rgba(20, 160, 200, 0.16), transparent 65%),
+    linear-gradient(160deg, #0d1022 0%, #090b16 60%, #0b0a18 100%);
+  transition: --tinte var(--lento) var(--curva);
 }
 
 h1,
@@ -45,6 +62,10 @@ button {
   cursor: pointer;
 }
 
+select option {
+  background: #171a2e;
+}
+
 :focus-visible {
   outline: 2px solid var(--foco);
   outline-offset: 2px;
@@ -55,6 +76,19 @@ button {
   background: var(--acento-fondo);
 }
 
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.14) padding-box;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
 .oculto-visual {
   position: absolute;
   width: 1px;
@@ -62,4 +96,27 @@ button {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* Panel de vidrio: base de mosaicos, listas y formularios. */
+.vidrio {
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-panel);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.025));
+  box-shadow: var(--sombra);
+}
+
+/* Campos de texto y listas desplegables comunes. */
+.campo {
+  height: 38px;
+  padding: 0 var(--esp-3);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-control);
+  background: rgba(0, 0, 0, 0.22);
+  transition: border-color var(--rapido) var(--curva);
+}
+.campo:focus,
+.campo:focus-within {
+  border-color: var(--acento);
+  outline: 0;
 }

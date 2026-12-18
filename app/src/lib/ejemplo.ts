@@ -10,9 +10,10 @@ import type {
   Revision,
   Vacante,
 } from "./tipos";
+import { diaLocal } from "./texto";
 
 /** Generador pseudoaleatorio con semilla (mulberry32): mismos datos en cada carga. */
-function azar(semilla: number) {
+export function azar(semilla: number) {
   let s = semilla >>> 0;
   return () => {
     s = (s + 0x6d2b79f5) >>> 0;
@@ -77,17 +78,17 @@ const ESTADOS_PESO: Estado[] = [
   ...Array<Estado>(11).fill("Rechazado"),
 ];
 
-const HOY = new Date();
-function haceDias(dias: number, hora = 9): string {
+export const HOY = new Date();
+export function haceDias(dias: number, hora = 9): string {
   const d = new Date(HOY);
   d.setDate(d.getDate() - dias);
   d.setHours(hora, Math.floor(r() * 60), 0, 0);
   return d.toISOString();
 }
-function enDias(dias: number): string {
+export function enDias(dias: number): string {
   const d = new Date(HOY);
   d.setDate(d.getDate() + dias);
-  return d.toISOString().slice(0, 10);
+  return diaLocal(d);
 }
 
 export const vacantes: Vacante[] = Array.from({ length: 300 }, (_, i) => {
@@ -139,18 +140,25 @@ export function historialDe(v: Vacante): Cambio[] {
 }
 
 export const pendientes: Pendiente[] = [
-  { id: 1, titulo: "Completar evaluación psicométrica", detalle: "Soporte Técnico TI — Grupo Vértice", limite: enDias(1), prioridad: 3, hecho: false },
-  { id: 2, titulo: "Preparar entrevista técnica", detalle: "Analista NOC — Nodo Central", limite: enDias(2), prioridad: 3, hecho: false },
-  { id: 3, titulo: "Enviar comprobante de estudios", detalle: "Ingeniero de Campo RF — Ondas del Valle", limite: enDias(-1), prioridad: 2, hecho: false },
-  { id: 4, titulo: "Responder al reclutador por WhatsApp", detalle: "Técnico en Fibra Óptica — Conecta Norte", limite: enDias(-2), prioridad: 2, hecho: false },
-  { id: 5, titulo: "Actualizar CV con el proyecto de antenas", detalle: "", limite: enDias(5), prioridad: 1, hecho: false },
-  { id: 6, titulo: "Completar test de inglés", detalle: "Ingeniero de Implementación — Sistemas Lumen", limite: enDias(0), prioridad: 3, hecho: false },
-  { id: 7, titulo: "Revisar vacantes nuevas de OCC", detalle: "", limite: null, prioridad: 1, hecho: false },
-  { id: 8, titulo: "Confirmar horario de entrevista", detalle: "Ingeniero de Servicio — Faro Ingeniería", limite: enDias(3), prioridad: 2, hecho: false },
-  { id: 9, titulo: "Pedir carta de recomendación", detalle: "", limite: enDias(10), prioridad: 1, hecho: false },
-  { id: 10, titulo: "Subir constancia de situación fiscal", detalle: "Analista de Monitoreo — Kappa Servicios", limite: enDias(-4), prioridad: 1, hecho: true },
-  { id: 11, titulo: "Video de presentación (2 min)", detalle: "Técnico de Redes — Telemática Andina", limite: enDias(-6), prioridad: 2, hecho: true },
-  { id: 12, titulo: "Llenar solicitud en el portal de la empresa", detalle: "Ingeniero en Electrónica — Integra Soluciones", limite: enDias(-8), prioridad: 1, hecho: true },
+  { id: 1, titulo: "Completar evaluación psicométrica", detalle: "Soporte Técnico TI — Grupo Vértice", limite: enDias(1), prioridad: 3, hecho: false, lista: "Trabajo", origen: "postulacion" },
+  { id: 2, titulo: "Preparar entrevista técnica", detalle: "Analista NOC — Nodo Central", limite: enDias(2), prioridad: 3, hecho: false, lista: "Trabajo", origen: "postulacion" },
+  { id: 3, titulo: "Enviar comprobante de estudios", detalle: "Ingeniero de Campo RF — Ondas del Valle", limite: enDias(-1), prioridad: 2, hecho: false, lista: "Trabajo", origen: "postulacion" },
+  { id: 4, titulo: "Responder al reclutador por WhatsApp", detalle: "Técnico en Fibra Óptica — Conecta Norte", limite: enDias(-2), prioridad: 2, hecho: false, lista: "Trabajo", origen: "postulacion" },
+  { id: 5, titulo: "Actualizar CV con el proyecto de antenas", detalle: "", limite: enDias(5), prioridad: 1, hecho: false, lista: "Trabajo", origen: "manual" },
+  { id: 6, titulo: "Completar test de inglés", detalle: "Ingeniero de Implementación — Sistemas Lumen", limite: enDias(0), prioridad: 3, hecho: false, lista: "Trabajo", origen: "postulacion" },
+  { id: 7, titulo: "Revisar vacantes nuevas de OCC", detalle: "", limite: null, prioridad: 1, hecho: false, lista: "Trabajo", origen: "manual" },
+  { id: 8, titulo: "Confirmar horario de entrevista", detalle: "Ingeniero de Servicio — Faro Ingeniería", limite: enDias(3), prioridad: 2, hecho: false, lista: "Trabajo", origen: "postulacion" },
+  { id: 9, titulo: "Pedir carta de recomendación", detalle: "", limite: enDias(10), prioridad: 1, hecho: false, lista: "Trabajo", origen: "manual" },
+  { id: 10, titulo: "Subir constancia de situación fiscal", detalle: "Analista de Monitoreo — Kappa Servicios", limite: enDias(-4), prioridad: 1, hecho: true, lista: "Trabajo", origen: "postulacion" },
+  { id: 11, titulo: "Video de presentación (2 min)", detalle: "Técnico de Redes — Telemática Andina", limite: enDias(-6), prioridad: 2, hecho: true, lista: "Trabajo", origen: "postulacion" },
+  { id: 12, titulo: "Llenar solicitud en el portal de la empresa", detalle: "Ingeniero en Electrónica — Integra Soluciones", limite: enDias(-8), prioridad: 1, hecho: true, lista: "Trabajo", origen: "postulacion" },
+  { id: 13, titulo: "Pagar recibo de luz", detalle: "Luz del Valle, $486.00", limite: enDias(4), prioridad: 2, hecho: false, lista: "Casa", origen: "correo" },
+  { id: 14, titulo: "Recoger paquete en la sucursal", detalle: "Envíos Rápidos, guía 7H2K", limite: enDias(0), prioridad: 2, hecho: false, lista: "Casa", origen: "correo" },
+  { id: 15, titulo: "Agendar servicio del coche", detalle: "", limite: null, prioridad: 1, hecho: false, lista: "Personal", origen: "manual" },
+  { id: 16, titulo: "Comprar regalo para Ana", detalle: "Cumpleaños el 24", limite: enDias(5), prioridad: 2, hecho: false, lista: "Personal", origen: "manual" },
+  { id: 17, titulo: "Renovar licencia de conducir", detalle: "", limite: enDias(12), prioridad: 2, hecho: false, lista: "Personal", origen: "manual" },
+  { id: 18, titulo: "Ordenar el escritorio", detalle: "", limite: null, prioridad: 1, hecho: false, lista: "Casa", origen: "manual" },
+  { id: 19, titulo: "Pagar tarjeta de crédito", detalle: "Banco Andino, pago mínimo $1,150.00", limite: enDias(2), prioridad: 3, hecho: false, lista: "Casa", origen: "correo" },
 ];
 
 /** Sugerencias tomadas de vacantes activas con puesto parecido. */
@@ -194,6 +202,11 @@ export const revisiones: Revision[] = CORREOS.map(([remitente, asunto, estado, m
 
 export const ajustes: Ajustes = {
   horaResumen: "07:30",
+  cuentas: [
+    { id: 1, nombre: "Trabajo", correo: "tu.trabajo@ejemplo.mx", color: "#7c8cff" },
+    { id: 2, nombre: "Personal", correo: "tu.personal@ejemplo.mx", color: "#ff8ad8" },
+    { id: 3, nombre: "Compras", correo: "tus.compras@ejemplo.mx", color: "#ffb547" },
+  ],
   rutaExcel: "C:\\Users\\…\\AppData\\Local\\Pendientes\\Vacantes.xlsx",
   ntfyTema: "pendientes-••••••••",
   arranqueWindows: true,

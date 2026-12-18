@@ -1,15 +1,16 @@
-/* Medidas y tipografía compartidas por ambos temas. */
+/* Medidas y tipografía. */
 :root {
   --letra: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
   --letra-display: "Segoe UI Variable Display", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
 
-  /* Escala tipográfica (razón ~1.2) */
+  /* Escala tipográfica (razón ~1.2, con un salto grande para títulos) */
   --t-xs: 12px;
   --t-s: 13px;
   --t-m: 14px;
   --t-l: 16px;
   --t-xl: 20px;
-  --t-2xl: 28px;
+  --t-2xl: 30px;
+  --t-3xl: 40px;
 
   --esp-1: 4px;
   --esp-2: 8px;
@@ -19,23 +20,26 @@
   --esp-6: 32px;
   --esp-7: 48px;
 
-  /* Radios por jerarquía: contenedores grandes más redondos que controles. */
-  --radio-panel: 14px;
-  --radio-control: 8px;
+  /* Radios por jerarquía: lo grande más redondo que lo chico. */
+  --radio-capa: 22px;
+  --radio-panel: 18px;
+  --radio-control: 10px;
   --radio-chip: 999px;
 
-  --barra-ancho: 220px;
-  --barra-ancho-mini: 68px;
-  --fila-alto: 44px;
+  --riel-ancho: 76px;
+  --barra-ancho: 236px;
+  --fila-alto: 46px;
 
   --curva: cubic-bezier(0.2, 0, 0, 1);
   --rapido: 120ms;
-  --medio: 200ms;
+  --medio: 220ms;
+  --lento: 600ms;
 }
 
 @media (prefers-reduced-motion: reduce) {
   :root {
     --rapido: 0ms;
     --medio: 0ms;
+    --lento: 0ms;
   }
 }
