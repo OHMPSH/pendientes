@@ -201,12 +201,7 @@ fn procesar_correo(
             resumen.acciones += 1;
             if estado.es_cierre() {
                 let v = db.vacante(id)?;
-                let nota = format!(
-                    "[{}] {}: {}",
-                    dia_mes(correo.fecha),
-                    v.plataforma,
-                    correo.asunto.trim()
-                );
+                let nota = nota_cierre(&dia_mes(correo.fecha), &v.plataforma, &correo.asunto);
                 db.encolar_cambio_excel(id, estado.como_texto(), &nota, ahora)?;
             }
         }
@@ -260,6 +255,28 @@ fn crear_pendiente_y_aviso(
         )?;
     }
     Ok(())
+}
+
+/// Nota que se agrega en la columna Notas al cerrar: "[18 dic] Computrabajo: asunto".
+pub fn nota_cierre(dia: &str, plataforma: &str, asunto: &str) -> String {
+    format!("[{dia}] {plataforma}: {}", asunto.trim())
+}
+
+/// Escribe en el Excel los cierres en espera (fuera de una corrida, p. ej. tras `motor asignar`).
+/// Si el Excel está abierto quedan para la siguiente corrida (`excel_bloqueado`).
+pub fn escribir_cambios_en_espera(cfg: &Config, db: &Db, ahora: i64) -> Resultado<ResumenCorrida> {
+    let hoja = leer_hoja(&cfg.excel.ruta, &cfg.excel.hoja)?;
+    let mut resumen = ResumenCorrida::default();
+    aplicar_cambios_excel(
+        cfg,
+        db,
+        &hoja.col_activa,
+        &hoja.col_estado,
+        &hoja.col_notas,
+        ahora,
+        &mut resumen,
+    )?;
+    Ok(resumen)
 }
 
 /// Escribe en el Excel los cierres en espera. Si el archivo está abierto, los deja para después.

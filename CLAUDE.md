@@ -27,7 +27,8 @@ Centro personal de seguimiento de postulaciones. Motor en Rust; app Tauri en la 
 ## Comandos
 - `cargo test` — todas las pruebas.
 - `cargo build --release -p motor` — binario `target/release/motor.exe`.
-- `motor login` · `motor run` · `motor estado` · `motor excel` · `motor reprocesar`.
+- `motor login` · `motor run` · `motor estado` · `motor excel` · `motor reprocesar`
+  · `motor revisar` · `motor asignar <#> <fila>` · `motor descartar <#>` · `motor probar-aviso`.
 
 ## Documentos
 - Diseño: `docs/superpowers/specs/` · Planes: `docs/superpowers/plans/`.

@@ -67,6 +67,50 @@ pub fn emparejar(
     }
 }
 
+/// Vacantes del Excel que se parecen a lo capturado, para sugerir al revisar a mano.
+/// Primero las de puesto exacto, luego las que contienen el puesto o comparten la empresa.
+pub fn sugerencias<'a>(
+    vacantes: &'a [Vacante],
+    plataforma: Option<Plataforma>,
+    puesto: &str,
+    empresa: &str,
+    max: usize,
+) -> Vec<&'a Vacante> {
+    let puntos = |v: &Vacante| {
+        let mut p = 0;
+        if !puesto.is_empty() {
+            if v.puesto_norm == puesto {
+                p += 4;
+            } else if v.puesto_norm.len().min(puesto.len()) >= 4
+                && (v.puesto_norm.contains(puesto) || puesto.contains(&v.puesto_norm))
+            {
+                p += 2;
+            }
+        }
+        if !empresa.is_empty()
+            && !v.empresa_norm.is_empty()
+            && (v.empresa_norm.contains(empresa) || empresa.contains(&v.empresa_norm))
+        {
+            p += 3;
+        }
+        p
+    };
+    let mut lista: Vec<(u8, &Vacante)> = vacantes
+        .iter()
+        .filter(|v| {
+            v.fila_excel.is_some()
+                && plataforma.is_none_or(|p| {
+                    p == Plataforma::Otra || Plataforma::desde_texto(&v.plataforma) == p
+                })
+        })
+        .map(|v| (puntos(v), v))
+        .filter(|(p, _)| *p > 0)
+        .collect();
+    // Más puntos primero; a igualdad, las activas antes que las cerradas.
+    lista.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.activa.cmp(&a.1.activa)));
+    lista.into_iter().take(max).map(|(_, v)| v).collect()
+}
+
 #[cfg(test)]
 mod pruebas {
     use super::*;

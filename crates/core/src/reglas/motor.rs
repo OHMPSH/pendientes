@@ -60,6 +60,42 @@ impl MotorReglas {
         Ok(MotorReglas { reglas })
     }
 
+    /// Estado y plataforma de la primera regla con estado entre `ids` ("a,b,c" como se
+    /// guarda en la base). Las reglas de ignorar no cuentan.
+    pub fn efecto_de(&self, ids: &str) -> (Option<Estado>, Option<Plataforma>) {
+        let reglas: Vec<&Regla> = ids
+            .split(',')
+            .filter_map(|id| self.reglas.iter().find(|r| r.id == id.trim() && !r.ignorar))
+            .collect();
+        let estado = reglas.iter().find_map(|r| r.estado);
+        let plataforma = reglas.iter().find_map(|r| r.plataforma);
+        (estado, plataforma)
+    }
+
+    /// Puesto y empresa que capturan del asunto las reglas `ids` (sin revisar sus condiciones).
+    /// Sirve para correos guardados antes de que se guardara la captura.
+    pub fn capturar_asunto(&self, ids: &str, asunto: &str) -> (Option<String>, Option<String>) {
+        let fuente = simplificar(asunto);
+        let (mut puesto, mut empresa) = (None, None);
+        for id in ids.split(',') {
+            let Some(r) = self.reglas.iter().find(|r| r.id == id.trim()) else {
+                continue;
+            };
+            for (_, re) in r.capturas.iter().filter(|(c, _)| *c == Campo::Asunto) {
+                if let Some(c) = re.captures(&fuente) {
+                    let tomar = |n: &str| {
+                        c.name(n)
+                            .map(|m| normalizar(m.as_str()))
+                            .filter(|s| !s.is_empty())
+                    };
+                    puesto = puesto.or_else(|| tomar("puesto"));
+                    empresa = empresa.or_else(|| tomar("empresa"));
+                }
+            }
+        }
+        (puesto, empresa)
+    }
+
     /// ¿Hace falta descargar el cuerpo para evaluar este correo?
     pub fn necesita_cuerpo(&self, remitente: &str, asunto: &str) -> bool {
         let (rem, asu) = (remitente.to_lowercase(), normalizar(asunto));

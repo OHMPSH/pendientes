@@ -23,6 +23,14 @@ pub fn dia_mes(epoch: i64) -> String {
     format!("{} {}", f.day(), MESES[f.month0() as usize])
 }
 
+/// "18 dic" a partir de un texto ISO guardado en la base ("2026-12-18T07:30:00").
+pub fn dia_mes_iso(iso: &str) -> String {
+    match chrono::NaiveDate::parse_from_str(iso.get(..10).unwrap_or(""), "%Y-%m-%d") {
+        Ok(f) => format!("{} {}", f.day(), MESES[f.month0() as usize]),
+        Err(_) => String::new(),
+    }
+}
+
 /// Segundos Unix actuales.
 pub fn ahora() -> i64 {
     Local::now().timestamp()

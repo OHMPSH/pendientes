@@ -10,6 +10,7 @@ pub mod error;
 pub mod excel;
 pub mod modelo;
 pub mod reglas;
+pub mod revision;
 pub mod secretos;
 pub mod texto;
 pub mod tiempo;
