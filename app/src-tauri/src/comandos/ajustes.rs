@@ -3,10 +3,12 @@
 use std::process::Command;
 
 use tauri::{AppHandle, State};
+use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_opener::OpenerExt;
 
 use crate::dto::Ajustes;
 use crate::estado::Estado;
+use crate::programada::Despertador;
 
 /// Hora del resumen si nunca se ha cambiado.
 pub const HORA_POR_DEFECTO: &str = "07:30";
@@ -24,7 +26,9 @@ pub fn hora_valida(h: &str) -> bool {
 }
 
 #[tauri::command(async)]
-pub fn ajustes(st: State<'_, Estado>) -> Result<Ajustes, String> {
+pub fn ajustes(app: AppHandle, st: State<'_, Estado>) -> Result<Ajustes, String> {
+    // El arranque se lee de Windows, que es lo que manda; el ajuste guardado es respaldo.
+    let arranque = app.autolaunch().is_enabled().ok();
     st.con(|d| {
         Ok(Ajustes {
             hora_resumen: d
@@ -34,7 +38,10 @@ pub fn ajustes(st: State<'_, Estado>) -> Result<Ajustes, String> {
             cuentas: d.db.cuentas()?.into_iter().map(Into::into).collect(),
             ruta_excel: d.cfg.excel.ruta.to_string_lossy().into_owned(),
             ntfy_tema: d.cfg.avisos.ntfy_tema.clone(),
-            arranque_windows: d.db.ajuste("arranque")?.as_deref() == Some("1"),
+            arranque_windows: match arranque {
+                Some(activo) => activo,
+                None => d.db.ajuste("arranque")?.as_deref() == Some("1"),
+            },
         })
     })
 }
@@ -42,17 +49,36 @@ pub fn ajustes(st: State<'_, Estado>) -> Result<Ajustes, String> {
 /// Guarda la hora del resumen y el arranque con Windows. El tema de ntfy y la ruta del
 /// Excel viven en config.toml y no se cambian desde aquí.
 #[tauri::command(async)]
-pub fn guardar_ajustes(st: State<'_, Estado>, a: Ajustes) -> Result<(), String> {
+pub fn guardar_ajustes(
+    app: AppHandle,
+    st: State<'_, Estado>,
+    despertador: State<'_, Despertador>,
+    a: Ajustes,
+) -> Result<(), String> {
     if !hora_valida(&a.hora_resumen) {
         return Err(format!(
             "«{}» no es una hora válida (HH:MM)",
             a.hora_resumen
         ));
     }
+    // Arranque con Windows: el plugin escribe o borra la entrada de inicio del usuario.
+    // Solo se toca si cambia: borrar una entrada que no existe da error en Windows.
+    let inicio = app.autolaunch();
+    if inicio.is_enabled().unwrap_or(false) != a.arranque_windows {
+        let cambio = if a.arranque_windows {
+            inicio.enable()
+        } else {
+            inicio.disable()
+        };
+        cambio.map_err(|e| format!("no se pudo cambiar el arranque con Windows: {e}"))?;
+    }
     st.con(|d| {
         d.db.fijar_ajuste("hora_resumen", &a.hora_resumen)?;
         d.db.fijar_ajuste("arranque", if a.arranque_windows { "1" } else { "0" })
-    })
+    })?;
+    // El hilo de la apertura programada recalcula con la hora nueva.
+    despertador.avisar();
+    Ok(())
 }
 
 /// Lanza `motor.exe run` (junto al exe de la app) sin esperar a que termine.

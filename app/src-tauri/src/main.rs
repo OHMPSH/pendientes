@@ -1,18 +1,43 @@
-//! App de escritorio de Pendientes: interfaz sobre la base SQLite del motor.
+//! App de escritorio de Pendientes: interfaz sobre la base SQLite del motor. Vive en la
+//! bandeja; la ventana se crea al abrirla y se destruye al cerrarla.
 
 // Sin ventana de consola en Windows.
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
+mod bandeja;
 mod comandos;
 mod dto;
 mod estado;
+mod programada;
+mod ventana;
 
 use comandos::{ajustes, correo, pendientes, personal, postulaciones};
+use tauri::{Manager, RunEvent};
+use tauri_plugin_autostart::MacosLauncher;
+
+/// Argumento con el que arranca junto con Windows: solo bandeja, sin ventana.
+const ARG_BANDEJA: &str = "--bandeja";
 
 fn main() {
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
+        // Primero: una segunda copia solo muestra la que ya está abierta y termina.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            ventana::mostrar(app)
+        }))
+        .plugin(tauri_plugin_autostart::init(
+            MacosLauncher::LaunchAgent,
+            Some(vec![ARG_BANDEJA]),
+        ))
         .plugin(tauri_plugin_opener::init())
         .manage(estado::Estado::iniciar())
+        .setup(|app| {
+            bandeja::crear(app)?;
+            app.manage(programada::iniciar(app.handle().clone()));
+            if !std::env::args().any(|a| a == ARG_BANDEJA) {
+                ventana::mostrar(app.handle());
+            }
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             comandos::estado_app,
             comandos::contadores,
@@ -40,6 +65,17 @@ fn main() {
             ajustes::revisar_ahora,
             ajustes::abrir_excel,
         ])
-        .run(tauri::generate_context!())
+        .build(tauri::generate_context!())
         .expect("no se pudo iniciar la app");
+
+    app.run(|_app, ev| {
+        // Cerrar la última ventana no termina la app: queda en la bandeja.
+        // Solo "Salir" (app.exit con código) la termina.
+        if let RunEvent::ExitRequested {
+            code: None, api, ..
+        } = ev
+        {
+            api.prevent_exit();
+        }
+    });
 }

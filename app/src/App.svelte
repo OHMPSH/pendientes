@@ -37,20 +37,32 @@
       : def.vistas,
   );
 
+  // Sin config.toml o sin base no se piden datos: Hoy explica qué falta.
+  let listo = $state(false);
+  api.estadoApp().then((e) => (listo = e.listo));
+
   async function actualizar() {
+    if (!listo) return;
     contadores = await api.contadores();
     deVistas = await api.contadoresVista(actual);
   }
   // Al cambiar de módulo se recalculan sus contadores.
   $effect(() => {
     actual;
-    actualizar();
+    if (listo) actualizar();
   });
-  api.ajustes().then((a) => (cuentas = a.cuentas));
+  $effect(() => {
+    if (listo) api.ajustes().then((a) => (cuentas = a.cuentas));
+  });
 
   function ir(m: Modulo, vista?: string) {
     actual = m;
     if (vista) vistas[m] = vista;
+  }
+
+  // La apertura programada pide ir a Hoy aunque la ventana ya estuviera abierta.
+  if (api.enTauri) {
+    import("@tauri-apps/api/event").then(({ listen }) => listen<string>("ir-a", (e) => ir(e.payload as Modulo)));
   }
 </script>
 
