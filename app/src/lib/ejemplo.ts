@@ -204,7 +204,7 @@ export const ajustes: Ajustes = {
   horaResumen: "07:30",
   cuentas: [
     { id: 1, nombre: "Trabajo", correo: "tu.trabajo@ejemplo.mx", color: "#b7a6d9" },
-    { id: 2, nombre: "Personal", correo: "tu.personal@ejemplo.mx", color: "#d9b88f" },
+    { id: 2, nombre: "Personal", correo: "tu.personal@ejemplo.mx", color: "#c9a9b4" },
     { id: 3, nombre: "Compras", correo: "tus.compras@ejemplo.mx", color: "#9fb4c7" },
   ],
   rutaExcel: "C:\\Users\\…\\AppData\\Local\\Pendientes\\Vacantes.xlsx",

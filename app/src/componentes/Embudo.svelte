@@ -103,7 +103,7 @@
     background: linear-gradient(
       to right,
       var(--acento) calc(var(--p) * 100%),
-      #26262b 0
+      var(--grafito) 0
     );
   }
   .cerradas {

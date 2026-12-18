@@ -149,14 +149,14 @@
   }
   .habito.listo {
     border-color: var(--acento-borde);
-    background: var(--acento-fondo);
+    background: var(--acento-relleno);
   }
   .anillo {
     display: grid;
     place-items: center;
     width: 40px;
     height: 40px;
-    border: 1.5px solid #4a4a52;
+    border: 1.5px solid var(--borde-control);
     border-radius: 50%;
     color: transparent;
     transition:

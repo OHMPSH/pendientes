@@ -24,14 +24,14 @@
     overflow: hidden;
     background:
       radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1.4px) 0 0 / 14px 14px,
-      linear-gradient(180deg, #19191c, #121214);
+      #121214;
     transition: border-color var(--rapido) var(--curva);
   }
   .figura {
     position: absolute;
     top: 42%;
     left: 50%;
-    color: #4a4a52;
+    color: var(--borde-control);
     transform: translate(-50%, -50%);
   }
   .figura :global(svg) {

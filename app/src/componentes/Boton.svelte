@@ -61,10 +61,10 @@
     color: var(--sobre-acento);
     box-shadow:
       0 1px 0 rgba(255, 255, 255, 0.4) inset,
-      0 8px 20px -12px rgba(238, 127, 69, 0.5);
+      0 8px 20px -12px rgba(224, 142, 121, 0.45);
   }
   .principal:hover:not(:disabled) {
-    background: #f2915e;
+    background: var(--acento-claro);
   }
   .sutil {
     border-color: transparent;

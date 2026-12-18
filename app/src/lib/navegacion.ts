@@ -21,9 +21,9 @@ export interface DefModulo {
 }
 
 // Tres tonos apagados para distinguir listas y calendarios sin competir con el acento.
-export const COLOR_LISTA: Record<string, string> = { Personal: "#d9b88f", Casa: "#9fb4c7", Trabajo: "#b7a6d9" };
+export const COLOR_LISTA: Record<string, string> = { Personal: "#c9a9b4", Casa: "#9fb4c7", Trabajo: "#b7a6d9" };
 export const COLOR_CALENDARIO: Record<string, string> = {
-  personal: "#d9b88f",
+  personal: "#c9a9b4",
   trabajo: "#9fb4c7",
   postulaciones: "#b7a6d9",
 };

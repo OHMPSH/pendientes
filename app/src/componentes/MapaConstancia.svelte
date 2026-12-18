@@ -41,7 +41,7 @@
     background: rgba(255, 255, 255, 0.09);
   }
   .celda.hecho {
-    background: rgba(238, 127, 69, 0.78);
+    background: var(--acento);
   }
   .celda.futuro {
     background: transparent;

@@ -29,7 +29,7 @@
     place-items: center;
     flex: none;
     padding: 0;
-    border: 1.5px solid #4a4a52;
+    border: 1.5px solid var(--borde-control);
     border-radius: 50%;
     background: none;
     transition:

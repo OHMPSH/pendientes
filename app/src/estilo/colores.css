@@ -1,37 +1,41 @@
-/* Tema único: oscuro carbón con un solo acento naranja.
-   El naranja se reserva para lo que pide acción: botón principal, selección,
-   vencidos y avances. Todo lo demás es neutro. */
+/* Tema único: oscuro profundo tipo Apple con un acento cobre rosa.
+   Sin naranjas ni verdes. El cobre marca lo activo, lo cumplido y lo que pide acción. */
 :root {
   color-scheme: dark;
-  --fondo: #0a0a0b;
-  --capa: #0f0f11;
-  --tarjeta: #141416;
-  --tarjeta-2: #1b1b1e;
+  --fondo: #000000;
+  --capa: #121214;
+  --tarjeta: #121214;
+  --tarjeta-2: #1c1c1e;
+  --grafito: #1c1c1e;
   --superficie: rgba(255, 255, 255, 0.03);
   --superficie-2: rgba(255, 255, 255, 0.06);
   --superficie-3: rgba(255, 255, 255, 0.09);
-  --borde: #222226;
-  --borde-fuerte: #303036;
-  --texto: #ededef;
-  --texto-2: #a1a1a9;
-  --texto-3: #80808a;
-  --acento: #ee7f45;
-  --acento-fondo: rgba(238, 127, 69, 0.12);
-  --acento-borde: rgba(238, 127, 69, 0.35);
-  --sobre-acento: #1c0f07;
-  /* Alias histórico: los componentes usan --tinte para el color de acción. */
+  --borde: rgba(255, 255, 255, 0.08);
+  --borde-fuerte: rgba(255, 255, 255, 0.12);
+  --borde-control: #3a3a3c;
+  --texto: #f5f5f7;
+  --texto-2: #8e8e93;
+  --texto-3: #8e8e93;
+  --acento: #e08e79;
+  --acento-claro: #e9a593;
+  --acento-fondo: rgba(224, 142, 121, 0.13);
+  --acento-borde: rgba(224, 142, 121, 0.4);
+  --acento-relleno: #4a2b24;
+  --sobre-acento: #121214;
+  --foco: #e9a593;
+  /* Alias histórico: algunos componentes usan --tinte para el color de acción. */
   --tinte: var(--acento);
   --peligro: var(--acento);
-  --exito: #6fcf97;
-  --foco: #f3a77d;
-  --sombra: 0 1px 0 rgba(255, 255, 255, 0.025) inset, 0 14px 28px -16px rgba(0, 0, 0, 0.7);
+  /* Confirmaciones: blanco Apple, sin verdes. */
+  --exito: #f5f5f7;
+  --sombra: 0 14px 28px -18px rgba(0, 0, 0, 0.9);
 
-  /* Estados de postulación: tonos apagados, distinguibles sin competir con el acento. */
-  --estado-postulado: #9a9aa3;
+  /* Estados de postulación: tonos fríos y apagados que no compiten con el cobre. */
+  --estado-postulado: #8e8e93;
   --estado-solicitado: #a3b1c2;
-  --estado-cvvisto: #8fbcc3;
+  --estado-cvvisto: #8fa9c9;
   --estado-enproceso: #b7a6d9;
-  --estado-test: #e9b46f;
-  --estado-finalista: #7fcf9c;
-  --estado-cerrada: #c08b8b;
+  --estado-test: #d8c3a5;
+  --estado-finalista: #e08e79;
+  --estado-cerrada: #a88f9a;
 }

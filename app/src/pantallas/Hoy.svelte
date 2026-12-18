@@ -411,7 +411,7 @@
     height: 4px;
     margin-top: var(--esp-2);
     border-radius: 2px;
-    background: linear-gradient(90deg, var(--acento) calc(var(--p) * 100%), #26262b 0);
+    background: linear-gradient(90deg, var(--acento) calc(var(--p) * 100%), var(--grafito) 0);
   }
   .recientes {
     margin-top: var(--esp-4);
