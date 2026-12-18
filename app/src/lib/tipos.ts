@@ -109,6 +109,12 @@ export interface Ajustes {
   arranqueWindows: boolean;
 }
 
+/** Si la app pudo abrir config.toml y la base; si no, el motivo. */
+export interface EstadoApp {
+  listo: boolean;
+  error: string | null;
+}
+
 export interface ResultadoAsignar {
   estado: Estado | null;
   escritoEnExcel: boolean;

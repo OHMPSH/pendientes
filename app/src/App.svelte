@@ -10,6 +10,7 @@
   import Rutina from "./pantallas/Rutina.svelte";
   import Calendario from "./pantallas/Calendario.svelte";
   import Ajustes from "./pantallas/Ajustes.svelte";
+  import AvisoError from "./componentes/AvisoError.svelte";
   import * as api from "./lib/api";
   import { modulo, type Modulo, type Vista } from "./lib/navegacion";
   import type { Cuenta } from "./lib/tipos";
@@ -85,6 +86,7 @@
     {/key}
   </main>
 </div>
+<AvisoError />
 
 <style>
   .marco {

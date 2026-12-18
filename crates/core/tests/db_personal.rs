@@ -53,10 +53,11 @@ fn migra_bases_v2_a_v3() {
         .unwrap();
     }
     let db = Db::abrir(&ruta).unwrap();
-    assert_eq!(db.version().unwrap(), 3);
+    assert_eq!(db.version().unwrap(), 4);
     let p = db.pendientes().unwrap();
     assert_eq!(p.len(), 1);
-    assert_eq!(p[0].lista, "Personal");
+    // Los pendientes viejos del motor son de postulaciones: van a Trabajo.
+    assert_eq!(p[0].lista, "Trabajo");
     assert!(db.correos().unwrap().is_empty());
 }
 

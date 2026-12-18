@@ -1,0 +1,48 @@
+// Dentro de la app de escritorio: cada función llama al comando de Tauri del mismo
+// nombre (en snake_case), que lee o escribe la base SQLite del motor.
+
+import { invoke } from "@tauri-apps/api/core";
+import type {
+  Ajustes,
+  Cambio,
+  Correo,
+  Deseo,
+  DeseoNuevo,
+  EstadoApp,
+  Evento,
+  Habito,
+  HabitoNuevo,
+  Pendiente,
+  PendienteNuevo,
+  ResultadoAsignar,
+  Resumen,
+  Revision,
+  Vacante,
+} from "./tipos";
+
+export const estadoApp = () => invoke<EstadoApp>("estado_app");
+export const vacantes = () => invoke<Vacante[]>("vacantes");
+export const historial = (id: number) => invoke<Cambio[]>("historial", { id });
+export const pendientes = () => invoke<Pendiente[]>("pendientes");
+export const guardarPendiente = (p: PendienteNuevo | Pendiente) => invoke<Pendiente>("guardar_pendiente", { p });
+export const porRevisar = () => invoke<Revision[]>("por_revisar");
+export const asignar = (evento: number, fila: number) => invoke<ResultadoAsignar>("asignar", { evento, fila });
+export const descartar = (evento: number) => invoke<void>("descartar", { evento });
+export const resumen = () => invoke<Resumen>("resumen");
+export const ajustes = () => invoke<Ajustes>("ajustes");
+export const guardarAjustes = (a: Ajustes) => invoke<void>("guardar_ajustes", { a });
+export const revisarAhora = () => invoke<void>("revisar_ahora");
+export const abrirExcel = () => invoke<void>("abrir_excel");
+export const correos = () => invoke<Correo[]>("correos");
+export const atenderCorreo = (id: number, atendido = true) => invoke<void>("atender_correo", { id, atendido });
+export const leerCorreo = (id: number) => invoke<void>("leer_correo", { id });
+export const pendienteDeCorreo = (id: number) => invoke<Pendiente>("pendiente_de_correo", { id });
+export const deseos = () => invoke<Deseo[]>("deseos");
+export const guardarDeseo = (d: DeseoNuevo | Deseo) => invoke<Deseo>("guardar_deseo", { d });
+export const habitos = () => invoke<Habito[]>("habitos");
+export const marcarHabito = (id: number, dia: string) => invoke<Habito>("marcar_habito", { id, dia });
+export const guardarHabito = (h: HabitoNuevo | Habito) => invoke<Habito>("guardar_habito", { h });
+export const eventos = () => invoke<Evento[]>("eventos");
+export const contadores = () => invoke<Record<string, number>>("contadores");
+export const contadoresVista = (modulo: string) =>
+  invoke<Record<string, number>>("contadores_vista", { modulo });

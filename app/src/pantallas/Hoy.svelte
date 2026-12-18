@@ -9,7 +9,7 @@
   import { colorEstado, ETAPAS } from "../lib/estados";
   import { racha, tocaEn } from "../lib/rutina";
   import { cuandoVence, diaLocal, dinero, horaDe, larga, saludo } from "../lib/texto";
-  import type { Correo, Deseo, Evento, Habito, Pendiente, Resumen } from "../lib/tipos";
+  import type { Correo, Deseo, Evento, EstadoApp, Habito, Pendiente, Resumen } from "../lib/tipos";
 
   let { ir, alCambiar }: { ir: (m: Modulo, vista?: string) => void; alCambiar: () => void } = $props();
 
@@ -22,16 +22,26 @@
   let resumen: Resumen | null = $state(null);
 
   let proximos: Pendiente[] = $state([]);
-  api.pendientes().then((p) => {
-    const abiertos = p.filter((x) => !x.hecho && x.limite).sort((a, b) => a.limite!.localeCompare(b.limite!));
-    pendientes = abiertos.filter((x) => x.limite! <= hoy);
-    proximos = abiertos.filter((x) => x.limite! > hoy).slice(0, 5);
+  let estado: EstadoApp | null = $state(null);
+
+  // Sin config.toml o sin base no hay nada que pedir: se muestra el aviso.
+  api.estadoApp().then((e) => {
+    estado = e;
+    if (e.listo) cargar();
   });
-  api.eventos().then((e) => (eventos = e.filter((x) => diaLocal(new Date(x.inicio)) === hoy).sort((a, b) => a.inicio.localeCompare(b.inicio))));
-  api.habitos().then((h) => (habitos = h.filter((x) => tocaEn(x, new Date()))));
-  api.correos().then((c) => (correos = c.filter((x) => x.importante && !x.atendido && x.categoria !== "postulacion").slice(0, 4)));
-  api.deseos().then((d) => (deseos = d.filter((x) => !x.cumplido).sort((a, b) => b.prioridad - a.prioridad).slice(0, 6)));
-  api.resumen().then((r) => (resumen = r));
+
+  function cargar() {
+    api.pendientes().then((p) => {
+      const abiertos = p.filter((x) => !x.hecho && x.limite).sort((a, b) => a.limite!.localeCompare(b.limite!));
+      pendientes = abiertos.filter((x) => x.limite! <= hoy);
+      proximos = abiertos.filter((x) => x.limite! > hoy).slice(0, 5);
+    });
+    api.eventos().then((e) => (eventos = e.filter((x) => diaLocal(new Date(x.inicio)) === hoy).sort((a, b) => a.inicio.localeCompare(b.inicio))));
+    api.habitos().then((h) => (habitos = h.filter((x) => tocaEn(x, new Date()))));
+    api.correos().then((c) => (correos = c.filter((x) => x.importante && !x.atendido && x.categoria !== "postulacion").slice(0, 4)));
+    api.deseos().then((d) => (deseos = d.filter((x) => !x.cumplido).sort((a, b) => b.prioridad - a.prioridad).slice(0, 6)));
+    api.resumen().then((r) => (resumen = r));
+  }
 
   const hechos = $derived(habitos.filter((h) => h.hechos.includes(hoy)).length);
   const pagos = $derived(correos.filter((c) => c.categoria === "pago").length);
@@ -74,141 +84,170 @@
     <p class="frase">{frase}</p>
   </header>
 
+  {#if estado && !estado.listo}
+    <section class="tarjeta sin-config" role="alert">
+      <h2>Falta configurar Pendientes</h2>
+      <p>Corre <code>motor login</code> y luego vuelve a abrir Pendientes.</p>
+      <p class="detalle-error">{estado.error}</p>
+    </section>
+  {:else}
   <div class="rejilla">
-    <Mosaico def={modulo("pendientes")} titulo="Para hoy" abrir={() => ir("pendientes", "hoy")} clase="pend">
-      {#if pendientes.length === 0}
-        <p class="vacio">Terminaste todo lo de hoy.</p>
-      {:else}
-        <ul class="filas">
-          {#each pendientes as p (p.id)}
-            {@const c = cuandoVence(p.limite!)}
+      <Mosaico def={modulo("pendientes")} titulo="Para hoy" abrir={() => ir("pendientes", "hoy")} clase="pend">
+        {#if pendientes.length === 0}
+          <p class="vacio">Terminaste todo lo de hoy.</p>
+        {:else}
+          <ul class="filas">
+            {#each pendientes as p (p.id)}
+              {@const c = cuandoVence(p.limite!)}
+              <li>
+                <Marca hecho={false} etiqueta="Marcar «{p.titulo}» como hecho" alCambiar={() => completar(p)} />
+                <div class="cuerpo">
+                  <span class="titulo">{p.titulo}</span>
+                  {#if p.detalle}<span class="detalle">{p.detalle}</span>{/if}
+                </div>
+                <span class="cuando" class:tarde={c.tarde && c.texto !== "Hoy"}>{c.texto}</span>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+        {#if proximos.length}
+          <h3>En los próximos días</h3>
+          <ul class="filas">
+            {#each proximos as p (p.id)}
+              <li>
+                <Marca hecho={false} etiqueta="Marcar «{p.titulo}» como hecho" alCambiar={() => completar(p)} />
+                <div class="cuerpo">
+                  <span class="titulo">{p.titulo}</span>
+                  {#if p.detalle}<span class="detalle">{p.detalle}</span>{/if}
+                </div>
+                <span class="cuando">{cuandoVence(p.limite!).texto}</span>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+      </Mosaico>
+  
+      <Mosaico def={modulo("calendario")} titulo="Agenda" abrir={() => ir("calendario")} clase="agenda">
+        {#if eventos.length === 0}
+          <p class="vacio">Sin eventos hoy.</p>
+        {:else}
+          <ol class="agenda-lista">
+            {#each eventos as e (e.id)}
+              <li class:siguiente={e.id === siguiente} style:--c={COLOR_CALENDARIO[e.calendario]}>
+                <span class="hora">{horaDe(e.inicio)}</span>
+                <div class="cuerpo">
+                  <span class="titulo">{e.titulo}</span>
+                  {#if e.lugar}<span class="detalle">{e.lugar}</span>{/if}
+                </div>
+              </li>
+            {/each}
+          </ol>
+        {/if}
+      </Mosaico>
+  
+      <Mosaico def={modulo("rutina")} titulo="Rutina" abrir={() => ir("rutina")} clase="rutina">
+        <p class="avance"><strong>{hechos}</strong> de {habitos.length} hábitos de hoy</p>
+        <ul class="habitos">
+          {#each habitos as h (h.id)}
+            {@const listo = h.hechos.includes(hoy)}
             <li>
-              <Marca hecho={false} etiqueta="Marcar «{p.titulo}» como hecho" alCambiar={() => completar(p)} />
-              <div class="cuerpo">
-                <span class="titulo">{p.titulo}</span>
-                {#if p.detalle}<span class="detalle">{p.detalle}</span>{/if}
-              </div>
-              <span class="cuando" class:tarde={c.tarde && c.texto !== "Hoy"}>{c.texto}</span>
+              <Marca hecho={listo} etiqueta="{h.nombre}: {listo ? 'desmarcar' : 'marcar como hecho'}" tam={24} alCambiar={() => marcar(h)} />
+              <span class="titulo" class:listo>{h.nombre}</span>
+              <span class="racha" title="Racha de días">
+                <Icono nombre="llama" tam={14} />{racha(h)}
+              </span>
             </li>
           {/each}
         </ul>
-      {/if}
-      {#if proximos.length}
-        <h3>En los próximos días</h3>
-        <ul class="filas">
-          {#each proximos as p (p.id)}
-            <li>
-              <Marca hecho={false} etiqueta="Marcar «{p.titulo}» como hecho" alCambiar={() => completar(p)} />
-              <div class="cuerpo">
-                <span class="titulo">{p.titulo}</span>
-                {#if p.detalle}<span class="detalle">{p.detalle}</span>{/if}
-              </div>
-              <span class="cuando">{cuandoVence(p.limite!).texto}</span>
-            </li>
-          {/each}
-        </ul>
-      {/if}
-    </Mosaico>
-
-    <Mosaico def={modulo("calendario")} titulo="Agenda" abrir={() => ir("calendario")} clase="agenda">
-      {#if eventos.length === 0}
-        <p class="vacio">Sin eventos hoy.</p>
-      {:else}
-        <ol class="agenda-lista">
-          {#each eventos as e (e.id)}
-            <li class:siguiente={e.id === siguiente} style:--c={COLOR_CALENDARIO[e.calendario]}>
-              <span class="hora">{horaDe(e.inicio)}</span>
-              <div class="cuerpo">
-                <span class="titulo">{e.titulo}</span>
-                {#if e.lugar}<span class="detalle">{e.lugar}</span>{/if}
-              </div>
+      </Mosaico>
+  
+      <Mosaico def={modulo("correo")} titulo="Correo importante" abrir={() => ir("correo", "importante")} clase="correo">
+        {#if correos.length === 0}
+          <p class="vacio">Nada importante por atender.</p>
+        {:else}
+          <ul class="filas">
+            {#each correos as c (c.id)}
+              {@const cat = CATEGORIA[c.categoria]}
+              <li>
+                <IconoModulo icono={cat.icono} tam={30} />
+                <div class="cuerpo">
+                  <span class="titulo">{c.remitente}</span>
+                  <span class="detalle">{c.asunto}</span>
+                </div>
+                <div class="dato">
+                  <span class="valor">{principal(c)}</span>
+                  {#if c.limite}{@const v = cuandoVence(c.limite)}<span class="cuando" class:tarde={v.tarde}>{v.texto}</span>{/if}
+                </div>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+      </Mosaico>
+  
+      <Mosaico def={modulo("postulaciones")} titulo="Postulaciones" abrir={() => ir("postulaciones", "resumen")} clase="post">
+        <ol class="etapas">
+          {#each etapas as e (e.nombre)}
+            <li style:--c={e.color}>
+              <span class="numero">{e.total}</span>
+              <span class="detalle">{e.nombre}</span>
+              <span class="barra" style:--p={e.total / maximo}></span>
             </li>
           {/each}
         </ol>
-      {/if}
-    </Mosaico>
-
-    <Mosaico def={modulo("rutina")} titulo="Rutina" abrir={() => ir("rutina")} clase="rutina">
-      <p class="avance"><strong>{hechos}</strong> de {habitos.length} hábitos de hoy</p>
-      <ul class="habitos">
-        {#each habitos as h (h.id)}
-          {@const listo = h.hechos.includes(hoy)}
-          <li>
-            <Marca hecho={listo} etiqueta="{h.nombre}: {listo ? 'desmarcar' : 'marcar como hecho'}" tam={24} alCambiar={() => marcar(h)} />
-            <span class="titulo" class:listo>{h.nombre}</span>
-            <span class="racha" title="Racha de días">
-              <Icono nombre="llama" tam={14} />{racha(h)}
-            </span>
-          </li>
-        {/each}
-      </ul>
-    </Mosaico>
-
-    <Mosaico def={modulo("correo")} titulo="Correo importante" abrir={() => ir("correo", "importante")} clase="correo">
-      {#if correos.length === 0}
-        <p class="vacio">Nada importante por atender.</p>
-      {:else}
-        <ul class="filas">
-          {#each correos as c (c.id)}
-            {@const cat = CATEGORIA[c.categoria]}
+        {#if resumen}
+          <ul class="recientes">
+            {#each resumen.recientes.slice(0, 3) as r, i (i)}
+              <li>
+                <span class="titulo">{r.vacante}</span>
+                <span class="estado" style:--c={colorEstado(r.nuevo)}>{r.nuevo}</span>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+        {#if resumen?.porRevisar}
+          <button class="aviso" onclick={() => ir("postulaciones", "revisar")}>
+            <Icono nombre="revisar" tam={18} />
+            {resumen.porRevisar} correos de postulaciones esperan que elijas su vacante
+          </button>
+        {/if}
+      </Mosaico>
+  
+      <Mosaico def={modulo("deseos")} titulo="Lo que quieres" abrir={() => ir("deseos")} clase="deseos">
+        <ul class="portadas">
+          {#each deseos as d (d.id)}
             <li>
-              <IconoModulo icono={cat.icono} tam={30} />
-              <div class="cuerpo">
-                <span class="titulo">{c.remitente}</span>
-                <span class="detalle">{c.asunto}</span>
-              </div>
-              <div class="dato">
-                <span class="valor">{principal(c)}</span>
-                {#if c.limite}{@const v = cuandoVence(c.limite)}<span class="cuando" class:tarde={v.tarde}>{v.texto}</span>{/if}
-              </div>
+              <Portada titulo={d.nombre} icono={d.tipo === "comprar" ? "pago" : d.tipo} />
+              <span class="detalle">{d.precio ? dinero(d.precio) : "Sin precio"}</span>
             </li>
           {/each}
         </ul>
-      {/if}
-    </Mosaico>
-
-    <Mosaico def={modulo("postulaciones")} titulo="Postulaciones" abrir={() => ir("postulaciones", "resumen")} clase="post">
-      <ol class="etapas">
-        {#each etapas as e (e.nombre)}
-          <li style:--c={e.color}>
-            <span class="numero">{e.total}</span>
-            <span class="detalle">{e.nombre}</span>
-            <span class="barra" style:--p={e.total / maximo}></span>
-          </li>
-        {/each}
-      </ol>
-      {#if resumen}
-        <ul class="recientes">
-          {#each resumen.recientes.slice(0, 3) as r, i (i)}
-            <li>
-              <span class="titulo">{r.vacante}</span>
-              <span class="estado" style:--c={colorEstado(r.nuevo)}>{r.nuevo}</span>
-            </li>
-          {/each}
-        </ul>
-      {/if}
-      {#if resumen?.porRevisar}
-        <button class="aviso" onclick={() => ir("postulaciones", "revisar")}>
-          <Icono nombre="revisar" tam={18} />
-          {resumen.porRevisar} correos de postulaciones esperan que elijas su vacante
-        </button>
-      {/if}
-    </Mosaico>
-
-    <Mosaico def={modulo("deseos")} titulo="Lo que quieres" abrir={() => ir("deseos")} clase="deseos">
-      <ul class="portadas">
-        {#each deseos as d (d.id)}
-          <li>
-            <Portada titulo={d.nombre} icono={d.tipo === "comprar" ? "pago" : d.tipo} />
-            <span class="detalle">{d.precio ? dinero(d.precio) : "Sin precio"}</span>
-          </li>
-        {/each}
-      </ul>
-    </Mosaico>
-  </div>
+      </Mosaico>
+    </div>
+  {/if}
 </div>
 
 <style>
+  .sin-config {
+    display: flex;
+    flex-direction: column;
+    gap: var(--esp-2);
+    max-width: 640px;
+    padding: var(--esp-5);
+  }
+  .sin-config h2 {
+    font-size: var(--t-l);
+  }
+  .sin-config code {
+    padding: 1px 6px;
+    border-radius: 6px;
+    background: var(--grafito);
+    font-size: var(--t-s);
+  }
+  .detalle-error {
+    color: var(--texto-2);
+    font-size: var(--t-s);
+    overflow-wrap: anywhere;
+  }
   .pagina {
     max-width: 1320px;
     margin: 0 auto;

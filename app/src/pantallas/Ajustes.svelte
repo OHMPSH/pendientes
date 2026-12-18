@@ -13,13 +13,17 @@
   async function revisar() {
     revisando = true;
     mensaje = "";
-    await api.revisarAhora();
-    revisando = false;
-    mensaje = "Revisión terminada.";
+    try {
+      await api.revisarAhora();
+      mensaje = "Revisando tu correo. Lo nuevo aparecerá en unos segundos.";
+    } finally {
+      revisando = false;
+    }
   }
 
   function guardar() {
-    if (a) api.guardarAjustes(a);
+    // Un error ya se muestra en la franja de aviso.
+    if (a) api.guardarAjustes(a).catch(() => {});
   }
 </script>
 
@@ -41,7 +45,7 @@
         {/each}
         <div class="fila">
           <div><span class="nombre">Conectar otra cuenta de Gmail</span><span class="ayuda">Se abre el inicio de sesión de Google en tu navegador.</span></div>
-          <Boton icono="mas" onclick={() => (mensajeCuenta = "Esto quedará listo cuando la app se conecte al motor.")}>Conectar</Boton>
+          <Boton icono="mas" onclick={() => (mensajeCuenta = "Conectar más cuentas llega con la siguiente etapa del motor.")}>Conectar</Boton>
         </div>
       </div>
       <p class="mensaje" role="status">{mensajeCuenta}</p>

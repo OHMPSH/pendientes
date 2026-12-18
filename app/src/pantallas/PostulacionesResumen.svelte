@@ -27,6 +27,9 @@
 
     <section class="tarjeta recientes">
       <h2>Cambios recientes</h2>
+      {#if resumen.recientes.length === 0}
+        <p class="vacio">Aún no hay cambios de estado. Aparecerán aquí cuando un correo mueva una postulación.</p>
+      {/if}
       <ul>
         {#each resumen.recientes as r, i (i)}
           <li>
@@ -47,6 +50,11 @@
 {/if}
 
 <style>
+  .vacio {
+    padding: var(--esp-2) 0;
+    color: var(--texto-2);
+    font-size: var(--t-s);
+  }
   .pagina {
     max-width: 1120px;
     padding: var(--esp-6) var(--esp-6) var(--esp-7);
