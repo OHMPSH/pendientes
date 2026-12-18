@@ -1,0 +1,11 @@
+[package]
+name = "pendientes-app"
+version = "0.1.0"
+edition = "2024"
+description = "App de escritorio de Pendientes"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }

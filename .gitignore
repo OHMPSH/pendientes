@@ -18,3 +18,7 @@ respaldos/
 Thumbs.db
 desktop.ini
 node_modules/
+
+# App
+app/dist/
+app/src-tauri/gen/

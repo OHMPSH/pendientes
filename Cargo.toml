@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/core", "crates/motor"]
+members = ["crates/core", "crates/motor", "app/src-tauri"]
 
 # Perfil de bajo consumo: binario pequeño, sin desenrollado de pila.
 [profile.release]
