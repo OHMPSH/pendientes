@@ -70,11 +70,20 @@ impl Config {
     /// Lee y valida config.toml.
     pub fn cargar(ruta: &Path) -> Resultado<Config> {
         let texto = std::fs::read_to_string(ruta).map_err(|e| Error::archivo(ruta, e))?;
-        let mut cfg: Config = toml::from_str(&texto).map_err(|e| Error::Config {
-            ruta: ruta.into(),
+        let carpeta = ruta.parent().map(Path::to_path_buf).unwrap_or_default();
+        Config::desde_toml(&texto, &carpeta).map_err(|e| match e {
+            Error::Config { detalle, .. } => Error::Config { ruta: ruta.into(), detalle },
+            otro => otro,
+        })
+    }
+
+    /// Interpreta el texto de config.toml; `carpeta` es donde se buscan reglas.toml por defecto.
+    pub fn desde_toml(texto: &str, carpeta: &Path) -> Resultado<Config> {
+        let mut cfg: Config = toml::from_str(texto).map_err(|e| Error::Config {
+            ruta: carpeta.into(),
             detalle: e.to_string(),
         })?;
-        cfg.carpeta = ruta.parent().map(Path::to_path_buf).unwrap_or_default();
+        cfg.carpeta = carpeta.to_path_buf();
         Ok(cfg)
     }
 

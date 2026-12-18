@@ -2,7 +2,9 @@
 
 pub mod config;
 pub mod correo;
+pub mod corrida;
 pub mod db;
+pub mod emparejar;
 pub mod error;
 pub mod excel;
 pub mod modelo;
