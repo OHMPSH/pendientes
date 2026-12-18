@@ -152,9 +152,13 @@ fn la_segunda_corrida_no_reprocesa() {
 fn los_avances_no_tocan_el_excel() {
     let e = entorno();
     let antes = std::fs::read(&e.excel).unwrap();
-    let mut fuente = FuenteFalsa {
-        correos: vec![correo("1", CT, "Nuevo estado en Ingeniero de Soporte N1")],
-    };
+    let mut c = correo(
+        "1",
+        CT,
+        "Alex, tienes novedades en tu postulación a Ingeniero de Soporte N1",
+    );
+    c.cuerpo = Some(cuerpo_ct("Visto"));
+    let mut fuente = FuenteFalsa { correos: vec![c] };
     let r = ejecutar(&e.cfg, &e.db, &e.reglas, &mut fuente, AHORA).unwrap();
     assert_eq!(r.acciones, 1);
     assert_eq!(std::fs::read(&e.excel).unwrap(), antes);
@@ -164,7 +168,41 @@ fn los_avances_no_tocan_el_excel() {
             .into_iter()
             .find(|v| v.fila_excel == Some(2))
             .unwrap();
-    assert_eq!(v.estado, "En proceso");
+    assert_eq!(v.estado, "CV Visto");
+}
+
+/// Cuerpo de Computrabajo con el código de estado en el enlace.
+fn cuerpo_ct(codigo: &str) -> String {
+    format!(
+        "Hay un cambio en tu candidatura\n[enlaces]\nhttps://ct.com/?utm_campaign=auto_cand_Match{codigo}"
+    )
+}
+
+#[test]
+fn rechazo_sin_empresa_cierra_solo_con_puesto_exacto() {
+    let e = entorno();
+    let mut exacto = correo(
+        "1",
+        CT,
+        "Alex, tienes novedades en tu postulación a Operador de monitoreo",
+    );
+    exacto.cuerpo = Some(cuerpo_ct("Descartado"));
+    let mut parcial = correo(
+        "2",
+        CT,
+        "Alex, tienes novedades en tu postulación a Ingeniero de Soporte N1 Senior",
+    );
+    parcial.cuerpo = Some(cuerpo_ct("Descartado"));
+    let mut fuente = FuenteFalsa {
+        correos: vec![exacto, parcial],
+    };
+    let r = ejecutar(&e.cfg, &e.db, &e.reglas, &mut fuente, AHORA).unwrap();
+    assert_eq!(r.cambios_excel_aplicados, 1);
+    assert_eq!(r.revisar, 1);
+    let f3 = fila(&e.excel, 3);
+    assert!(!f3.activa);
+    assert_eq!(f3.estado, "Rechazado");
+    assert!(fila(&e.excel, 2).activa, "el parecido no se cierra");
 }
 
 #[test]

@@ -159,8 +159,26 @@ fn procesar_correo(
         );
         let con_datos = c.puesto.is_some() || c.empresa.is_some();
         let cierre = c.estado.is_some_and(|e| e.es_cierre());
+        // Un cierre sin empresa (p. ej. Computrabajo solo da el puesto) se escribe en el
+        // Excel únicamente si el puesto coincide exacto; si no, se revisa a mano.
+        let emp = match emp {
+            Emparejamiento::Unica(id)
+                if cierre
+                    && c.empresa.is_none()
+                    && vacantes
+                        .iter()
+                        .find(|v| v.id == id)
+                        .is_none_or(|v| Some(v.puesto_norm.as_str()) != c.puesto.as_deref()) =>
+            {
+                Emparejamiento::Ambigua
+            }
+            otro => otro,
+        };
         match emp {
             Emparejamiento::Unica(id) => vacante_id = Some(id),
+            // Una confirmación de postulación no cambia nada: si hay varias vacantes
+            // parecidas no vale la pena revisarla.
+            Emparejamiento::Ambigua if c.estado.is_some_and(|e| e.rango() <= 1) => {}
             Emparejamiento::Ambigua => resultado = "revisar",
             // Un cierre sin vacante identificada siempre se revisa a mano.
             Emparejamiento::Ninguna if cierre => resultado = "revisar",

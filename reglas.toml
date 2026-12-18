@@ -14,6 +14,10 @@
 #   plataforma = "Computrabajo" | "OCC" | "LinkedIn"  (para buscar la vacante)
 #   capturar   = { campo = "asunto" | "cuerpo", patron = 'regex con (?P<puesto>…) y/o (?P<empresa>…)' }
 #                El patrón se aplica al texto en minúsculas y sin acentos (conserva signos).
+#                Para varias capturas usa [[regla.capturar]] (cada una completa lo que falte).
+#                En el cuerpo usa (?m) para que ^ y $ sean inicio/fin de línea.
+# El cuerpo incluye al final, tras "[enlaces]", las direcciones de los enlaces decodificadas
+# (algunas plataformas solo dicen el estado ahí, p. ej. "auto_cand_MatchDescartado").
 
 # ───────────────────────── Ignorar ─────────────────────────
 [[regla]]
@@ -25,17 +29,31 @@ asunto = [
 ]
 ignorar = true
 
-# ───────────────────────── Computrabajo ─────────────────────────
+# Alertas de vacantes de Indeed (jobalert/match): no son postulaciones.
 [[regla]]
-id = "ct-finalista"
-remitentes = ["computrabajo.com"]
-asunto = ["finalista"]
-plataforma = "Computrabajo"
-capturar = { campo = "asunto", patron = ':\s*(?P<puesto>[^(]+?)\s*(?:\((?P<empresa>[^)]+)\))?\s*$' }
-estado = "Finalista"
-aviso = "urgente"
-pendiente = "Revisar etapa de finalistas: {asunto}"
+id = "ignorar-indeed-alertas"
+remitentes = ["jobalert.indeed.com", "match.indeed.com"]
+ignorar = true
 
+# Publicidad y sugerencias de las plataformas (asuntos vistos en tu correo).
+[[regla]]
+id = "ignorar-publicidad-plataformas"
+remitentes = ["computrabajo.com", "occ.com.mx", "occmundial.com.mx", "linkedin.com", "indeed.com"]
+asunto = [
+    "perfect match", "tu proximo empleo", "postula hoy", "te buscan para nuevos empleos",
+    "estas empresas necesitan talento", "companias lideres", "tienes nuevas ofertas",
+    "las mejores ofertas", "hay nuevas oportunidades", "nuevas oportunidades de empleo",
+    "alguien vio tu perfil", "se comunico contigo", "seleccionamos para ti",
+    "tu match perfecto", "oportunidades de", "que opinas de estas vacantes",
+    "estas vacantes tienen pocos dias", "tu busqueda no deberia detenerse",
+    "momento estelar de tu cv", "tu opinion marcara",
+    "podrias conocer", "podrias encajar", "acaba de publicar", "ha publicado contenido",
+    "tiene una nueva publicacion", "tienes una invitacion", "invitacion nueva", "invitaciones nuevas",
+    "busca personal", "tiene un empleo para ti",
+]
+ignorar = true
+
+# ───────────────────────── Computrabajo ─────────────────────────
 [[regla]]
 id = "ct-finalizado"
 remitentes = ["computrabajo.com"]
@@ -44,23 +62,56 @@ plataforma = "Computrabajo"
 capturar = { campo = "asunto", patron = 'proceso finalizado(?:\s*:|\s+(?:en|para|de))\s*(?P<puesto>[^(]+?)\s*(?:\((?P<empresa>[^)]+)\))?\s*$' }
 estado = "Finalizado"
 
+# Computrabajo manda el mismo texto para todo ("Hay un cambio en tu candidatura") y solo
+# indica el estado en el código de seguimiento del enlace (auto_cand_Match…). El asunto
+# trae el puesto; la empresa nunca viene. Asuntos vistos:
+#   "Alex, tienes novedades en tu postulación a <puesto>"
+#   "Alex, hay una actualización en tu solicitud de empleo <puesto>"
+#   "Alex, tu candidatura avanza en el proceso de selección para <puesto>"  (¡también trae rechazos!)
+#   "Nuevo estado en <puesto>"
 [[regla]]
-id = "ct-nuevo-estado"
+id = "ct-descartado"
 remitentes = ["computrabajo.com"]
-asunto = ["nuevo estado en"]
+asunto = ["tienes novedades en tu postulacion", "hay una actualizacion en tu solicitud", "tu candidatura avanza", "nuevo estado en"]
+cuerpo = ["matchdescartado"]
 plataforma = "Computrabajo"
-capturar = { campo = "asunto", patron = 'nuevo estado en:?\s*(?P<puesto>[^(]+?)\s*(?:\((?P<empresa>[^)]+)\))?\s*$' }
-estado = "En proceso"
-aviso = "normal"
+capturar = { campo = "asunto", patron = '(?:postulacion a|solicitud de empleo|proceso de seleccion para|nuevo estado en):?\s*(?P<puesto>.+?)\s*$' }
+estado = "Rechazado"
 
 [[regla]]
-id = "ct-avanza"
+id = "ct-finalista"
 remitentes = ["computrabajo.com"]
-asunto = ["tu candidatura avanza"]
+asunto = ["tienes novedades en tu postulacion", "hay una actualizacion en tu solicitud", "tu candidatura avanza", "nuevo estado en", "finalista"]
+cuerpo = ["matchfinalista", "matchseleccionado", "mailhanseleccionadotucv"]
 plataforma = "Computrabajo"
-capturar = { campo = "asunto", patron = 'avanza:?\s*(?P<puesto>[^(]+?)\s*(?:\((?P<empresa>[^)]+)\))?\s*$' }
-estado = "En proceso"
-aviso = "normal"
+capturar = { campo = "asunto", patron = '(?:postulacion a|solicitud de empleo|proceso de seleccion para|nuevo estado en|finalista):?\s*(?P<puesto>.+?)\s*$' }
+estado = "Finalista"
+aviso = "urgente"
+pendiente = "Eres finalista: {puesto}"
+
+[[regla]]
+id = "ct-visto"
+remitentes = ["computrabajo.com"]
+asunto = ["tienes novedades en tu postulacion", "hay una actualizacion en tu solicitud", "tu candidatura avanza", "nuevo estado en"]
+cuerpo = ["matchvisto"]
+plataforma = "Computrabajo"
+capturar = { campo = "asunto", patron = '(?:postulacion a|solicitud de empleo|proceso de seleccion para|nuevo estado en):?\s*(?P<puesto>.+?)\s*$' }
+estado = "CV Visto"
+
+# Confirmación de postulación: "Seguimiento de tu candidatura a la vacante <puesto>",
+# cuerpo "Tu CV está a la espera de revisión por parte de <EMPRESA>" (o "la empresa" si es confidencial).
+[[regla]]
+id = "ct-seguimiento"
+remitentes = ["computrabajo.com"]
+asunto = ["seguimiento de tu candidatura"]
+plataforma = "Computrabajo"
+estado = "Postulado"
+[[regla.capturar]]
+campo = "asunto"
+patron = 'a la vacante\s+(?P<puesto>.+?)\s*$'
+[[regla.capturar]]
+campo = "cuerpo"
+patron = '(?m)espera de revision por parte de (?:la empresa\s*(?:[¡!.]|$)|(?P<empresa>[^\n¡!]+?)\s*(?:[¡!]|\.\s|$))'
 
 [[regla]]
 id = "ct-postulado"
@@ -71,9 +122,11 @@ capturar = { campo = "asunto", patron = 'te postulaste con exito(?:\s+(?:a|en|pa
 estado = "Postulado"
 
 # ───────────────────────── OCC ─────────────────────────
+# OCC usa la misma plataforma que Computrabajo (códigos auto_cand_Match… en los enlaces),
+# pero sus correos de estado no dicen la vacante: un cierre sin vacante queda "por revisar".
 [[regla]]
 id = "occ-preseleccionado"
-remitentes = ["occ.com.mx"]
+remitentes = ["occ.com.mx", "occmundial.com.mx"]
 asunto = ["preseleccionado"]
 plataforma = "OCC"
 estado = "En proceso"
@@ -82,35 +135,53 @@ pendiente = "Revisar preselección en OCC: {asunto}"
 
 [[regla]]
 id = "occ-terminado"
-remitentes = ["occ.com.mx"]
-asunto = ["el proceso con esta vacante termino", "proceso terminado"]
+remitentes = ["occ.com.mx", "occmundial.com.mx"]
+asunto = ["el proceso con esta vacante termino", "proceso terminado", "actualizamos el estado de tu postulacion"]
 plataforma = "OCC"
 capturar = { campo = "asunto", patron = ':\s*(?P<puesto>[^(]+?)\s*(?:\((?P<empresa>[^)]+)\))?\s*$' }
 estado = "Finalizado"
 
 [[regla]]
+id = "occ-expiro"
+remitentes = ["occ.com.mx", "occmundial.com.mx"]
+asunto = ["expiro", "actualizacion sobre tu postulacion"]
+plataforma = "OCC"
+# Solo informativo: la vacante expiró en OCC; no se sabe cuál, así que no se cambia nada.
+
+[[regla]]
 id = "occ-cv-visto"
-remitentes = ["occ.com.mx"]
-asunto = ["un reclutador reviso tu cv"]
+remitentes = ["occ.com.mx", "occmundial.com.mx"]
+asunto = ["un reclutador reviso tu cv", "tu cv fue visto"]
 plataforma = "OCC"
 capturar = { campo = "asunto", patron = ':\s*(?P<puesto>[^(]+?)\s*(?:\((?P<empresa>[^)]+)\))?\s*$' }
 estado = "CV Visto"
 
+# "👏 Alex, tu postulación fue enviada con éxito"; cuerpo "Tu postulación a <puesto> fue enviada".
 [[regla]]
-id = "occ-expiro"
-remitentes = ["occ.com.mx"]
-asunto = ["expiro"]
+id = "occ-postulado"
+remitentes = ["occ.com.mx", "occmundial.com.mx"]
+asunto = ["tu postulacion fue enviada"]
 plataforma = "OCC"
-# Solo informativo: se registra el evento sin cambiar nada.
+capturar = { campo = "cuerpo", patron = 'tu postulacion a \*?(?P<puesto>.+?)\*? fue enviada' }
+estado = "Postulado"
 
 # ───────────────────────── LinkedIn ─────────────────────────
+# "Alex, se ha enviado tu solicitud a <EMPRESA>"; el cuerpo trae debajo el puesto:
+#   Se ha enviado tu solicitud a <EMPRESA>.
+#   <PUESTO>
+#   <EMPRESA>
 [[regla]]
 id = "li-solicitado"
 remitentes = ["linkedin.com"]
 asunto = ["se ha enviado tu solicitud a"]
 plataforma = "LinkedIn"
-capturar = { campo = "asunto", patron = 'se ha enviado tu solicitud a\s+(?P<empresa>.+?)\s*$' }
 estado = "Solicitado"
+[[regla.capturar]]
+campo = "asunto"
+patron = 'se ha enviado tu solicitud a\s+(?P<empresa>.+?)\s*$'
+[[regla.capturar]]
+campo = "cuerpo"
+patron = '(?m)^se ha enviado tu solicitud a [^\n]*\n(?:\s*\n)*\s*(?P<puesto>[^\n]+?)\s*$'
 
 [[regla]]
 id = "li-visto"
@@ -120,16 +191,57 @@ plataforma = "LinkedIn"
 capturar = { campo = "asunto", patron = '^(?P<empresa>.+?)\s+ha visto tu solicitud' }
 estado = "CV Visto"
 
+# Rechazo: "Tu solicitud para el puesto de <PUESTO> en <EMPRESA>" (el enlace lleva
+# email_jobs_application_rejected). El puesto llega hasta el último " en ".
+[[regla]]
+id = "li-rechazado"
+remitentes = ["linkedin.com"]
+asunto = ["tu solicitud para el puesto de"]
+cuerpo = ["jobs application rejected", "application rejected"]
+plataforma = "LinkedIn"
+capturar = { campo = "asunto", patron = 'para el puesto de\s+(?P<puesto>.+)\s+en\s+(?P<empresa>.+?)\s*$' }
+estado = "Rechazado"
+
+# ───────────────────────── Indeed ─────────────────────────
+[[regla]]
+id = "indeed-postulado"
+remitentes = ["indeed.com"]
+asunto = ["postulacion en indeed"]
+plataforma = "Otra"
+capturar = { campo = "asunto", patron = 'postulacion en indeed:\s*(?P<puesto>.+?)\s*$' }
+estado = "Postulado"
+
 # ───────────────────────── Evaluaciones ─────────────────────────
+# Pandapé: "Inicia las evaluaciones para el puesto de <puesto>", "¡Estás cerca! Completa el test…",
+# recordatorios. Cada correo crea un pendiente.
 [[regla]]
 id = "evaluacion"
 remitentes = ["evaluar.com", "evaluarme", "pandape", "workable", "smartrecruiters"]
 asunto = ["test", "evaluacion", "cuestionario", "psicometric", "video"]
-capturar = { campo = "asunto", patron = '\((?P<puesto>[^)]+)\)\s*$' }
 estado = "Test pendiente"
 aviso = "urgente"
 pendiente = "Completar evaluación: {asunto}"
 continuar = true
+[[regla.capturar]]
+campo = "asunto"
+patron = 'para el puesto de\s+(?P<puesto>.+?)\s*$'
+[[regla.capturar]]
+campo = "asunto"
+patron = '\((?P<puesto>[^)]+)\)\s*$'
+
+# Evaluarme: el asunto es la empresa y el cuerpo dice "…en el proceso de <PUESTO>! … siguiente etapa".
+[[regla]]
+id = "evaluarme-siguiente-etapa"
+remitentes = ["evaluarme"]
+cuerpo = ["siguiente etapa"]
+estado = "En proceso"
+aviso = "normal"
+[[regla.capturar]]
+campo = "asunto"
+patron = '^(?P<empresa>.+?)\s*$'
+[[regla.capturar]]
+campo = "cuerpo"
+patron = 'en el proceso de\s+(?P<puesto>[^!\n]+?)\s*!'
 
 [[regla]]
 id = "sigues-en-proceso"

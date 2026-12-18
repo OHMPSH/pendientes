@@ -36,32 +36,191 @@ fn computrabajo_postulado() {
     assert_eq!(c.puesto.as_deref(), Some("ingeniero de soporte n1"));
 }
 
-#[test]
-fn computrabajo_nuevo_estado_y_candidatura_avanza() {
-    let c = primera(CT, "Nuevo estado en Analista NOC");
-    assert_eq!(c.estado, Some(Estado::EnProceso));
-    assert_eq!(c.aviso, Some(NivelAviso::Normal));
-    assert_eq!(c.puesto.as_deref(), Some("analista noc"));
+fn con_cuerpo(remitente: &str, asunto: &str, cuerpo: &str) -> Vec<Coincidencia> {
+    motor().evaluar(&correo(remitente, asunto, Some(cuerpo)))
+}
 
-    let c = primera(
-        CT,
-        "Tu candidatura avanza: Soporte Técnico Centro (NEXO)",
-    );
-    assert_eq!(c.estado, Some(Estado::EnProceso));
-    assert_eq!(c.puesto.as_deref(), Some("soporte tecnico centro"));
-    assert_eq!(c.empresa.as_deref(), Some("nexo"));
+/// Cuerpo de Computrabajo: mismo texto siempre; el estado va en el enlace.
+fn cuerpo_ct(puesto: &str, codigo: &str) -> String {
+    format!(
+        "Hay un cambio en tu candidatura\nNuevo estado en {puesto}\nVer mi postulación\n[enlaces]\n\
+         https://go.computrabajo.com/go/goa?url=https://candidato.mx.computrabajo.com/?utm_campaign=auto_cand_Match{codigo}&lc=MailHan{codigo}TuCV"
+    )
 }
 
 #[test]
-fn computrabajo_finalizado_y_finalista() {
+fn computrabajo_estado_segun_codigo_del_enlace() {
+    let m = motor();
+    let asunto = "Alex, tienes novedades en tu postulación a Auxiliar soporte técnico";
+    assert!(m.necesita_cuerpo(CT, asunto));
+
+    let c = con_cuerpo(CT, asunto, &cuerpo_ct("Auxiliar soporte técnico", "Visto"));
+    assert_eq!(c[0].regla_id, "ct-visto");
+    assert_eq!(c[0].estado, Some(Estado::CvVisto));
+    assert_eq!(c[0].puesto.as_deref(), Some("auxiliar soporte tecnico"));
+    assert_eq!(c[0].empresa, None);
+
+    let c = con_cuerpo(
+        CT,
+        asunto,
+        &cuerpo_ct("Auxiliar soporte técnico", "Descartado"),
+    );
+    assert_eq!(c[0].estado, Some(Estado::Rechazado));
+    assert_eq!(c[0].puesto.as_deref(), Some("auxiliar soporte tecnico"));
+
+    // "Tu candidatura avanza" también puede traer un rechazo.
+    let c = con_cuerpo(
+        CT,
+        "Alex, tu candidatura avanza en el proceso de selección para Desarrollador full stack",
+        &cuerpo_ct("Desarrollador full stack", "Descartado"),
+    );
+    assert_eq!(c[0].estado, Some(Estado::Rechazado));
+    assert_eq!(c[0].puesto.as_deref(), Some("desarrollador full stack"));
+
+    let c = con_cuerpo(
+        CT,
+        "Alex, hay una actualización en tu solicitud de empleo Analista de Soporte Técnico",
+        &cuerpo_ct("Analista de Soporte Técnico", "Finalista")
+            .replace("MailHanFinalistaTuCV", "MailHanSeleccionadoTuCV"),
+    );
+    assert_eq!(c[0].estado, Some(Estado::Finalista));
+    assert_eq!(c[0].aviso, Some(NivelAviso::Urgente));
+    assert_eq!(
+        c[0].pendiente.as_deref(),
+        Some("Eres finalista: analista de soporte tecnico")
+    );
+
+    // Sin código reconocible: no se adivina.
+    assert!(con_cuerpo(CT, asunto, "Hay un cambio en tu candidatura").is_empty());
+}
+
+#[test]
+fn computrabajo_seguimiento_toma_empresa_del_cuerpo() {
+    let asunto = "Seguimiento de tu candidatura a la vacante Técnico de Redes";
+    let c = con_cuerpo(
+        CT,
+        asunto,
+        "✔️Tu CV está a la espera de revisión por parte de NEXO PERSONAL ¡Enhorabuena! Te postulaste con éxito.",
+    );
+    assert_eq!(c[0].estado, Some(Estado::Postulado));
+    assert_eq!(c[0].puesto.as_deref(), Some("tecnico de redes"));
+    assert_eq!(c[0].empresa.as_deref(), Some("nexo personal"));
+
+    let c = con_cuerpo(
+        CT,
+        asunto,
+        "Tu CV está a la espera de revisión por parte de la empresa ¡Enhorabuena!",
+    );
+    assert_eq!(c[0].empresa, None, "empresa confidencial");
+    assert_eq!(c[0].puesto.as_deref(), Some("tecnico de redes"));
+}
+
+#[test]
+fn computrabajo_finalizado() {
     let c = primera(CT, "Proceso finalizado: Operador de monitoreo (PRISMA)");
     assert_eq!(c.estado, Some(Estado::Finalizado));
     assert_eq!(c.puesto.as_deref(), Some("operador de monitoreo"));
+}
 
-    let c = primera(CT, "¡Felicidades! Pasaste a la etapa de finalistas");
-    assert_eq!(c.estado, Some(Estado::Finalista));
-    assert_eq!(c.aviso, Some(NivelAviso::Urgente));
-    assert!(c.pendiente.is_some());
+#[test]
+fn linkedin_rechazo_y_solicitud_con_puesto() {
+    let li = "LinkedIn <jobs-noreply@linkedin.com>";
+    let c = con_cuerpo(
+        li,
+        "Tu solicitud para el puesto de Ingeniero de Soporte (Nivel 2) en Grupo Postalia",
+        "Tu actualización de Grupo Postalia\n[enlaces]\nhttps://www.linkedin.com/comm/jobs/view/1/?trackingId=x&lipi=urn%3Ali%3Apage%3Aemail_jobs_application_rejected_01",
+    );
+    assert_eq!(c[0].estado, Some(Estado::Rechazado));
+    assert_eq!(c[0].puesto.as_deref(), Some("ingeniero de soporte nivel 2"));
+    assert_eq!(c[0].empresa.as_deref(), Some("grupo postalia"));
+
+    let c = con_cuerpo(
+        li,
+        "Alex, se ha enviado tu solicitud a Andatel",
+        "Se ha enviado tu solicitud a Andatel.\n\nIngeniero de Redes Jr\nAndatel\nCiudad de México\nVer anuncio de empleo: https://x",
+    );
+    assert_eq!(c[0].estado, Some(Estado::Solicitado));
+    assert_eq!(c[0].empresa.as_deref(), Some("andatel"));
+    assert_eq!(c[0].puesto.as_deref(), Some("ingeniero de redes jr"));
+}
+
+#[test]
+fn occ_postulado_y_terminado() {
+    let tx = "OCC <info@tx.occmundial.com.mx>";
+    let c = con_cuerpo(
+        tx,
+        "👏 Alex, tu postulación fue enviada con éxito",
+        "Tu postulación a *Técnico en Telecomunicaciones* fue enviada.",
+    );
+    assert_eq!(c[0].estado, Some(Estado::Postulado));
+    assert_eq!(
+        c[0].puesto.as_deref(),
+        Some("tecnico en telecomunicaciones")
+    );
+
+    let c = primera(
+        "postulaciones@occ.com.mx",
+        "Actualizamos el estado de tu postulación",
+    );
+    assert_eq!(c.estado, Some(Estado::Finalizado));
+    assert_eq!(c.puesto, None);
+
+    let c = primera("info@occ.com.mx", "Actualización sobre tu postulación");
+    assert_eq!(c.regla_id, "occ-expiro");
+    assert_eq!(c.estado, None);
+}
+
+#[test]
+fn indeed_y_evaluaciones() {
+    let c = primera(
+        "Indeed <indeedapply@indeed.com>",
+        "Postulación en Indeed: Técnico de Soporte",
+    );
+    assert_eq!(c.estado, Some(Estado::Postulado));
+    assert_eq!(c.puesto.as_deref(), Some("tecnico de soporte"));
+
+    let c = primera(
+        "Pandapé <no-reply@pandape.com>",
+        "Inicia las evaluaciones para el puesto de Soporte Técnico TI y Equipos Moviles",
+    );
+    assert_eq!(c.estado, Some(Estado::TestPendiente));
+    assert_eq!(
+        c.puesto.as_deref(),
+        Some("soporte tecnico ti y equipos moviles")
+    );
+
+    let c = con_cuerpo(
+        "no-responder@evaluarme.com",
+        "LUMEN HOLDINGS",
+        "¡Gracias por participar en el proceso de ANALISTA DE CIBERSEGURIDAD! Pasaste a la siguiente etapa.",
+    );
+    assert_eq!(c[0].estado, Some(Estado::EnProceso));
+    assert_eq!(c[0].empresa.as_deref(), Some("lumen holdings"));
+    assert_eq!(c[0].puesto.as_deref(), Some("analista de ciberseguridad"));
+}
+
+#[test]
+fn ignora_publicidad_de_plataformas() {
+    for (rem, asunto) in [
+        (
+            "alert@jobalert.indeed.com",
+            "Técnico de soporte en Acme. 12 empleos nuevos",
+        ),
+        (CT, "Perfect Match semanal para ti"),
+        (CT, "Alex, Te buscan para nuevos empleos"),
+        (
+            "jobs-listings@linkedin.com",
+            "Podrías encajar bien en estos empleos",
+        ),
+        (
+            "info@occ.com.mx",
+            "Alex, seleccionamos para ti vacantes",
+        ),
+        (CT, "💬 Alex, ¿La empresa Acme se comunicó contigo?"),
+    ] {
+        let c = primera(rem, asunto);
+        assert!(c.ignorar, "debería ignorarse: {asunto} ({})", c.regla_id);
+    }
 }
 
 #[test]
