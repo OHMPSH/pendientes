@@ -4,6 +4,7 @@ pub mod config;
 pub mod correo;
 pub mod db;
 pub mod error;
+pub mod excel;
 pub mod modelo;
 pub mod reglas;
 pub mod texto;
