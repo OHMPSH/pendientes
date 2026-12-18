@@ -223,15 +223,21 @@ pub struct Cuenta {
     pub nombre: String,
     pub correo: String,
     pub color: String,
+    /// Hay token guardado en el Credential Manager.
+    pub sesion: bool,
+    /// Es la cuenta de `[google].correo` (postulaciones y Excel).
+    pub trabajo: bool,
 }
 
-impl From<db::Cuenta> for Cuenta {
-    fn from(c: db::Cuenta) -> Self {
+impl Cuenta {
+    pub fn de(c: db::Cuenta, correo_trabajo: &str, sesion: bool) -> Self {
         Cuenta {
             id: c.id,
+            trabajo: c.correo.eq_ignore_ascii_case(correo_trabajo),
             nombre: c.nombre,
             correo: c.correo,
             color: c.color,
+            sesion,
         }
     }
 }
@@ -436,6 +442,20 @@ pub struct EstadoApp {
 #[cfg(test)]
 mod pruebas {
     use super::*;
+
+    #[test]
+    fn cuenta_dto_marca_trabajo_y_sesion() {
+        let c = db::Cuenta {
+            id: 1,
+            nombre: "Trabajo".into(),
+            correo: "a@x.com".into(),
+            color: String::new(),
+            activa: true,
+        };
+        let dto = Cuenta::de(c, "A@x.com", false);
+        assert!(dto.trabajo);
+        assert!(!dto.sesion);
+    }
 
     fn pendiente(origen: &str, vacante: Option<i64>) -> db::Pendiente {
         db::Pendiente {

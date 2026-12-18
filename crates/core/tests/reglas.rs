@@ -1,7 +1,7 @@
 //! Pruebas del motor de reglas con el reglas.toml real del proyecto.
 
-use pendientes_core::correo::CorreoEntrante;
 use chrono::NaiveDate;
+use pendientes_core::correo::CorreoEntrante;
 use pendientes_core::modelo::{Categoria, Estado, NivelAviso, Plataforma};
 use pendientes_core::reglas::{Coincidencia, MotorReglas};
 
@@ -443,7 +443,11 @@ fn alerta_de_inicio_de_sesion_es_urgente() {
 
 #[test]
 fn codigo_de_verificacion_se_ignora() {
-    let c = personal("seguridad@tienda.mx", "Tu código de verificación es 123456", None);
+    let c = personal(
+        "seguridad@tienda.mx",
+        "Tu código de verificación es 123456",
+        None,
+    );
     assert!(c.ignorar);
 }
 

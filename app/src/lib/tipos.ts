@@ -132,6 +132,10 @@ export interface Cuenta {
   nombre: string;
   correo: string;
   color: string;
+  /** Hay sesión guardada; si no, hay que conectarla de nuevo. */
+  sesion: boolean;
+  /** La cuenta de postulaciones y Excel; no se quita desde la app. */
+  trabajo: boolean;
 }
 
 export type Categoria = "pago" | "paquete" | "cita" | "seguridad" | "postulacion";

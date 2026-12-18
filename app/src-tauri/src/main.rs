@@ -63,6 +63,8 @@ fn main() {
             ajustes::ajustes,
             ajustes::guardar_ajustes,
             ajustes::revisar_ahora,
+            ajustes::conectar_cuenta,
+            ajustes::quitar_cuenta,
             ajustes::abrir_excel,
         ])
         .build(tauri::generate_context!())

@@ -8,7 +8,40 @@
   let revisando = $state(false);
   let mensaje = $state("");
   let mensajeCuenta = $state("");
+  let conectando = $state(false);
+  // Correo de la cuenta que pide confirmar antes de quitarse.
+  let porQuitar = $state<string | null>(null);
   api.ajustes().then((x) => (a = { ...x }));
+
+  async function recargarCuentas() {
+    const x = await api.ajustes();
+    if (a) a.cuentas = x.cuentas;
+  }
+
+  async function conectar() {
+    conectando = true;
+    mensajeCuenta = "Termina el inicio de sesión en tu navegador.";
+    try {
+      await api.conectarCuenta();
+      await recargarCuentas();
+      mensajeCuenta = "Cuenta conectada.";
+    } catch {
+      mensajeCuenta = "";
+    } finally {
+      conectando = false;
+    }
+  }
+
+  async function quitar(correo: string) {
+    porQuitar = null;
+    try {
+      await api.quitarCuenta(correo);
+      await recargarCuentas();
+      mensajeCuenta = "Cuenta quitada. Sus correos guardados se quedan.";
+    } catch {
+      // El error ya se muestra en la franja de aviso.
+    }
+  }
 
   async function revisar() {
     revisando = true;
@@ -40,12 +73,30 @@
               <span class="inicial" style:background={c.color}>{c.nombre[0]}</span>
               <div><span class="nombre">{c.nombre}</span><span class="ayuda">{c.correo}</span></div>
             </div>
-            <span class="conectada">Conectada, solo lectura</span>
+            {#if porQuitar === c.correo}
+              <div class="acciones">
+                <span class="ayuda">¿Quitar {c.nombre}? Sus correos guardados se quedan.</span>
+                <Boton tipo="peligro" onclick={() => quitar(c.correo)}>Quitar</Boton>
+                <Boton tipo="sutil" onclick={() => (porQuitar = null)}>Cancelar</Boton>
+              </div>
+            {:else}
+              <div class="acciones">
+                {#if c.sesion}
+                  <span class="conectada">{c.trabajo ? "Trabajo, solo lectura" : "Conectada, solo lectura"}</span>
+                {:else}
+                  <span class="sin-sesion">Sin sesión</span>
+                  <Boton deshabilitado={conectando} onclick={conectar}>Conectar de nuevo</Boton>
+                {/if}
+                {#if !c.trabajo}
+                  <Boton tipo="sutil" onclick={() => (porQuitar = c.correo)}>Quitar</Boton>
+                {/if}
+              </div>
+            {/if}
           </div>
         {/each}
         <div class="fila">
-          <div><span class="nombre">Conectar otra cuenta de Gmail</span><span class="ayuda">Se abre el inicio de sesión de Google en tu navegador.</span></div>
-          <Boton icono="mas" onclick={() => (mensajeCuenta = "Conectar más cuentas llega con la siguiente etapa del motor.")}>Conectar</Boton>
+          <div><span class="nombre">Conectar otra cuenta de Gmail</span><span class="ayuda">Se abre el inicio de sesión de Google en tu navegador. Solo lectura.</span></div>
+          <Boton icono="mas" deshabilitado={conectando} onclick={conectar}>{conectando ? "Esperando…" : "Conectar"}</Boton>
         </div>
       </div>
       <p class="mensaje" role="status">{mensajeCuenta}</p>
@@ -135,7 +186,23 @@
     font-weight: 700;
   }
   .conectada {
-    color: var(--exito);
+    color: var(--texto-2);
+    font-size: var(--t-s);
+  }
+  .acciones {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--esp-2);
+  }
+  .sin-sesion {
+    padding: 2px var(--esp-2);
+    border: 1px solid var(--acento-borde);
+    border-radius: 999px;
+    background: var(--acento-fondo);
+    color: var(--acento-claro);
     font-size: var(--t-s);
   }
   .fila {

@@ -6,7 +6,9 @@ use tauri::{AppHandle, State};
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_opener::OpenerExt;
 
-use crate::dto::Ajustes;
+use pendientes_core::secretos;
+
+use crate::dto::{Ajustes, Cuenta};
 use crate::estado::Estado;
 use crate::programada::Despertador;
 
@@ -35,7 +37,15 @@ pub fn ajustes(app: AppHandle, st: State<'_, Estado>) -> Result<Ajustes, String>
                 .db
                 .ajuste("hora_resumen")?
                 .unwrap_or_else(|| HORA_POR_DEFECTO.into()),
-            cuentas: d.db.cuentas()?.into_iter().map(Into::into).collect(),
+            cuentas: d
+                .db
+                .cuentas_activas()?
+                .into_iter()
+                .map(|c| {
+                    let sesion = secretos::leer_token(&c.correo).is_ok();
+                    Cuenta::de(c, &d.cfg.google.correo, sesion)
+                })
+                .collect(),
             ruta_excel: d.cfg.excel.ruta.to_string_lossy().into_owned(),
             ntfy_tema: d.cfg.avisos.ntfy_tema.clone(),
             arranque_windows: match arranque {
@@ -82,24 +92,56 @@ pub fn guardar_ajustes(
 }
 
 /// Lanza `motor.exe run` (junto al exe de la app) sin esperar a que termine.
-#[tauri::command(async)]
-pub fn revisar_ahora() -> Result<(), String> {
+/// `motor.exe <arg>` junto a la app, sin ventana de consola.
+fn motor(arg: &str) -> Result<Command, String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let motor = exe.with_file_name(if cfg!(windows) { "motor.exe" } else { "motor" });
     if !motor.exists() {
         return Err("No encontré motor.exe junto a la app.".into());
     }
     let mut cmd = Command::new(&motor);
-    cmd.arg("run");
+    cmd.arg(arg);
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
         // CREATE_NO_WINDOW: sin consola parpadeando.
         cmd.creation_flags(0x0800_0000);
     }
-    cmd.spawn()
+    Ok(cmd)
+}
+
+#[tauri::command(async)]
+pub fn revisar_ahora() -> Result<(), String> {
+    motor("run")?
+        .spawn()
         .map(|_| ())
         .map_err(|e| format!("no se pudo iniciar el motor: {e}"))
+}
+
+/// Corre `motor login` (abre el navegador) y espera a que termine.
+#[tauri::command(async)]
+pub fn conectar_cuenta() -> Result<(), String> {
+    let estado = motor("login")?
+        .status()
+        .map_err(|e| format!("no se pudo iniciar el motor: {e}"))?;
+    if estado.success() {
+        Ok(())
+    } else {
+        Err("No se conectó la cuenta. Si Google rechazó el acceso, revisa que la cuenta esté en los usuarios de prueba.".into())
+    }
+}
+
+/// Borra la sesión de una cuenta personal y deja de revisarla; sus correos se quedan.
+#[tauri::command(async)]
+pub fn quitar_cuenta(st: State<'_, Estado>, correo: String) -> Result<(), String> {
+    let trabajo = st.con(|d| Ok(d.cfg.google.correo.clone()))?;
+    if correo.eq_ignore_ascii_case(&trabajo) {
+        return Err("La cuenta de trabajo se quita con motor logout.".into());
+    }
+    st.con(|d| {
+        secretos::borrar_token(&correo)?;
+        d.db.quitar_cuenta(&correo)
+    })
 }
 
 #[tauri::command(async)]

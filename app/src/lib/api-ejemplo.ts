@@ -120,6 +120,15 @@ export async function guardarAjustes(a: Ajustes): Promise<void> {
 }
 
 /** Lanza una corrida del motor (en 3a solo simula la espera). */
+/** En el navegador no hay Google: conectar solo simula la espera. */
+export async function conectarCuenta(): Promise<void> {
+  await new Promise((r) => setTimeout(r, 600));
+}
+
+export async function quitarCuenta(correo: string): Promise<void> {
+  ej.ajustes.cuentas = ej.ajustes.cuentas.filter((c) => c.correo !== correo);
+}
+
 export async function revisarAhora(): Promise<void> {
   await new Promise((ok) => setTimeout(ok, 1200));
 }
