@@ -18,7 +18,10 @@ fn normaliza_acentos_signos_y_espacios() {
 fn estados_usan_el_vocabulario_del_excel() {
     assert_eq!(Estado::desde_texto("CV Visto"), Some(Estado::CvVisto));
     assert_eq!(Estado::desde_texto("cv visto"), Some(Estado::CvVisto));
-    assert_eq!(Estado::desde_texto("Postulado (antes)"), Some(Estado::PostuladoAntes));
+    assert_eq!(
+        Estado::desde_texto("Postulado (antes)"),
+        Some(Estado::PostuladoAntes)
+    );
     assert_eq!(Estado::desde_texto("Inventado"), None);
     assert_eq!(Estado::TestPendiente.como_texto(), "Test pendiente");
 }
@@ -37,7 +40,10 @@ fn rango_y_cierre() {
 
 #[test]
 fn plataformas() {
-    assert_eq!(Plataforma::desde_texto("Computrabajo"), Plataforma::Computrabajo);
+    assert_eq!(
+        Plataforma::desde_texto("Computrabajo"),
+        Plataforma::Computrabajo
+    );
     assert_eq!(Plataforma::desde_texto("occ"), Plataforma::Occ);
     assert_eq!(Plataforma::desde_texto("LinkedIn"), Plataforma::LinkedIn);
     assert_eq!(Plataforma::desde_texto("Indeed"), Plataforma::Otra);
@@ -50,5 +56,9 @@ fn carga_la_configuracion_de_ejemplo() {
     assert_eq!(cfg.revision.dias_iniciales, 90);
     assert_eq!(cfg.excel.hoja, "Datos");
     assert_eq!(cfg.excel.respaldos, 5);
-    assert!(cfg.google.client_id.ends_with(".apps.googleusercontent.com"));
+    assert!(
+        cfg.google
+            .client_id
+            .ends_with(".apps.googleusercontent.com")
+    );
 }

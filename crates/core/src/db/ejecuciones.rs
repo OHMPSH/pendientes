@@ -29,7 +29,15 @@ impl Db {
         self.conn.execute(
             "UPDATE ejecuciones SET fin=?2, correos_nuevos=?3, acciones=?4, errores=?5,
                     estado=?6, detalle=?7 WHERE id=?1",
-            params![id, iso(ahora), correos_nuevos as i64, acciones as i64, errores as i64, estado, detalle],
+            params![
+                id,
+                iso(ahora),
+                correos_nuevos as i64,
+                acciones as i64,
+                errores as i64,
+                estado,
+                detalle
+            ],
         )?;
         Ok(())
     }

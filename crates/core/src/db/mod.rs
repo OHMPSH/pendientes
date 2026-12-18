@@ -60,13 +60,17 @@ impl Db {
 
     /// Versión del esquema (`PRAGMA user_version`).
     pub fn version(&self) -> Resultado<i32> {
-        Ok(self.conn.pragma_query_value(None, "user_version", |f| f.get(0))?)
+        Ok(self
+            .conn
+            .pragma_query_value(None, "user_version", |f| f.get(0))?)
     }
 
     pub fn meta_leer(&self, clave: &str) -> Resultado<Option<String>> {
         Ok(self
             .conn
-            .query_row("SELECT valor FROM meta WHERE clave = ?1", [clave], |f| f.get(0))
+            .query_row("SELECT valor FROM meta WHERE clave = ?1", [clave], |f| {
+                f.get(0)
+            })
             .optional()?)
     }
 

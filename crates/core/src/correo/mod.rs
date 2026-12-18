@@ -4,7 +4,6 @@ pub mod gmail;
 mod http;
 pub mod oauth;
 
-
 use crate::error::Resultado;
 
 /// Un correo recibido, con lo mínimo que necesitan las reglas.

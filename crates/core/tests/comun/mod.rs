@@ -31,12 +31,25 @@ fn celda(r: &str, texto: &str) -> String {
 
 /// Hoja Datos: fila 2 completa, fila 3 sin celda J, fila 4 con cadenas compartidas.
 pub fn hoja_datos() -> String {
-    let encabezado = ["&#191;Sigue activa?", "Puesto", "Empresa", "Plataforma", "Lugar", "Sueldo mensual",
-        "Horario / modalidad", "Lo que piden", "Estado", "Notas", "clave"];
+    let encabezado = [
+        "&#191;Sigue activa?",
+        "Puesto",
+        "Empresa",
+        "Plataforma",
+        "Lugar",
+        "Sueldo mensual",
+        "Horario / modalidad",
+        "Lo que piden",
+        "Estado",
+        "Notas",
+        "clave",
+    ];
     let mut fila1 = String::from(r#"<row r="1">"#);
     for (i, t) in encabezado.iter().enumerate() {
         let col = (b'A' + i as u8) as char;
-        fila1.push_str(&format!(r#"<c r="{col}1" s="1" t="inlineStr"><is><t>{t}</t></is></c>"#));
+        fila1.push_str(&format!(
+            r#"<c r="{col}1" s="1" t="inlineStr"><is><t>{t}</t></is></c>"#
+        ));
     }
     fila1.push_str("</row>");
 

@@ -49,14 +49,26 @@ pub fn ejecutar(
         Ok(()) => {
             let mut d = resumen.errores.join("; ");
             if resumen.excel_bloqueado {
-                d.push_str(if d.is_empty() { "Excel abierto: cambios en espera" } else { "; Excel abierto: cambios en espera" });
+                d.push_str(if d.is_empty() {
+                    "Excel abierto: cambios en espera"
+                } else {
+                    "; Excel abierto: cambios en espera"
+                });
             }
             ("parcial", d)
         }
         Err(e) => ("error", e.to_string()),
     };
     let errores = resumen.errores.len() + usize::from(resultado.is_err());
-    db.terminar_ejecucion(id, resumen.correos_nuevos, resumen.acciones, errores, estado, &detalle, crate::tiempo::ahora())?;
+    db.terminar_ejecucion(
+        id,
+        resumen.correos_nuevos,
+        resumen.acciones,
+        errores,
+        estado,
+        &detalle,
+        crate::tiempo::ahora(),
+    )?;
     resultado.map(|()| resumen)
 }
 
@@ -91,7 +103,15 @@ fn correr(
     }
 
     // 3. Cierres pendientes → Excel (si está libre).
-    aplicar_cambios_excel(cfg, db, &hoja.col_activa, &hoja.col_estado, &hoja.col_notas, ahora, resumen)?;
+    aplicar_cambios_excel(
+        cfg,
+        db,
+        &hoja.col_activa,
+        &hoja.col_estado,
+        &hoja.col_notas,
+        ahora,
+        resumen,
+    )?;
 
     db.meta_escribir(ULTIMA_OK, &ahora.to_string())?;
     Ok(())
@@ -118,7 +138,11 @@ fn procesar_correo(
             asunto: correo.asunto.clone(),
             fecha: correo.fecha,
             extracto: correo.cuerpo.as_deref().map(extracto).unwrap_or_default(),
-            reglas: coincidencias.iter().map(|c| c.regla_id.as_str()).collect::<Vec<_>>().join(","),
+            reglas: coincidencias
+                .iter()
+                .map(|c| c.regla_id.as_str())
+                .collect::<Vec<_>>()
+                .join(","),
             resultado: resultado.into(),
             vacante_id: None,
         },
@@ -127,7 +151,12 @@ fn procesar_correo(
 
     let mut vacante_id = None;
     for c in coincidencias.iter().filter(|c| !c.ignorar) {
-        let emp = emparejar(vacantes, c.plataforma, c.puesto.as_deref(), c.empresa.as_deref());
+        let emp = emparejar(
+            vacantes,
+            c.plataforma,
+            c.puesto.as_deref(),
+            c.empresa.as_deref(),
+        );
         let con_datos = c.puesto.is_some() || c.empresa.is_some();
         let cierre = c.estado.is_some_and(|e| e.es_cierre());
         match emp {
@@ -135,7 +164,9 @@ fn procesar_correo(
             Emparejamiento::Ambigua => resultado = "revisar",
             // Un cierre sin vacante identificada siempre se revisa a mano.
             Emparejamiento::Ninguna if cierre => resultado = "revisar",
-            Emparejamiento::Ninguna if con_datos && resultado == "ok" => resultado = "sin_coincidencia",
+            Emparejamiento::Ninguna if con_datos && resultado == "ok" => {
+                resultado = "sin_coincidencia"
+            }
             Emparejamiento::Ninguna => {}
         }
         if let (Some(estado), Emparejamiento::Unica(id)) = (c.estado, emp)
@@ -144,7 +175,12 @@ fn procesar_correo(
             resumen.acciones += 1;
             if estado.es_cierre() {
                 let v = db.vacante(id)?;
-                let nota = format!("[{}] {}: {}", dia_mes(correo.fecha), v.plataforma, correo.asunto.trim());
+                let nota = format!(
+                    "[{}] {}: {}",
+                    dia_mes(correo.fecha),
+                    v.plataforma,
+                    correo.asunto.trim()
+                );
                 db.encolar_cambio_excel(id, estado.como_texto(), &nota, ahora)?;
             }
         }
@@ -177,11 +213,25 @@ fn crear_pendiente_y_aviso(
         None => remitente_corto(&correo.remitente),
     };
     if let Some(p) = &c.pendiente {
-        db.crear_pendiente(p, &detalle, vacante_id, Some(evento_id), if urgente { 3 } else { 1 }, ahora)?;
+        db.crear_pendiente(
+            p,
+            &detalle,
+            vacante_id,
+            Some(evento_id),
+            if urgente { 3 } else { 1 },
+            ahora,
+        )?;
         resumen.acciones += 1;
     }
     if let Some(nivel) = c.aviso {
-        db.crear_aviso(nivel, correo.asunto.trim(), &detalle, vacante_id, Some(evento_id), ahora)?;
+        db.crear_aviso(
+            nivel,
+            correo.asunto.trim(),
+            &detalle,
+            vacante_id,
+            Some(evento_id),
+            ahora,
+        )?;
     }
     Ok(())
 }
@@ -212,35 +262,58 @@ fn aplicar_cambios_excel(
         let v = db.vacante(cambio.vacante_id)?;
         // Confirmar que la fila sigue siendo la misma vacante antes de escribir.
         let Some(f) = v.fila_excel.and_then(|n| por_fila.get(&n)) else {
-            resumen.errores.push(format!("«{}» ya no está en el Excel; cambio sin aplicar", v.puesto));
+            resumen.errores.push(format!(
+                "«{}» ya no está en el Excel; cambio sin aplicar",
+                v.puesto
+            ));
             continue;
         };
         let misma = normalizar(&f.puesto) == v.puesto_norm
             && normalizar(&f.empresa) == v.empresa_norm
             && Plataforma::desde_texto(&f.plataforma) == Plataforma::desde_texto(&v.plataforma);
         if !misma {
-            resumen.errores.push(format!("la fila {} cambió; cierre de «{}» sin aplicar", f.fila, v.puesto));
+            resumen.errores.push(format!(
+                "la fila {} cambió; cierre de «{}» sin aplicar",
+                f.fila, v.puesto
+            ));
             continue;
         }
-        let notas = notas_nuevas.entry(f.fila).or_insert_with(|| f.notas.clone());
+        let notas = notas_nuevas
+            .entry(f.fila)
+            .or_insert_with(|| f.notas.clone());
         if !notas.contains(&cambio.nota) {
             if !notas.is_empty() {
                 notas.push('\n');
             }
             notas.push_str(&cambio.nota);
         }
-        celdas.push(CambioCelda { celda: format!("{col_activa}{}", f.fila), valor: "No".into() });
-        celdas.push(CambioCelda { celda: format!("{col_estado}{}", f.fila), valor: cambio.estado.clone() });
+        celdas.push(CambioCelda {
+            celda: format!("{col_activa}{}", f.fila),
+            valor: "No".into(),
+        });
+        celdas.push(CambioCelda {
+            celda: format!("{col_estado}{}", f.fila),
+            valor: cambio.estado.clone(),
+        });
         aplicados.push((cambio.id, f.fila));
     }
     for (fila, notas) in &notas_nuevas {
-        celdas.push(CambioCelda { celda: format!("{col_notas}{fila}"), valor: notas.clone() });
+        celdas.push(CambioCelda {
+            celda: format!("{col_notas}{fila}"),
+            valor: notas.clone(),
+        });
     }
     if celdas.is_empty() {
         return Ok(());
     }
 
-    match escribir_celdas(&cfg.excel.ruta, &cfg.excel.hoja, &celdas, &cfg.ruta_respaldos(), cfg.excel.respaldos) {
+    match escribir_celdas(
+        &cfg.excel.ruta,
+        &cfg.excel.hoja,
+        &celdas,
+        &cfg.ruta_respaldos(),
+        cfg.excel.respaldos,
+    ) {
         Ok(()) => {
             for (id, _) in &aplicados {
                 db.marcar_cambio_aplicado(*id, ahora)?;
@@ -261,12 +334,22 @@ fn aplicar_cambios_excel(
 
 /// Primeros caracteres del cuerpo, en una sola línea.
 fn extracto(cuerpo: &str) -> String {
-    cuerpo.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(EXTRACTO).collect()
+    cuerpo
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .chars()
+        .take(EXTRACTO)
+        .collect()
 }
 
 /// "Computrabajo <x@y.com>" → "Computrabajo".
 fn remitente_corto(remitente: &str) -> String {
-    match remitente.split('<').next().map(|s| s.trim().trim_matches('"')) {
+    match remitente
+        .split('<')
+        .next()
+        .map(|s| s.trim().trim_matches('"'))
+    {
         Some(nombre) if !nombre.is_empty() => nombre.to_string(),
         _ => remitente.trim_matches(['<', '>']).to_string(),
     }

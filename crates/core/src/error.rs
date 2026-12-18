@@ -45,7 +45,10 @@ pub enum Error {
 impl Error {
     /// Atajo para errores de lectura de archivo con su ruta.
     pub fn archivo(ruta: impl Into<PathBuf>, fuente: std::io::Error) -> Self {
-        Error::Archivo { ruta: ruta.into(), fuente }
+        Error::Archivo {
+            ruta: ruta.into(),
+            fuente,
+        }
     }
 }
 

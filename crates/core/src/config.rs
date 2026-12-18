@@ -34,7 +34,9 @@ pub struct ConfigRevision {
 
 impl Default for ConfigRevision {
     fn default() -> Self {
-        ConfigRevision { dias_iniciales: dias_por_defecto() }
+        ConfigRevision {
+            dias_iniciales: dias_por_defecto(),
+        }
     }
 }
 
@@ -72,7 +74,10 @@ impl Config {
         let texto = std::fs::read_to_string(ruta).map_err(|e| Error::archivo(ruta, e))?;
         let carpeta = ruta.parent().map(Path::to_path_buf).unwrap_or_default();
         Config::desde_toml(&texto, &carpeta).map_err(|e| match e {
-            Error::Config { detalle, .. } => Error::Config { ruta: ruta.into(), detalle },
+            Error::Config { detalle, .. } => Error::Config {
+                ruta: ruta.into(),
+                detalle,
+            },
             otro => otro,
         })
     }

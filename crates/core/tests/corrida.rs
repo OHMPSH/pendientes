@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 
 use pendientes_core::Resultado;
 use pendientes_core::config::Config;
-use pendientes_core::corrida::ejecutar;
 use pendientes_core::correo::{CorreoEntrante, FuenteCorreo};
+use pendientes_core::corrida::ejecutar;
 use pendientes_core::db::Db;
 use pendientes_core::excel::leer_hoja;
 use pendientes_core::modelo::NivelAviso;
@@ -21,7 +21,12 @@ struct FuenteFalsa {
 
 impl FuenteCorreo for FuenteFalsa {
     fn listar_desde(&mut self, desde: i64) -> Resultado<Vec<String>> {
-        Ok(self.correos.iter().filter(|c| c.fecha >= desde).map(|c| c.id.clone()).collect())
+        Ok(self
+            .correos
+            .iter()
+            .filter(|c| c.fecha >= desde)
+            .map(|c| c.id.clone())
+            .collect())
     }
     fn encabezados(&mut self, id: &str) -> Resultado<CorreoEntrante> {
         let mut c = self.correos.iter().find(|c| c.id == id).unwrap().clone();
@@ -29,12 +34,25 @@ impl FuenteCorreo for FuenteFalsa {
         Ok(c)
     }
     fn cuerpo(&mut self, id: &str) -> Resultado<String> {
-        Ok(self.correos.iter().find(|c| c.id == id).unwrap().cuerpo.clone().unwrap_or_default())
+        Ok(self
+            .correos
+            .iter()
+            .find(|c| c.id == id)
+            .unwrap()
+            .cuerpo
+            .clone()
+            .unwrap_or_default())
     }
 }
 
 fn correo(id: &str, remitente: &str, asunto: &str) -> CorreoEntrante {
-    CorreoEntrante { id: id.into(), remitente: remitente.into(), asunto: asunto.into(), fecha: AHORA - 3600, cuerpo: None }
+    CorreoEntrante {
+        id: id.into(),
+        remitente: remitente.into(),
+        asunto: asunto.into(),
+        fecha: AHORA - 3600,
+        cuerpo: None,
+    }
 }
 
 struct Entorno {
@@ -65,11 +83,22 @@ fn entorno() -> Entorno {
     );
     let cfg = Config::desde_toml(&texto, dir.path()).unwrap();
     let reglas = MotorReglas::desde_toml(include_str!("../../../reglas.toml")).unwrap();
-    Entorno { excel, cfg, db: Db::en_memoria().unwrap(), reglas, _dir: dir }
+    Entorno {
+        excel,
+        cfg,
+        db: Db::en_memoria().unwrap(),
+        reglas,
+        _dir: dir,
+    }
 }
 
 fn fila(excel: &Path, n: u32) -> pendientes_core::modelo::FilaDatos {
-    leer_hoja(excel, "Datos").unwrap().filas.into_iter().find(|f| f.fila == n).unwrap()
+    leer_hoja(excel, "Datos")
+        .unwrap()
+        .filas
+        .into_iter()
+        .find(|f| f.fila == n)
+        .unwrap()
 }
 
 const CT: &str = "Computrabajo <postulaciones@computrabajo.com>";
@@ -77,7 +106,13 @@ const CT: &str = "Computrabajo <postulaciones@computrabajo.com>";
 #[test]
 fn proceso_finalizado_cierra_la_fila_correcta() {
     let e = entorno();
-    let mut fuente = FuenteFalsa { correos: vec![correo("1", CT, "Proceso finalizado: Operador de monitoreo (PRISMA)")] };
+    let mut fuente = FuenteFalsa {
+        correos: vec![correo(
+            "1",
+            CT,
+            "Proceso finalizado: Operador de monitoreo (PRISMA)",
+        )],
+    };
     let r = ejecutar(&e.cfg, &e.db, &e.reglas, &mut fuente, AHORA).unwrap();
     assert_eq!(r.correos_nuevos, 1);
     assert_eq!(r.cambios_excel_aplicados, 1);
@@ -85,7 +120,12 @@ fn proceso_finalizado_cierra_la_fila_correcta() {
     let f3 = fila(&e.excel, 3);
     assert!(!f3.activa);
     assert_eq!(f3.estado, "Finalizado");
-    assert!(f3.notas.contains("Computrabajo: Proceso finalizado: Operador de monitoreo (PRISMA)"), "{}", f3.notas);
+    assert!(
+        f3.notas
+            .contains("Computrabajo: Proceso finalizado: Operador de monitoreo (PRISMA)"),
+        "{}",
+        f3.notas
+    );
     // La otra fila activa no cambia.
     let f2 = fila(&e.excel, 2);
     assert!(f2.activa);
@@ -95,8 +135,15 @@ fn proceso_finalizado_cierra_la_fila_correcta() {
 #[test]
 fn la_segunda_corrida_no_reprocesa() {
     let e = entorno();
-    let mut fuente = FuenteFalsa { correos: vec![correo("1", CT, "Nuevo estado en Ingeniero de Soporte N1")] };
-    assert_eq!(ejecutar(&e.cfg, &e.db, &e.reglas, &mut fuente, AHORA).unwrap().correos_nuevos, 1);
+    let mut fuente = FuenteFalsa {
+        correos: vec![correo("1", CT, "Nuevo estado en Ingeniero de Soporte N1")],
+    };
+    assert_eq!(
+        ejecutar(&e.cfg, &e.db, &e.reglas, &mut fuente, AHORA)
+            .unwrap()
+            .correos_nuevos,
+        1
+    );
     let r = ejecutar(&e.cfg, &e.db, &e.reglas, &mut fuente, AHORA + 3600).unwrap();
     assert_eq!(r.correos_nuevos, 0);
 }
@@ -105,20 +152,34 @@ fn la_segunda_corrida_no_reprocesa() {
 fn los_avances_no_tocan_el_excel() {
     let e = entorno();
     let antes = std::fs::read(&e.excel).unwrap();
-    let mut fuente = FuenteFalsa { correos: vec![correo("1", CT, "Nuevo estado en Ingeniero de Soporte N1")] };
+    let mut fuente = FuenteFalsa {
+        correos: vec![correo("1", CT, "Nuevo estado en Ingeniero de Soporte N1")],
+    };
     let r = ejecutar(&e.cfg, &e.db, &e.reglas, &mut fuente, AHORA).unwrap();
     assert_eq!(r.acciones, 1);
     assert_eq!(std::fs::read(&e.excel).unwrap(), antes);
-    let v = e.db.vacantes().unwrap().into_iter().find(|v| v.fila_excel == Some(2)).unwrap();
+    let v =
+        e.db.vacantes()
+            .unwrap()
+            .into_iter()
+            .find(|v| v.fila_excel == Some(2))
+            .unwrap();
     assert_eq!(v.estado, "En proceso");
 }
 
 #[test]
 fn entrevista_genera_aviso_urgente_y_pendiente() {
     let e = entorno();
-    let mut fuente = FuenteFalsa { correos: vec![correo("1", "rh@empresa.mx", "Invitación a entrevista")] };
+    let mut fuente = FuenteFalsa {
+        correos: vec![correo("1", "rh@empresa.mx", "Invitación a entrevista")],
+    };
     ejecutar(&e.cfg, &e.db, &e.reglas, &mut fuente, AHORA).unwrap();
-    assert_eq!(e.db.avisos_sin_notificar(NivelAviso::Urgente).unwrap().len(), 1);
+    assert_eq!(
+        e.db.avisos_sin_notificar(NivelAviso::Urgente)
+            .unwrap()
+            .len(),
+        1
+    );
     assert_eq!(e.db.pendientes_abiertos().unwrap(), 1);
 }
 
@@ -126,7 +187,13 @@ fn entrevista_genera_aviso_urgente_y_pendiente() {
 fn cierre_sin_vacante_identificada_queda_para_revisar() {
     let e = entorno();
     let antes = std::fs::read(&e.excel).unwrap();
-    let mut fuente = FuenteFalsa { correos: vec![correo("1", "info@occ.com.mx", "El proceso con esta vacante terminó")] };
+    let mut fuente = FuenteFalsa {
+        correos: vec![correo(
+            "1",
+            "info@occ.com.mx",
+            "El proceso con esta vacante terminó",
+        )],
+    };
     let r = ejecutar(&e.cfg, &e.db, &e.reglas, &mut fuente, AHORA).unwrap();
     assert_eq!(r.revisar, 1);
     assert_eq!(std::fs::read(&e.excel).unwrap(), antes);
@@ -137,10 +204,20 @@ fn cierre_sin_vacante_identificada_queda_para_revisar() {
 fn excel_bloqueado_se_reintenta_en_la_siguiente_corrida() {
     use std::os::windows::fs::OpenOptionsExt;
     let e = entorno();
-    let mut fuente = FuenteFalsa { correos: vec![correo("1", CT, "Proceso finalizado: Operador de monitoreo (PRISMA)")] };
+    let mut fuente = FuenteFalsa {
+        correos: vec![correo(
+            "1",
+            CT,
+            "Proceso finalizado: Operador de monitoreo (PRISMA)",
+        )],
+    };
     {
         // Excel tiene el archivo abierto (sin compartir escritura; sí lectura).
-        let _bloqueo = std::fs::OpenOptions::new().read(true).share_mode(1).open(&e.excel).unwrap();
+        let _bloqueo = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(1)
+            .open(&e.excel)
+            .unwrap();
         let r = ejecutar(&e.cfg, &e.db, &e.reglas, &mut fuente, AHORA).unwrap();
         assert!(r.excel_bloqueado);
         assert_eq!(r.cambios_excel_aplicados, 0);

@@ -23,7 +23,9 @@ pub struct HojaDatos {
 pub fn leer_hoja(ruta: &Path, nombre: &str) -> Resultado<HojaDatos> {
     let mut libro: Xlsx<_> = open_workbook(ruta)?;
     let rango = libro.worksheet_range(nombre)?;
-    let (fila0, col0) = rango.start().ok_or_else(|| Error::Excel(format!("la hoja «{nombre}» está vacía")))?;
+    let (fila0, col0) = rango
+        .start()
+        .ok_or_else(|| Error::Excel(format!("la hoja «{nombre}» está vacía")))?;
 
     let mut filas_iter = rango.rows();
     let encabezado: Vec<String> = filas_iter
@@ -34,7 +36,9 @@ pub fn leer_hoja(ruta: &Path, nombre: &str) -> Resultado<HojaDatos> {
         encabezado
             .iter()
             .position(|h| h == nombre_col)
-            .ok_or_else(|| Error::Excel(format!("no encontré la columna «{nombre_col}» en la hoja")))
+            .ok_or_else(|| {
+                Error::Excel(format!("no encontré la columna «{nombre_col}» en la hoja"))
+            })
     };
     let (i_act, i_pue, i_emp, i_pla, i_est, i_not) = (
         indice("sigue activa")?,
@@ -45,7 +49,11 @@ pub fn leer_hoja(ruta: &Path, nombre: &str) -> Resultado<HojaDatos> {
         indice("notas")?,
     );
 
-    let texto = |fila: &[Data], i: usize| fila.get(i).map(|c| c.to_string().trim().to_string()).unwrap_or_default();
+    let texto = |fila: &[Data], i: usize| {
+        fila.get(i)
+            .map(|c| c.to_string().trim().to_string())
+            .unwrap_or_default()
+    };
     let filas = filas_iter
         .enumerate()
         .filter_map(|(n, fila)| {
@@ -64,5 +72,10 @@ pub fn leer_hoja(ruta: &Path, nombre: &str) -> Resultado<HojaDatos> {
         .collect();
 
     let letra = |i: usize| letra_columna(col0 + i as u32 + 1);
-    Ok(HojaDatos { filas, col_activa: letra(i_act), col_estado: letra(i_est), col_notas: letra(i_not) })
+    Ok(HojaDatos {
+        filas,
+        col_activa: letra(i_act),
+        col_estado: letra(i_est),
+        col_notas: letra(i_not),
+    })
 }

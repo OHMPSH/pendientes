@@ -1,0 +1,48 @@
+# Pendientes
+
+Centro personal de novedades de postulaciones. El **motor** revisa Gmail cada hora,
+clasifica los correos con reglas (sin IA), guarda todo en SQLite y marca en tu Excel
+las postulaciones que se cerraron. Fase 1: solo motor (la app llega en la fase 3).
+
+## Puesta en marcha (Windows)
+
+```powershell
+cargo build --release -p motor
+.\target\release\motor.exe init      # crea %APPDATA%\Pendientes\config.toml y reglas.toml
+notepad $env:APPDATA\Pendientes\config.toml   # datos de Google y ruta del Excel
+.\target\release\motor.exe login     # ver docs/google-cloud.md
+.\target\release\motor.exe run       # primera corrida (revisa 90 días)
+.\target\release\motor.exe estado
+powershell -ExecutionPolicy Bypass -File despliegue\windows\instalar-tarea.ps1
+```
+
+## Qué hace con tu Excel
+
+- La hoja **Datos** manda. Cada corrida la lee para saber qué vacantes tienes.
+- Solo cambia filas de postulaciones **perdidas** (correo de "proceso finalizado",
+  "terminó", rechazo): `¿Sigue activa?` = No, `Estado` = Finalizado/Rechazado y agrega
+  una nota `[18 dic] Plataforma: asunto` sin borrar las tuyas.
+- Todo lo demás queda idéntico byte por byte. Nunca agrega filas.
+- Antes de cada cambio guarda un respaldo (últimos 5) en `%LOCALAPPDATA%\Pendientes\respaldos`.
+- Si el Excel está abierto, el cambio espera a la siguiente corrida.
+- Si un correo podría ser de dos vacantes, no toca nada y lo marca "revisar".
+
+## Archivos
+
+| Qué | Dónde |
+|---|---|
+| Configuración | `%APPDATA%\Pendientes\config.toml` (no va al repo) |
+| Reglas | `%APPDATA%\Pendientes\reglas.toml` (copia de `reglas.toml`) |
+| Base de datos | `%LOCALAPPDATA%\Pendientes\pendientes.db` |
+| Bitácora | `%LOCALAPPDATA%\Pendientes\motor.log` |
+| Token de Google | Administrador de credenciales de Windows |
+
+## Desarrollo
+
+```powershell
+cargo test                       # pruebas
+cargo clippy --all-targets
+```
+
+Estructura: `crates/core` (librería: config, db, reglas, emparejar, excel, correo, corrida)
+y `crates/motor` (binario). Diseño y plan en `docs/superpowers/`.

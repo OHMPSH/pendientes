@@ -37,7 +37,9 @@ pub fn desescapar(texto: &str) -> String {
             "gt" => Some('>'),
             "quot" => Some('"'),
             "apos" => Some('\''),
-            _ if entidad.starts_with("#x") => u32::from_str_radix(&entidad[2..], 16).ok().and_then(char::from_u32),
+            _ if entidad.starts_with("#x") => u32::from_str_radix(&entidad[2..], 16)
+                .ok()
+                .and_then(char::from_u32),
             _ if entidad.starts_with('#') => entidad[1..].parse().ok().and_then(char::from_u32),
             _ => None,
         };
@@ -53,11 +55,15 @@ pub fn desescapar(texto: &str) -> String {
 
 /// Separa "J12" en ("J", 12).
 pub fn separar_referencia(celda: &str) -> Resultado<(String, u32)> {
-    let corte = celda.find(|c: char| c.is_ascii_digit()).unwrap_or(celda.len());
+    let corte = celda
+        .find(|c: char| c.is_ascii_digit())
+        .unwrap_or(celda.len());
     let (col, fila) = celda.split_at(corte);
     match (col.is_empty(), fila.parse::<u32>()) {
         (false, Ok(f)) if col.chars().all(|c| c.is_ascii_uppercase()) => Ok((col.into(), f)),
-        _ => Err(Error::Excel(format!("referencia de celda inválida «{celda}»"))),
+        _ => Err(Error::Excel(format!(
+            "referencia de celda inválida «{celda}»"
+        ))),
     }
 }
 
@@ -114,7 +120,11 @@ pub fn forzar_recalculo(workbook: &str) -> String {
         s.insert_str(tras, " fullCalcOnLoad=\"1\"");
         return s.replacen("fullCalcOnLoad=\"0\"", "", 1);
     }
-    workbook.replacen("</workbook>", "<calcPr fullCalcOnLoad=\"1\"/></workbook>", 1)
+    workbook.replacen(
+        "</workbook>",
+        "<calcPr fullCalcOnLoad=\"1\"/></workbook>",
+        1,
+    )
 }
 
 /// Cambia (o crea) una celda de texto en el XML de una hoja, conservando su estilo.
@@ -128,7 +138,12 @@ pub fn fijar_celda(hoja: &str, celda: &str, valor: &str) -> Resultado<String> {
     let ini_fila = hoja
         .match_indices(&patron)
         .map(|(i, _)| i)
-        .find(|&i| matches!(hoja.as_bytes().get(i + patron.len()), Some(b' ' | b'>' | b'/')))
+        .find(|&i| {
+            matches!(
+                hoja.as_bytes().get(i + patron.len()),
+                Some(b' ' | b'>' | b'/')
+            )
+        })
         .ok_or_else(no_existe)?;
     let fin_apertura = hoja[ini_fila..].find('>').ok_or_else(no_existe)? + ini_fila;
 
@@ -165,22 +180,36 @@ pub fn fijar_celda(hoja: &str, celda: &str, valor: &str) -> Resultado<String> {
             return Ok(format!("{}{nueva}{}", &hoja[..ini_c], &hoja[fin_c..]));
         }
         if col_c > num_col {
-            return Ok(format!("{}{}{}", &hoja[..ini_c], nueva_celda(celda, None, valor), &hoja[ini_c..]));
+            return Ok(format!(
+                "{}{}{}",
+                &hoja[..ini_c],
+                nueva_celda(celda, None, valor),
+                &hoja[ini_c..]
+            ));
         }
         pos = fin_c;
     }
     // Va al final de la fila.
-    Ok(format!("{}{}{}", &hoja[..fin_fila], nueva_celda(celda, None, valor), &hoja[fin_fila..]))
+    Ok(format!(
+        "{}{}{}",
+        &hoja[..fin_fila],
+        nueva_celda(celda, None, valor),
+        &hoja[fin_fila..]
+    ))
 }
 
 fn nueva_celda(celda: &str, estilo: Option<&str>, valor: &str) -> String {
     let s = estilo.map(|s| format!(" s=\"{s}\"")).unwrap_or_default();
-    let espacio = if valor.starts_with(char::is_whitespace) || valor.ends_with(char::is_whitespace) {
+    let espacio = if valor.starts_with(char::is_whitespace) || valor.ends_with(char::is_whitespace)
+    {
         " xml:space=\"preserve\""
     } else {
         ""
     };
-    format!("<c r=\"{celda}\"{s} t=\"inlineStr\"><is><t{espacio}>{}</t></is></c>", escapar(valor))
+    format!(
+        "<c r=\"{celda}\"{s} t=\"inlineStr\"><is><t{espacio}>{}</t></is></c>",
+        escapar(valor)
+    )
 }
 
 #[cfg(test)]
@@ -203,12 +232,20 @@ mod pruebas {
     #[test]
     fn fila_vacia_se_abre() {
         let x = fijar_celda(r#"<sheetData><row r="5"/></sheetData>"#, "A5", "No").unwrap();
-        assert_eq!(x, r#"<sheetData><row r="5"><c r="A5" t="inlineStr"><is><t>No</t></is></c></row></sheetData>"#);
+        assert_eq!(
+            x,
+            r#"<sheetData><row r="5"><c r="A5" t="inlineStr"><is><t>No</t></is></c></row></sheetData>"#
+        );
     }
 
     #[test]
     fn no_confunde_fila_5_con_50() {
-        let x = fijar_celda(r#"<row r="50"><c r="A50"/></row><row r="5"><c r="A5"/></row>"#, "A5", "x").unwrap();
+        let x = fijar_celda(
+            r#"<row r="50"><c r="A50"/></row><row r="5"><c r="A5"/></row>"#,
+            "A5",
+            "x",
+        )
+        .unwrap();
         assert!(x.starts_with(r#"<row r="50"><c r="A50"/></row>"#));
         assert!(x.contains(r#"<c r="A5" t="inlineStr"><is><t>x</t></is></c>"#));
     }

@@ -29,6 +29,8 @@ impl Db {
     pub fn pendientes_abiertos(&self) -> Resultado<i64> {
         Ok(self
             .conn
-            .query_row("SELECT COUNT(*) FROM pendientes WHERE hecho = 0", [], |f| f.get(0))?)
+            .query_row("SELECT COUNT(*) FROM pendientes WHERE hecho = 0", [], |f| {
+                f.get(0)
+            })?)
     }
 }

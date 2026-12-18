@@ -13,8 +13,7 @@ use crate::config::ConfigGoogle;
 use crate::error::{Error, Resultado};
 
 /// Solo lectura de correo y calendario.
-pub const ALCANCES: &str =
-    "https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/calendar.readonly";
+pub const ALCANCES: &str = "https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/calendar.readonly";
 const URL_AUTORIZACION: &str = "https://accounts.google.com/o/oauth2/v2/auth";
 const URL_TOKEN: &str = "https://oauth2.googleapis.com/token";
 
@@ -27,7 +26,10 @@ pub struct Pkce {
 /// 32 bytes aleatorios → verificador base64url (43 caracteres).
 pub fn generar_pkce() -> Resultado<Pkce> {
     let verificador = aleatorio()?;
-    Ok(Pkce { desafio: desafio_de(&verificador), verificador })
+    Ok(Pkce {
+        desafio: desafio_de(&verificador),
+        verificador,
+    })
 }
 
 /// desafío = base64url(sha256(verificador)), método S256.
@@ -37,7 +39,8 @@ pub fn desafio_de(verificador: &str) -> String {
 
 fn aleatorio() -> Resultado<String> {
     let mut bytes = [0u8; 32];
-    getrandom::fill(&mut bytes).map_err(|e| Error::Google(format!("sin aleatoriedad del sistema: {e}")))?;
+    getrandom::fill(&mut bytes)
+        .map_err(|e| Error::Google(format!("sin aleatoriedad del sistema: {e}")))?;
     Ok(URL_SAFE_NO_PAD.encode(bytes))
 }
 
@@ -54,7 +57,10 @@ pub fn url_autorizacion(client_id: &str, redireccion: &str, desafio: &str, estad
         ("prompt", "consent"),
         ("state", estado),
     ];
-    let consulta: Vec<String> = p.iter().map(|(k, v)| format!("{k}={}", codificar(v))).collect();
+    let consulta: Vec<String> = p
+        .iter()
+        .map(|(k, v)| format!("{k}={}", codificar(v)))
+        .collect();
     format!("{URL_AUTORIZACION}?{}", consulta.join("&"))
 }
 
@@ -72,12 +78,19 @@ pub fn extraer_codigo(linea: &str, estado: &str) -> Resultado<Option<String>> {
         match k {
             "code" => codigo = Some(decodificar(v)),
             "state" => estado_ok = decodificar(v) == estado,
-            "error" => return Err(Error::Google(format!("autorización cancelada ({})", decodificar(v)))),
+            "error" => {
+                return Err(Error::Google(format!(
+                    "autorización cancelada ({})",
+                    decodificar(v)
+                )));
+            }
             _ => {}
         }
     }
     if !estado_ok {
-        return Err(Error::Google("respuesta de autorización no válida (state)".into()));
+        return Err(Error::Google(
+            "respuesta de autorización no válida (state)".into(),
+        ));
     }
     Ok(codigo)
 }
@@ -89,7 +102,12 @@ pub fn iniciar_sesion(g: &ConfigGoogle, abrir: impl Fn(&str)) -> Resultado<Strin
     let redireccion = format!("http://127.0.0.1:{}", oyente.local_addr()?.port());
     let pkce = generar_pkce()?;
     let estado = aleatorio()?;
-    abrir(&url_autorizacion(&g.client_id, &redireccion, &pkce.desafio, &estado));
+    abrir(&url_autorizacion(
+        &g.client_id,
+        &redireccion,
+        &pkce.desafio,
+        &estado,
+    ));
 
     let codigo = loop {
         let (mut conexion, _) = oyente.accept()?;
@@ -121,7 +139,10 @@ pub fn iniciar_sesion(g: &ConfigGoogle, abrir: impl Fn(&str)) -> Resultado<Strin
         ("code_verifier", pkce.verificador.as_str()),
     ]))?;
     if estado_http != 200 {
-        return Err(Error::Google(format!("no se obtuvo el token: {}", mensaje_error(&cuerpo))));
+        return Err(Error::Google(format!(
+            "no se obtuvo el token: {}",
+            mensaje_error(&cuerpo)
+        )));
     }
     cuerpo["refresh_token"]
         .as_str()
@@ -165,7 +186,10 @@ mod pruebas {
         let l = "GET /?state=xyz&code=4%2F0AbC&scope=a HTTP/1.1";
         assert_eq!(extraer_codigo(l, "xyz").unwrap().as_deref(), Some("4/0AbC"));
         assert!(extraer_codigo(l, "otro").is_err());
-        assert_eq!(extraer_codigo("GET /favicon.ico HTTP/1.1", "xyz").unwrap(), None);
+        assert_eq!(
+            extraer_codigo("GET /favicon.ico HTTP/1.1", "xyz").unwrap(),
+            None
+        );
         assert!(extraer_codigo("GET /?state=xyz&error=access_denied HTTP/1.1", "xyz").is_err());
     }
 

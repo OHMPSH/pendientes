@@ -43,7 +43,10 @@ fn computrabajo_nuevo_estado_y_candidatura_avanza() {
     assert_eq!(c.aviso, Some(NivelAviso::Normal));
     assert_eq!(c.puesto.as_deref(), Some("analista noc"));
 
-    let c = primera(CT, "Tu candidatura avanza: Soporte Técnico Centro (NEXO)");
+    let c = primera(
+        CT,
+        "Tu candidatura avanza: Soporte Técnico Centro (NEXO)",
+    );
     assert_eq!(c.estado, Some(Estado::EnProceso));
     assert_eq!(c.puesto.as_deref(), Some("soporte tecnico centro"));
     assert_eq!(c.empresa.as_deref(), Some("nexo"));
@@ -93,10 +96,16 @@ fn linkedin() {
 
 #[test]
 fn evaluaciones_crean_pendiente_urgente() {
-    let c = primera("Pandapé <no-reply@pandape.com>", "¡Estás cerca! Completa el test (Soporte TI y Equipos Móviles)");
+    let c = primera(
+        "Pandapé <no-reply@pandape.com>",
+        "¡Estás cerca! Completa el test (Soporte TI y Equipos Móviles)",
+    );
     assert_eq!(c.estado, Some(Estado::TestPendiente));
     assert_eq!(c.aviso, Some(NivelAviso::Urgente));
-    assert_eq!(c.puesto.as_deref(), Some("soporte ti y equipos moviles"));
+    assert_eq!(
+        c.puesto.as_deref(),
+        Some("soporte ti y equipos moviles")
+    );
     assert!(c.pendiente.as_deref().unwrap().contains("Completa el test"));
 }
 
@@ -129,7 +138,11 @@ fn alertas_y_boletines_se_ignoran() {
 
 #[test]
 fn correo_desconocido_no_coincide() {
-    assert!(motor().evaluar(&correo("amigo@gmail.com", "Hola", None)).is_empty());
+    assert!(
+        motor()
+            .evaluar(&correo("amigo@gmail.com", "Hola", None))
+            .is_empty()
+    );
 }
 
 #[test]
@@ -165,6 +178,10 @@ fn cuerpo_solo_cuando_una_regla_lo_necesita() {
     assert!(m.necesita_cuerpo("info@occ.com.mx", "El proceso terminó"));
     assert!(!m.necesita_cuerpo("info@occ.com.mx", "Otro asunto"));
     assert!(!m.necesita_cuerpo("x@gmail.com", "El proceso terminó"));
-    let c = m.evaluar(&correo("info@occ.com.mx", "El proceso terminó", Some("Hola\nVacante: Técnico RF\nSaludos")));
+    let c = m.evaluar(&correo(
+        "info@occ.com.mx",
+        "El proceso terminó",
+        Some("Hola\nVacante: Técnico RF\nSaludos"),
+    ));
     assert_eq!(c[0].puesto.as_deref(), Some("tecnico rf"));
 }

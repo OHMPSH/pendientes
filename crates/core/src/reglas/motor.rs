@@ -64,8 +64,7 @@ impl MotorReglas {
     pub fn necesita_cuerpo(&self, remitente: &str, asunto: &str) -> bool {
         let (rem, asu) = (remitente.to_lowercase(), normalizar(asunto));
         self.reglas.iter().any(|r| {
-            let usa_cuerpo =
-                !r.cuerpo.is_empty() || matches!(r.captura, Some((Campo::Cuerpo, _)));
+            let usa_cuerpo = !r.cuerpo.is_empty() || matches!(r.captura, Some((Campo::Cuerpo, _)));
             usa_cuerpo && r.cumple_encabezados(&rem, &asu)
         })
     }
@@ -98,7 +97,11 @@ impl MotorReglas {
 
 impl Regla {
     fn cumple_encabezados(&self, remitente: &str, asunto: &str) -> bool {
-        (self.remitentes.is_empty() || self.remitentes.iter().any(|r| remitente.contains(r.as_str())))
+        (self.remitentes.is_empty()
+            || self
+                .remitentes
+                .iter()
+                .any(|r| remitente.contains(r.as_str())))
             && (self.asunto.is_empty() || self.asunto.iter().any(|f| contiene_palabra(asunto, f)))
     }
 
@@ -107,10 +110,18 @@ impl Regla {
         if let Some((campo, re)) = &self.captura {
             let fuente = match campo {
                 Campo::Asunto => simplificar(&correo.asunto),
-                Campo::Cuerpo => correo.cuerpo.as_deref().map(simplificar_lineas).unwrap_or_default(),
+                Campo::Cuerpo => correo
+                    .cuerpo
+                    .as_deref()
+                    .map(simplificar_lineas)
+                    .unwrap_or_default(),
             };
             if let Some(c) = re.captures(&fuente) {
-                let tomar = |n: &str| c.name(n).map(|m| normalizar(m.as_str())).filter(|s| !s.is_empty());
+                let tomar = |n: &str| {
+                    c.name(n)
+                        .map(|m| normalizar(m.as_str()))
+                        .filter(|s| !s.is_empty())
+                };
                 puesto = tomar("puesto");
                 empresa = tomar("empresa");
             }
@@ -136,21 +147,32 @@ impl Regla {
 /// Como `simplificar`, pero respetando los saltos de línea del cuerpo para que
 /// un patrón pueda tomar "el resto de la línea".
 fn simplificar_lineas(texto: &str) -> String {
-    texto.lines().map(simplificar).collect::<Vec<_>>().join("\n")
+    texto
+        .lines()
+        .map(simplificar)
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 fn compilar(r: ReglaToml) -> Resultado<Regla> {
     let error = |detalle: String| Error::Reglas(format!("regla «{}»: {detalle}", r.id));
 
     if r.remitentes.is_empty() && r.asunto.is_empty() && r.cuerpo.is_empty() {
-        return Err(error("necesita al menos una condición (remitentes, asunto o cuerpo)".into()));
+        return Err(error(
+            "necesita al menos una condición (remitentes, asunto o cuerpo)".into(),
+        ));
     }
     let estado = match &r.estado {
-        Some(t) => Some(Estado::desde_texto(t).ok_or_else(|| error(format!("estado desconocido «{t}»")))?),
+        Some(t) => {
+            Some(Estado::desde_texto(t).ok_or_else(|| error(format!("estado desconocido «{t}»")))?)
+        }
         None => None,
     };
     let aviso = match &r.aviso {
-        Some(t) => Some(NivelAviso::desde_texto(t).ok_or_else(|| error(format!("aviso debe ser normal o urgente, no «{t}»")))?),
+        Some(t) => Some(
+            NivelAviso::desde_texto(t)
+                .ok_or_else(|| error(format!("aviso debe ser normal o urgente, no «{t}»")))?,
+        ),
         None => None,
     };
     let captura = match &r.capturar {
@@ -158,7 +180,11 @@ fn compilar(r: ReglaToml) -> Resultado<Regla> {
             let campo = match c.campo.as_str() {
                 "asunto" => Campo::Asunto,
                 "cuerpo" => Campo::Cuerpo,
-                otro => return Err(error(format!("campo de captura «{otro}» (usa asunto o cuerpo)"))),
+                otro => {
+                    return Err(error(format!(
+                        "campo de captura «{otro}» (usa asunto o cuerpo)"
+                    )));
+                }
             };
             let re = Regex::new(&c.patron).map_err(|e| error(format!("patrón inválido: {e}")))?;
             Some((campo, re))

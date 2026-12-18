@@ -1187,6 +1187,7 @@ version = "0.1.0"
 dependencies = [
  "pendientes-core",
  "tauri-winrt-notification",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]

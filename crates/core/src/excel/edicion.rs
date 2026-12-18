@@ -33,7 +33,9 @@ pub fn escribir_celdas(
     }
     verificar_libre(ruta)?;
 
-    let mut zin = ZipArchive::new(BufReader::new(File::open(ruta).map_err(|e| traducir(ruta, e))?))?;
+    let mut zin = ZipArchive::new(BufReader::new(
+        File::open(ruta).map_err(|e| traducir(ruta, e))?,
+    ))?;
     let workbook = leer_texto(&mut zin, "xl/workbook.xml")?;
     let relaciones = leer_texto(&mut zin, "xl/_rels/workbook.xml.rels")?;
     let nombre_hoja = ruta_hoja(&workbook, &relaciones, hoja)
@@ -106,14 +108,20 @@ fn leer_texto<R: Read + std::io::Seek>(zip: &mut ZipArchive<R>, nombre: &str) ->
 }
 
 fn ruta_temporal(ruta: &Path) -> PathBuf {
-    let nombre = ruta.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let nombre = ruta
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
     ruta.with_file_name(format!(".~pendientes-{nombre}.tmp"))
 }
 
 /// Copia el archivo actual a la carpeta de respaldos y borra los más viejos.
 fn respaldar(ruta: &Path, carpeta: &Path, conservar: usize) -> Resultado<()> {
     fs::create_dir_all(carpeta).map_err(|e| Error::archivo(carpeta, e))?;
-    let base = ruta.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    let base = ruta
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
     let marca = chrono::Local::now().format("%Y%m%d-%H%M%S%3f");
     let destino = carpeta.join(format!("{base}-{marca}.xlsx"));
     fs::copy(ruta, &destino).map_err(|e| traducir(ruta, e))?;

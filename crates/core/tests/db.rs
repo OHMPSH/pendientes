@@ -5,7 +5,14 @@ use pendientes_core::modelo::{Estado, FilaDatos, NivelAviso};
 
 const AHORA: i64 = 1_797_000_000;
 
-fn fila(n: u32, puesto: &str, empresa: &str, plataforma: &str, estado: &str, activa: bool) -> FilaDatos {
+fn fila(
+    n: u32,
+    puesto: &str,
+    empresa: &str,
+    plataforma: &str,
+    estado: &str,
+    activa: bool,
+) -> FilaDatos {
     FilaDatos {
         fila: n,
         activa,
@@ -21,7 +28,14 @@ fn base_con_dos() -> Db {
     let db = Db::en_memoria().unwrap();
     db.sincronizar_vacantes(
         &[
-            fila(2, "Ingeniero de Soporte N1", "Nodo Claro", "Computrabajo", "Postulado", true),
+            fila(
+                2,
+                "Ingeniero de Soporte N1",
+                "Nodo Claro",
+                "Computrabajo",
+                "Postulado",
+                true,
+            ),
             fila(3, "Analista NOC", "Acme Data", "OCC", "Finalista", true),
         ],
         AHORA,
@@ -46,7 +60,14 @@ fn sincronizar_dos_veces_no_duplica() {
     let db = base_con_dos();
     db.sincronizar_vacantes(
         &[
-            fila(2, "Ingeniero de Soporte N1", "Nodo Claro", "Computrabajo", "Postulado", true),
+            fila(
+                2,
+                "Ingeniero de Soporte N1",
+                "Nodo Claro",
+                "Computrabajo",
+                "Postulado",
+                true,
+            ),
             fila(3, "Analista NOC", "Acme Data", "OCC", "Finalista", true),
         ],
         AHORA,
@@ -74,8 +95,16 @@ fn puestos_repetidos_en_el_excel_son_vacantes_distintas() {
 #[test]
 fn un_correo_nunca_baja_el_estado() {
     let db = base_con_dos();
-    let finalista = db.vacantes().unwrap().into_iter().find(|v| v.puesto == "Analista NOC").unwrap();
-    assert!(!db.aplicar_estado(finalista.id, Estado::CvVisto, "correo", None, AHORA).unwrap());
+    let finalista = db
+        .vacantes()
+        .unwrap()
+        .into_iter()
+        .find(|v| v.puesto == "Analista NOC")
+        .unwrap();
+    assert!(
+        !db.aplicar_estado(finalista.id, Estado::CvVisto, "correo", None, AHORA)
+            .unwrap()
+    );
     let v = db.vacante(finalista.id).unwrap();
     assert_eq!(v.estado, "Finalista");
 }
@@ -84,7 +113,10 @@ fn un_correo_nunca_baja_el_estado() {
 fn sube_de_estado_y_guarda_historial() {
     let db = base_con_dos();
     let id = db.vacantes().unwrap()[0].id;
-    assert!(db.aplicar_estado(id, Estado::EnProceso, "correo", None, AHORA).unwrap());
+    assert!(
+        db.aplicar_estado(id, Estado::EnProceso, "correo", None, AHORA)
+            .unwrap()
+    );
     assert_eq!(db.vacante(id).unwrap().estado, "En proceso");
     let h = db.historial(id).unwrap();
     assert_eq!(h.len(), 1);
@@ -96,23 +128,43 @@ fn sube_de_estado_y_guarda_historial() {
 fn el_cierre_siempre_aplica_y_no_se_reabre() {
     let db = base_con_dos();
     let id = db.vacantes().unwrap()[1].id; // Finalista
-    assert!(db.aplicar_estado(id, Estado::Finalizado, "correo", None, AHORA).unwrap());
+    assert!(
+        db.aplicar_estado(id, Estado::Finalizado, "correo", None, AHORA)
+            .unwrap()
+    );
     let v = db.vacante(id).unwrap();
     assert!(!v.activa);
     assert_eq!(v.estado, "Finalizado");
     // Ya cerrada: ni siquiera otro avance la reabre.
-    assert!(!db.aplicar_estado(id, Estado::Finalista, "correo", None, AHORA).unwrap());
+    assert!(
+        !db.aplicar_estado(id, Estado::Finalista, "correo", None, AHORA)
+            .unwrap()
+    );
 }
 
 #[test]
 fn cierre_pendiente_de_escribir_no_se_pierde_al_resincronizar() {
     let db = base_con_dos();
     let id = db.vacantes().unwrap()[0].id;
-    db.aplicar_estado(id, Estado::Finalizado, "correo", None, AHORA).unwrap();
-    db.encolar_cambio_excel(id, "Finalizado", "[18 dic] Computrabajo: Proceso finalizado", AHORA).unwrap();
+    db.aplicar_estado(id, Estado::Finalizado, "correo", None, AHORA)
+        .unwrap();
+    db.encolar_cambio_excel(
+        id,
+        "Finalizado",
+        "[18 dic] Computrabajo: Proceso finalizado",
+        AHORA,
+    )
+    .unwrap();
     // El Excel todavía dice "Sí" porque no se ha podido escribir.
     db.sincronizar_vacantes(
-        &[fila(2, "Ingeniero de Soporte N1", "Nodo Claro", "Computrabajo", "Postulado", true)],
+        &[fila(
+            2,
+            "Ingeniero de Soporte N1",
+            "Nodo Claro",
+            "Computrabajo",
+            "Postulado",
+            true,
+        )],
         AHORA,
     )
     .unwrap();
@@ -124,7 +176,14 @@ fn cierre_pendiente_de_escribir_no_se_pierde_al_resincronizar() {
 fn el_excel_manda_si_el_usuario_cierra_a_mano() {
     let db = base_con_dos();
     db.sincronizar_vacantes(
-        &[fila(2, "Ingeniero de Soporte N1", "Nodo Claro", "Computrabajo", "Rechazado", false)],
+        &[fila(
+            2,
+            "Ingeniero de Soporte N1",
+            "Nodo Claro",
+            "Computrabajo",
+            "Rechazado",
+            false,
+        )],
         AHORA,
     )
     .unwrap();
@@ -133,7 +192,10 @@ fn el_excel_manda_si_el_usuario_cierra_a_mano() {
     assert!(!a.activa);
     assert_eq!(a.estado, "Rechazado");
     // La que ya no aparece en el Excel queda sin fila.
-    assert!(v.iter().any(|v| v.puesto == "Analista NOC" && v.fila_excel.is_none()));
+    assert!(
+        v.iter()
+            .any(|v| v.puesto == "Analista NOC" && v.fila_excel.is_none())
+    );
 }
 
 #[test]
@@ -157,12 +219,18 @@ fn eventos_se_detectan_duplicados() {
 #[test]
 fn avisos_pendientes_de_notificar() {
     let db = Db::en_memoria().unwrap();
-    db.crear_aviso(NivelAviso::Urgente, "Entrevista", "Acme", None, None, AHORA).unwrap();
-    db.crear_aviso(NivelAviso::Normal, "Cambio", "x", None, None, AHORA).unwrap();
+    db.crear_aviso(NivelAviso::Urgente, "Entrevista", "Acme", None, None, AHORA)
+        .unwrap();
+    db.crear_aviso(NivelAviso::Normal, "Cambio", "x", None, None, AHORA)
+        .unwrap();
     let urgentes = db.avisos_sin_notificar(NivelAviso::Urgente).unwrap();
     assert_eq!(urgentes.len(), 1);
     db.marcar_avisos_notificados(&[urgentes[0].id]).unwrap();
-    assert!(db.avisos_sin_notificar(NivelAviso::Urgente).unwrap().is_empty());
+    assert!(
+        db.avisos_sin_notificar(NivelAviso::Urgente)
+            .unwrap()
+            .is_empty()
+    );
 }
 
 #[test]
@@ -173,5 +241,6 @@ fn meta_y_ejecuciones() {
     assert_eq!(db.meta_leer("ultima").unwrap().as_deref(), Some("123"));
     let id = db.iniciar_ejecucion("run", AHORA).unwrap();
     db.terminar_ejecucion(id, 3, 2, 0, "ok", "", AHORA).unwrap();
-    db.crear_pendiente("Completar test", "Pandapé", None, None, 2, AHORA).unwrap();
+    db.crear_pendiente("Completar test", "Pandapé", None, None, 2, AHORA)
+        .unwrap();
 }

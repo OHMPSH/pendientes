@@ -27,7 +27,14 @@ impl Db {
         self.conn.execute(
             "INSERT INTO avisos (nivel, titulo, cuerpo, vacante_id, evento_id, creado_en)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-            params![nivel.como_texto(), titulo, cuerpo, vacante_id, evento_id, iso(ahora)],
+            params![
+                nivel.como_texto(),
+                titulo,
+                cuerpo,
+                vacante_id,
+                evento_id,
+                iso(ahora)
+            ],
         )?;
         Ok(self.conn.last_insert_rowid())
     }
@@ -37,13 +44,19 @@ impl Db {
             "SELECT id, titulo, cuerpo FROM avisos WHERE nivel = ?1 AND notificado = 0 ORDER BY id",
         )?;
         let filas = st.query_map([nivel.como_texto()], |f| {
-            Ok(Aviso { id: f.get(0)?, titulo: f.get(1)?, cuerpo: f.get(2)? })
+            Ok(Aviso {
+                id: f.get(0)?,
+                titulo: f.get(1)?,
+                cuerpo: f.get(2)?,
+            })
         })?;
         Ok(filas.collect::<Result<_, _>>()?)
     }
 
     pub fn marcar_avisos_notificados(&self, ids: &[i64]) -> Resultado<()> {
-        let mut st = self.conn.prepare("UPDATE avisos SET notificado = 1 WHERE id = ?1")?;
+        let mut st = self
+            .conn
+            .prepare("UPDATE avisos SET notificado = 1 WHERE id = ?1")?;
         for id in ids {
             st.execute([id])?;
         }

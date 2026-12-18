@@ -16,7 +16,9 @@ pub fn agente() -> ureq::Agent {
 }
 
 /// Convierte una respuesta en JSON o en un error legible con el mensaje de Google.
-pub fn json(respuesta: Result<ureq::http::Response<ureq::Body>, ureq::Error>) -> Resultado<(u16, Value)> {
+pub fn json(
+    respuesta: Result<ureq::http::Response<ureq::Body>, ureq::Error>,
+) -> Resultado<(u16, Value)> {
     let mut r = respuesta.map_err(|e| Error::Google(format!("sin conexión con Google: {e}")))?;
     let estado = r.status().as_u16();
     let cuerpo: Value = r
@@ -41,7 +43,9 @@ pub fn codificar(texto: &str) -> String {
     let mut s = String::with_capacity(texto.len() * 3);
     for b in texto.bytes() {
         match b {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => s.push(b as char),
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => {
+                s.push(b as char)
+            }
             _ => s.push_str(&format!("%{b:02X}")),
         }
     }

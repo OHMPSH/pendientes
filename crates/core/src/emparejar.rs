@@ -29,7 +29,9 @@ pub fn emparejar(
     }
     let misma_plataforma = |v: &&Vacante| {
         v.fila_excel.is_some()
-            && plataforma.is_none_or(|p| p == Plataforma::Otra || Plataforma::desde_texto(&v.plataforma) == p)
+            && plataforma.is_none_or(|p| {
+                p == Plataforma::Otra || Plataforma::desde_texto(&v.plataforma) == p
+            })
     };
     let parecidos = |a: &str, b: &str| {
         a == b || (a.len().min(b.len()) >= MIN_PARCIAL && (a.contains(b) || b.contains(a)))
@@ -47,7 +49,10 @@ pub fn emparejar(
         let con_empresa: Vec<&Vacante> = candidatas
             .iter()
             .copied()
-            .filter(|v| !v.empresa_norm.is_empty() && (v.empresa_norm.contains(e) || e.contains(&v.empresa_norm)))
+            .filter(|v| {
+                !v.empresa_norm.is_empty()
+                    && (v.empresa_norm.contains(e) || e.contains(&v.empresa_norm))
+            })
             .collect();
         if con_empresa.is_empty() && puesto.is_some() && !candidatas.is_empty() {
             // El puesto coincide pero la empresa no: mejor no adivinar.
@@ -83,7 +88,12 @@ mod pruebas {
     fn lista() -> Vec<Vacante> {
         vec![
             v(1, "Computrabajo", "Operador de monitoreo", "PRISMA"),
-            v(2, "Computrabajo", "Operador de monitoreo nocturno", "Otra SA"),
+            v(
+                2,
+                "Computrabajo",
+                "Operador de monitoreo nocturno",
+                "Otra SA",
+            ),
             v(3, "Computrabajo", "Soporte", "Acme"),
             v(4, "Computrabajo", "Soporte", "Acme"),
             v(5, "LinkedIn", "Ingeniero RF", "Acme Data México"),
@@ -95,34 +105,52 @@ mod pruebas {
 
     #[test]
     fn exacta_gana_a_parcial() {
-        assert_eq!(emparejar(&lista(), CT, Some("operador de monitoreo"), None), Emparejamiento::Unica(1));
+        assert_eq!(
+            emparejar(&lista(), CT, Some("operador de monitoreo"), None),
+            Emparejamiento::Unica(1)
+        );
     }
 
     #[test]
     fn parcial_unica() {
-        assert_eq!(emparejar(&lista(), CT, Some("monitoreo nocturno"), None), Emparejamiento::Unica(2));
+        assert_eq!(
+            emparejar(&lista(), CT, Some("monitoreo nocturno"), None),
+            Emparejamiento::Unica(2)
+        );
     }
 
     #[test]
     fn puesto_duplicado_es_ambiguo() {
-        assert_eq!(emparejar(&lista(), CT, Some("soporte"), Some("acme")), Emparejamiento::Ambigua);
+        assert_eq!(
+            emparejar(&lista(), CT, Some("soporte"), Some("acme")),
+            Emparejamiento::Ambigua
+        );
     }
 
     #[test]
     fn empresa_distinta_es_ambigua() {
-        assert_eq!(emparejar(&lista(), CT, Some("operador de monitoreo"), Some("pemex")), Emparejamiento::Ambigua);
+        assert_eq!(
+            emparejar(&lista(), CT, Some("operador de monitoreo"), Some("pemex")),
+            Emparejamiento::Ambigua
+        );
     }
 
     #[test]
     fn solo_empresa_en_linkedin() {
         let li = Some(Plataforma::LinkedIn);
-        assert_eq!(emparejar(&lista(), li, None, Some("acme data")), Emparejamiento::Unica(5));
+        assert_eq!(
+            emparejar(&lista(), li, None, Some("acme data")),
+            Emparejamiento::Unica(5)
+        );
     }
 
     #[test]
     fn sin_datos_o_sin_candidatos() {
         assert_eq!(emparejar(&lista(), CT, None, None), Emparejamiento::Ninguna);
-        assert_eq!(emparejar(&lista(), CT, Some("astronauta"), None), Emparejamiento::Ninguna);
+        assert_eq!(
+            emparejar(&lista(), CT, Some("astronauta"), None),
+            Emparejamiento::Ninguna
+        );
     }
 
     #[test]
@@ -130,6 +158,9 @@ mod pruebas {
         let mut l = lista();
         l[0].fila_excel = None;
         // Sin la fila 1 solo queda la parcial (la 2).
-        assert_eq!(emparejar(&l, CT, Some("operador de monitoreo"), None), Emparejamiento::Unica(2));
+        assert_eq!(
+            emparejar(&l, CT, Some("operador de monitoreo"), None),
+            Emparejamiento::Unica(2)
+        );
     }
 }

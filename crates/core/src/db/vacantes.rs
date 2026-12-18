@@ -96,7 +96,18 @@ impl Db {
                     "INSERT INTO vacantes (clave, plataforma, puesto, empresa, puesto_norm,
                             empresa_norm, estado, activa, fila_excel, actualizado_en)
                      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
-                    params![clave, f.plataforma, f.puesto, f.empresa, pn, en, estado, activa, f.fila, fecha],
+                    params![
+                        clave,
+                        f.plataforma,
+                        f.puesto,
+                        f.empresa,
+                        pn,
+                        en,
+                        estado,
+                        activa,
+                        f.fila,
+                        fecha
+                    ],
                 )?,
             };
         }
@@ -158,7 +169,11 @@ impl Db {
              WHERE vacante_id = ?1 ORDER BY id",
         )?;
         let filas = st.query_map([vacante_id], |f| {
-            Ok(Historial { estado_anterior: f.get(0)?, estado_nuevo: f.get(1)?, origen: f.get(2)? })
+            Ok(Historial {
+                estado_anterior: f.get(0)?,
+                estado_nuevo: f.get(1)?,
+                origen: f.get(2)?,
+            })
         })?;
         Ok(filas.collect::<Result<_, _>>()?)
     }

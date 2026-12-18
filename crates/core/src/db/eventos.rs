@@ -37,15 +37,27 @@ impl Db {
                     resultado, vacante_id, procesado_en)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
             params![
-                e.gmail_id, e.remitente, e.asunto, iso(e.fecha), e.extracto, e.reglas,
-                e.resultado, e.vacante_id, iso(ahora)
+                e.gmail_id,
+                e.remitente,
+                e.asunto,
+                iso(e.fecha),
+                e.extracto,
+                e.reglas,
+                e.resultado,
+                e.vacante_id,
+                iso(ahora)
             ],
         )?;
         Ok(self.conn.last_insert_rowid())
     }
 
     /// Completa el resultado y la vacante una vez decididas las acciones.
-    pub fn actualizar_evento(&self, id: i64, resultado: &str, vacante_id: Option<i64>) -> Resultado<()> {
+    pub fn actualizar_evento(
+        &self,
+        id: i64,
+        resultado: &str,
+        vacante_id: Option<i64>,
+    ) -> Resultado<()> {
         self.conn.execute(
             "UPDATE eventos_correo SET resultado = ?2, vacante_id = ?3 WHERE id = ?1",
             params![id, resultado, vacante_id],

@@ -30,7 +30,12 @@ impl Gmail {
     /// Conecta usando el token de actualización guardado.
     pub fn conectar(google: &ConfigGoogle, refresh: String) -> Resultado<Gmail> {
         let acceso = token_acceso(google, &refresh)?;
-        Ok(Gmail { google: google.clone(), refresh, acceso, agente: agente() })
+        Ok(Gmail {
+            google: google.clone(),
+            refresh,
+            acceso,
+            agente: agente(),
+        })
     }
 
     /// GET con el token; si caducó (401) se renueva una vez y se reintenta.
@@ -45,7 +50,12 @@ impl Gmail {
             match estado {
                 200 => return Ok(cuerpo),
                 401 if intento == 0 => self.acceso = token_acceso(&self.google, &self.refresh)?,
-                _ => return Err(Error::Google(format!("Gmail HTTP {estado}: {}", mensaje_error(&cuerpo)))),
+                _ => {
+                    return Err(Error::Google(format!(
+                        "Gmail HTTP {estado}: {}",
+                        mensaje_error(&cuerpo)
+                    )));
+                }
             }
         }
         Err(Error::Google("Gmail rechazó el token renovado".into()))
@@ -97,7 +107,11 @@ impl FuenteCorreo for Gmail {
 pub fn ids_de_lista(r: &Value) -> Vec<String> {
     r["messages"]
         .as_array()
-        .map(|m| m.iter().filter_map(|x| x["id"].as_str().map(str::to_string)).collect())
+        .map(|m| {
+            m.iter()
+                .filter_map(|x| x["id"].as_str().map(str::to_string))
+                .collect()
+        })
         .unwrap_or_default()
 }
 
@@ -106,12 +120,21 @@ pub fn correo_de_metadatos(r: &Value) -> CorreoEntrante {
     let encabezado = |nombre: &str| {
         r["payload"]["headers"]
             .as_array()
-            .and_then(|h| h.iter().find(|x| x["name"].as_str().is_some_and(|n| n.eq_ignore_ascii_case(nombre))))
+            .and_then(|h| {
+                h.iter().find(|x| {
+                    x["name"]
+                        .as_str()
+                        .is_some_and(|n| n.eq_ignore_ascii_case(nombre))
+                })
+            })
             .and_then(|x| x["value"].as_str())
             .unwrap_or("")
             .to_string()
     };
-    let fecha_ms: i64 = r["internalDate"].as_str().and_then(|s| s.parse().ok()).unwrap_or(0);
+    let fecha_ms: i64 = r["internalDate"]
+        .as_str()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(0);
     CorreoEntrante {
         id: r["id"].as_str().unwrap_or("").to_string(),
         remitente: encabezado("From"),
@@ -150,7 +173,9 @@ mod pruebas {
 
     #[test]
     fn lista() {
-        let r: Value = serde_json::from_str(r#"{"messages":[{"id":"a"},{"id":"b"}],"nextPageToken":"x"}"#).unwrap();
+        let r: Value =
+            serde_json::from_str(r#"{"messages":[{"id":"a"},{"id":"b"}],"nextPageToken":"x"}"#)
+                .unwrap();
         assert_eq!(ids_de_lista(&r), ["a", "b"]);
         assert!(ids_de_lista(&serde_json::json!({"resultSizeEstimate":0})).is_empty());
     }
