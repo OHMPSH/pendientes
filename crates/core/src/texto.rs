@@ -39,6 +39,23 @@ pub fn contiene_palabra(texto: &str, frase: &str) -> bool {
     !frase.is_empty() && format!(" {texto}").contains(&format!(" {frase}"))
 }
 
+/// Busca `re` en `texto` sin importar mayúsculas ni acentos y devuelve lo que tomó el
+/// grupo `grupo`, pero copiado del texto original (conserva mayúsculas y acentos).
+/// El patrón se escribe en minúsculas y sin acentos.
+pub fn buscar_en_original(re: &regex::Regex, texto: &str, grupo: &str) -> Option<String> {
+    // Cada carácter se pliega a exactamente uno: las posiciones coinciden carácter a carácter.
+    let plegado: String = texto
+        .chars()
+        .map(|c| sin_acento(c.to_lowercase().next().unwrap_or(c)))
+        .collect();
+    let m = re.captures(&plegado)?.name(grupo)?;
+    let inicio = plegado[..m.start()].chars().count();
+    let largo = m.as_str().chars().count();
+    let valor: String = texto.chars().skip(inicio).take(largo).collect();
+    let valor = valor.trim();
+    (!valor.is_empty()).then(|| valor.to_string())
+}
+
 /// Quita el acento de las vocales y la tilde de la ñ (suficiente para español).
 fn sin_acento(c: char) -> char {
     match c {

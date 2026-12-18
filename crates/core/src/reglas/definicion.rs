@@ -28,6 +28,22 @@ pub(super) struct ReglaToml {
     pub ignorar: bool,
     #[serde(default)]
     pub continuar: bool,
+    /// pago | paquete | cita | seguridad; sin categoría es de postulaciones.
+    pub categoria: Option<String>,
+    #[serde(default)]
+    pub importante: bool,
+    #[serde(default)]
+    pub extraer: Vec<ExtraerToml>,
+    pub limite: Option<CapturaToml>,
+}
+
+/// Dato que se guarda con el correo, p. ej. "Monto" o "Guía".
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct ExtraerToml {
+    pub etiqueta: String,
+    pub campo: String,
+    pub patron: String,
 }
 
 #[derive(Debug, Deserialize)]

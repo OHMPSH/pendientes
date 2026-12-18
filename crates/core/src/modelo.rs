@@ -142,3 +142,38 @@ impl NivelAviso {
         }
     }
 }
+
+/// Categoría de un correo: postulaciones o una de las personales.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Categoria {
+    Postulacion,
+    Pago,
+    Paquete,
+    Cita,
+    Seguridad,
+}
+
+impl Categoria {
+    /// Acepta el texto de reglas.toml y de la base ("pago", "paquete"…).
+    pub fn desde_texto(texto: &str) -> Option<Categoria> {
+        match texto.trim() {
+            "postulacion" => Some(Categoria::Postulacion),
+            "pago" => Some(Categoria::Pago),
+            "paquete" => Some(Categoria::Paquete),
+            "cita" => Some(Categoria::Cita),
+            "seguridad" => Some(Categoria::Seguridad),
+            _ => None,
+        }
+    }
+
+    /// Texto que se guarda en la base y que usa la app.
+    pub fn como_texto(self) -> &'static str {
+        match self {
+            Categoria::Postulacion => "postulacion",
+            Categoria::Pago => "pago",
+            Categoria::Paquete => "paquete",
+            Categoria::Cita => "cita",
+            Categoria::Seguridad => "seguridad",
+        }
+    }
+}

@@ -31,6 +31,11 @@ pub fn dia_mes_iso(iso: &str) -> String {
     }
 }
 
+/// Día local de una marca de tiempo (para leer fechas sin año de un correo).
+pub fn dia_de(epoch: i64) -> chrono::NaiveDate {
+    local(epoch).date_naive()
+}
+
 /// Día local de hoy, "2026-12-18".
 pub fn dia_local() -> String {
     Local::now().format("%Y-%m-%d").to_string()

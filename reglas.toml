@@ -16,6 +16,16 @@
 #                El patrón se aplica al texto en minúsculas y sin acentos (conserva signos).
 #                Para varias capturas usa [[regla.capturar]] (cada una completa lo que falte).
 #                En el cuerpo usa (?m) para que ^ y $ sean inicio/fin de línea.
+# Correo personal (opcional):
+#   categoria  = "pago" | "paquete" | "cita" | "seguridad"   (sin categoría: postulaciones;
+#                una regla con categoría no puede llevar estado)
+#   importante = true      (aparece en Correo › Importante y en Hoy)
+#   extraer    = [{ etiqueta = "Monto", campo = "asunto" | "cuerpo", patron = '… (?P<valor>…)' }]
+#                Patrón en minúsculas y sin acentos; el valor se copia del texto original.
+#   limite     = { campo = "asunto" | "cuerpo", patron = '… (?P<fecha>…)' }
+#                De lo capturado se lee la primera fecha: "5 de enero de 2027", "15 ene",
+#                "15/01/2027" (día/mes) o "2027-01-15". Sin año: el próximo a la fecha del correo.
+#   En un correo personal, `pendiente` va a la lista Personal con esa fecha límite.
 # El cuerpo incluye al final, tras "[enlaces]", las direcciones de los enlaces decodificadas
 # (algunas plataformas solo dicen el estado ahí, p. ej. "auto_cand_MatchDescartado").
 

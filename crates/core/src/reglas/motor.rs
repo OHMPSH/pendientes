@@ -1,12 +1,22 @@
 //! Compilación y evaluación de las reglas.
 
+use chrono::NaiveDate;
 use regex::Regex;
+use serde::Serialize;
 
-use super::definicion::{ArchivoReglas, ReglaToml};
+use super::definicion::{ArchivoReglas, CapturaToml, ReglaToml};
+use super::fechas::leer_fecha;
 use crate::correo::CorreoEntrante;
 use crate::error::{Error, Resultado};
-use crate::modelo::{Estado, NivelAviso, Plataforma};
-use crate::texto::{contiene_palabra, normalizar, simplificar};
+use crate::modelo::{Categoria, Estado, NivelAviso, Plataforma};
+use crate::texto::{buscar_en_original, contiene_palabra, normalizar, simplificar};
+
+/// Dato sacado de un correo por una regla, p. ej. Monto: $1,150.00.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct DatoExtraido {
+    pub etiqueta: String,
+    pub valor: String,
+}
 
 /// Resultado de una regla que coincidió con un correo.
 #[derive(Debug, Clone, PartialEq)]
@@ -21,6 +31,12 @@ pub struct Coincidencia {
     /// Puesto y empresa capturados, normalizados (para buscar la vacante).
     pub puesto: Option<String>,
     pub empresa: Option<String>,
+    pub categoria: Categoria,
+    pub importante: bool,
+    /// Datos extraídos con su texto original (mayúsculas incluidas).
+    pub datos: Vec<DatoExtraido>,
+    /// Fecha límite leída del correo.
+    pub limite: Option<NaiveDate>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -41,6 +57,10 @@ struct Regla {
     aviso: Option<NivelAviso>,
     ignorar: bool,
     continuar: bool,
+    categoria: Categoria,
+    importante: bool,
+    extraer: Vec<(String, Campo, Regex)>,
+    limite: Option<(Campo, Regex)>,
 }
 
 pub struct MotorReglas {
@@ -100,8 +120,10 @@ impl MotorReglas {
     pub fn necesita_cuerpo(&self, remitente: &str, asunto: &str) -> bool {
         let (rem, asu) = (remitente.to_lowercase(), normalizar(asunto));
         self.reglas.iter().any(|r| {
-            let usa_cuerpo =
-                !r.cuerpo.is_empty() || r.capturas.iter().any(|(c, _)| *c == Campo::Cuerpo);
+            let usa_cuerpo = !r.cuerpo.is_empty()
+                || r.capturas.iter().any(|(c, _)| *c == Campo::Cuerpo)
+                || r.extraer.iter().any(|(_, c, _)| *c == Campo::Cuerpo)
+                || r.limite.as_ref().is_some_and(|(c, _)| *c == Campo::Cuerpo);
             usa_cuerpo && r.cumple_encabezados(&rem, &asu)
         })
     }
@@ -169,6 +191,24 @@ impl Regla {
                 .replace("{puesto}", puesto.as_deref().unwrap_or(""))
                 .replace("{empresa}", empresa.as_deref().unwrap_or(""))
         });
+        let original = |campo: Campo| match campo {
+            Campo::Asunto => correo.asunto.as_str(),
+            Campo::Cuerpo => correo.cuerpo.as_deref().unwrap_or(""),
+        };
+        let datos = self
+            .extraer
+            .iter()
+            .filter_map(|(etiqueta, campo, re)| {
+                buscar_en_original(re, original(*campo), "valor").map(|valor| DatoExtraido {
+                    etiqueta: etiqueta.clone(),
+                    valor,
+                })
+            })
+            .collect();
+        let limite = self.limite.as_ref().and_then(|(campo, re)| {
+            let texto = buscar_en_original(re, original(*campo), "fecha")?;
+            leer_fecha(&texto, crate::tiempo::dia_de(correo.fecha))
+        });
         Coincidencia {
             regla_id: self.id.clone(),
             ignorar: self.ignorar,
@@ -178,7 +218,20 @@ impl Regla {
             pendiente,
             puesto,
             empresa,
+            categoria: self.categoria,
+            importante: self.importante,
+            datos,
+            limite,
         }
+    }
+}
+
+/// "asunto" o "cuerpo"; cualquier otro texto es error.
+fn campo_de(texto: &str) -> Option<Campo> {
+    match texto {
+        "asunto" => Some(Campo::Asunto),
+        "cuerpo" => Some(Campo::Cuerpo),
+        _ => None,
     }
 }
 
@@ -213,20 +266,57 @@ fn compilar(r: ReglaToml) -> Resultado<Regla> {
         ),
         None => None,
     };
+    let categoria = match &r.categoria {
+        Some(t) => Categoria::desde_texto(t)
+            .filter(|c| *c != Categoria::Postulacion)
+            .ok_or_else(|| {
+                error(format!(
+                    "categoría desconocida «{t}» (usa pago, paquete, cita o seguridad)"
+                ))
+            })?,
+        None => Categoria::Postulacion,
+    };
+    if estado.is_some() && categoria != Categoria::Postulacion {
+        return Err(error("estado solo en reglas de postulaciones".into()));
+    }
+    let patron = |c: &CapturaToml, que: &str| -> Resultado<(Campo, Regex)> {
+        let campo = campo_de(&c.campo).ok_or_else(|| {
+            error(format!("campo de {que} «{}» (usa asunto o cuerpo)", c.campo))
+        })?;
+        let re = Regex::new(&c.patron).map_err(|e| error(format!("patrón inválido: {e}")))?;
+        Ok((campo, re))
+    };
     let mut capturas = Vec::new();
     for c in r.capturar.lista() {
-        let campo = match c.campo.as_str() {
-            "asunto" => Campo::Asunto,
-            "cuerpo" => Campo::Cuerpo,
-            otro => {
-                return Err(error(format!(
-                    "campo de captura «{otro}» (usa asunto o cuerpo)"
-                )));
-            }
-        };
-        let re = Regex::new(&c.patron).map_err(|e| error(format!("patrón inválido: {e}")))?;
-        capturas.push((campo, re));
+        capturas.push(patron(&c, "captura")?);
     }
+    let mut extraer = Vec::new();
+    for x in r.extraer {
+        let (campo, re) = patron(
+            &CapturaToml {
+                campo: x.campo,
+                patron: x.patron,
+            },
+            "extraer",
+        )?;
+        if !re.capture_names().any(|n| n == Some("valor")) {
+            return Err(error(format!(
+                "extraer «{}» necesita el grupo (?P<valor>…)",
+                x.etiqueta
+            )));
+        }
+        extraer.push((x.etiqueta, campo, re));
+    }
+    let limite = match &r.limite {
+        Some(l) => {
+            let (campo, re) = patron(l, "límite")?;
+            if !re.capture_names().any(|n| n == Some("fecha")) {
+                return Err(error("límite necesita el grupo (?P<fecha>…)".into()));
+            }
+            Some((campo, re))
+        }
+        None => None,
+    };
     Ok(Regla {
         remitentes: r.remitentes.iter().map(|s| s.to_lowercase()).collect(),
         asunto: r.asunto.iter().map(|s| normalizar(s)).collect(),
@@ -238,6 +328,10 @@ fn compilar(r: ReglaToml) -> Resultado<Regla> {
         pendiente: r.pendiente,
         ignorar: r.ignorar,
         continuar: r.continuar,
+        categoria,
+        importante: r.importante,
+        extraer,
+        limite,
         id: r.id,
     })
 }
