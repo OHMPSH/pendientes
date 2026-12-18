@@ -5,6 +5,9 @@ use rusqlite::params;
 use super::Db;
 use crate::error::{Error, Resultado};
 
+/// Colores de las cuentas en orden de alta; la de trabajo siempre usa el primero.
+pub const COLORES_CUENTA: [&str; 5] = ["#b7a6d9", "#c9a9b4", "#9fb4c7", "#d8c3a5", "#8fa9c9"];
+
 #[derive(Debug, Clone)]
 pub struct Cuenta {
     pub id: i64,
@@ -57,12 +60,20 @@ impl Db {
     }
 
     pub fn renombrar_cuenta(&self, correo: &str, nombre: &str) -> Resultado<()> {
-        self.cambiar_cuenta("UPDATE cuentas SET nombre = ?2 WHERE correo = ?1", correo, nombre)
+        self.cambiar_cuenta(
+            "UPDATE cuentas SET nombre = ?2 WHERE correo = ?1",
+            correo,
+            nombre,
+        )
     }
 
     /// Deja de revisar la cuenta; sus correos guardados se quedan.
     pub fn quitar_cuenta(&self, correo: &str) -> Resultado<()> {
-        self.cambiar_cuenta("UPDATE cuentas SET activa = 0 WHERE correo = ?1", correo, "")
+        self.cambiar_cuenta(
+            "UPDATE cuentas SET activa = 0 WHERE correo = ?1",
+            correo,
+            "",
+        )
     }
 
     fn cambiar_cuenta(&self, sql: &str, correo: &str, valor: &str) -> Resultado<()> {

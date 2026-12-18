@@ -246,7 +246,10 @@ fn renombrar_cuenta_cambia_el_nombre() {
 #[test]
 fn quitar_cuenta_inexistente_es_error() {
     let db = Db::en_memoria().unwrap();
-    assert!(matches!(db.quitar_cuenta("nadie@x.com"), Err(Error::NoExiste(_))));
+    assert!(matches!(
+        db.quitar_cuenta("nadie@x.com"),
+        Err(Error::NoExiste(_))
+    ));
 }
 
 #[test]
@@ -335,7 +338,10 @@ fn remitentes_sin_regla_agrupa_por_direccion() {
     }
     assert_eq!(
         db.remitentes_sin_regla(AHORA - 10, 20).unwrap(),
-        vec![("avisos@banco.mx".to_string(), 2), ("tienda@x.com".to_string(), 1)]
+        vec![
+            ("avisos@banco.mx".to_string(), 2),
+            ("tienda@x.com".to_string(), 1)
+        ]
     );
     assert!(db.remitentes_sin_regla(AHORA + 10, 20).unwrap().is_empty());
 }

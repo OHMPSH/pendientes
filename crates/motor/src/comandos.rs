@@ -5,13 +5,13 @@ use std::path::Path;
 use pendientes_core::avisos::ntfy;
 use pendientes_core::config::Config;
 use pendientes_core::correo::gmail::Gmail;
-use pendientes_core::correo::oauth;
+use pendientes_core::corrida::CuentaFuente;
 use pendientes_core::db::Db;
 use pendientes_core::modelo::NivelAviso;
 use pendientes_core::reglas::MotorReglas;
 use pendientes_core::{Error, Resultado, corrida, secretos, tiempo};
 
-use crate::{notificar, registro};
+use crate::{cuentas, notificar, registro};
 
 const CONFIG_EJEMPLO: &str = include_str!("../../../config.ejemplo.toml");
 const REGLAS: &str = include_str!("../../../reglas.toml");
@@ -34,29 +34,6 @@ pub fn init(config: &Path) -> Resultado<()> {
     registro::info(
         "Edita config.toml (datos de Google y ruta del Excel) y luego ejecuta: motor login",
     );
-    Ok(())
-}
-
-pub fn login(config: &Path) -> Resultado<()> {
-    let cfg = Config::cargar(config)?;
-    let refresh = oauth::iniciar_sesion(&cfg.google, |url| {
-        println!(
-            "Abriendo el navegador para iniciar sesión con Google…\nSi no se abre, copia esta dirección:\n{url}\n"
-        );
-        abrir_navegador(url);
-    })?;
-    secretos::guardar_token(&cfg.google.correo, &refresh)?;
-    registro::info(&format!(
-        "Sesión guardada para {}. Ya puedes ejecutar: motor run",
-        cfg.google.correo
-    ));
-    Ok(())
-}
-
-pub fn logout(config: &Path) -> Resultado<()> {
-    let cfg = Config::cargar(config)?;
-    secretos::borrar_token(&cfg.google.correo)?;
-    registro::info("Sesión de Google borrada.");
     Ok(())
 }
 
@@ -121,29 +98,50 @@ fn corrida_completa(config: &Path, notificar_urgentes: bool) -> Resultado<()> {
         std::fs::read_to_string(&ruta_reglas).map_err(|e| Error::archivo(&ruta_reglas, e))?;
     let reglas = MotorReglas::desde_toml(&texto)?;
     let db = Db::abrir(&cfg.ruta_base_datos())?;
+    cuentas::asegurar_trabajo(&cfg, &db)?;
 
-    let refresh = match secretos::leer_token(&cfg.google.correo) {
-        Err(Error::SinSesion) => {
-            notificar::mostrar(
-                "Pendientes",
-                "No hay sesión de Google. Ejecuta: motor login",
-            );
-            return Err(Error::SinSesion);
+    // Conectar cada cuenta activa; las que no tienen sesión se anotan y se avisa.
+    let mut errores_previos = Vec::new();
+    let mut conectadas = Vec::new();
+    for c in db.cuentas_activas()? {
+        let trabajo = cuentas::es_trabajo(&cfg, &c.correo);
+        let gmail = secretos::leer_token(&c.correo)
+            .and_then(|refresh| Gmail::conectar(&cfg.google, refresh, !trabajo));
+        match gmail {
+            Ok(g) => conectadas.push((c, trabajo, g)),
+            Err(Error::SinSesion) => {
+                avisar_sin_sesion(&c.nombre);
+                errores_previos.push(format!("{}: sin sesión", c.nombre));
+            }
+            Err(e) => errores_previos.push(format!("{}: {e}", c.nombre)),
         }
-        otro => otro?,
-    };
-    let mut gmail = match Gmail::conectar(&cfg.google, refresh) {
-        Err(Error::SinSesion) => {
-            notificar::mostrar(
-                "Pendientes",
-                "La sesión de Google caducó. Ejecuta: motor login",
-            );
-            return Err(Error::SinSesion);
+    }
+    if conectadas.is_empty() {
+        for e in &errores_previos {
+            registro::error(e);
         }
-        otro => otro?,
-    };
+        return Err(Error::SinSesion);
+    }
+    let mut lista: Vec<CuentaFuente> = conectadas
+        .iter_mut()
+        .map(|(c, trabajo, g)| CuentaFuente {
+            cuenta: c.clone(),
+            trabajo: *trabajo,
+            fuente: g,
+        })
+        .collect();
 
-    let r = corrida::ejecutar(&cfg, &db, &reglas, &mut gmail, tiempo::ahora())?;
+    let r = corrida::ejecutar(
+        &cfg,
+        &db,
+        &reglas,
+        &mut lista,
+        errores_previos,
+        tiempo::ahora(),
+    )?;
+    for nombre in &r.sin_sesion {
+        avisar_sin_sesion(nombre);
+    }
     registro::info(&format!(
         "Corrida: {} correos nuevos, {} acciones, {} cierres escritos en el Excel, {} por revisar, {} sin coincidencia{}",
         r.correos_nuevos,
@@ -212,20 +210,23 @@ pub fn estado(config: &Path) -> Resultado<()> {
     for (resultado, n) in db.conteo_eventos()? {
         println!("Correos {resultado}: {n}");
     }
-    let sesion = secretos::leer_token(&cfg.google.correo).is_ok();
-    println!(
-        "Sesión de Google: {}",
-        if sesion {
-            "guardada"
-        } else {
-            "no (ejecuta motor login)"
-        }
-    );
+    println!("Cuentas de Gmail:");
+    for linea in cuentas::lineas_cuentas(&db)? {
+        println!("  {linea}");
+    }
     Ok(())
 }
 
+/// Aviso de Windows cuando una cuenta perdió la sesión.
+fn avisar_sin_sesion(nombre: &str) {
+    notificar::mostrar(
+        "Pendientes",
+        &format!("La sesión de {nombre} caducó. Conéctala de nuevo en Ajustes."),
+    );
+}
+
 /// Abre una URL o un archivo con el programa predeterminado.
-fn abrir_navegador(url: &str) {
+pub fn abrir_navegador(url: &str) {
     #[cfg(windows)]
     let r = std::process::Command::new("rundll32")
         .args(["url.dll,FileProtocolHandler", url])

@@ -107,16 +107,25 @@ mod pruebas {
 
     #[test]
     fn fecha_con_diagonales_es_dia_mes() {
-        assert_eq!(leer_fecha("01/02/2027", d("2026-12-20")), Some(d("2027-02-01")));
+        assert_eq!(
+            leer_fecha("01/02/2027", d("2026-12-20")),
+            Some(d("2027-02-01"))
+        );
     }
 
     #[test]
     fn sin_anio_mas_de_30_dias_atras_pasa_al_siguiente() {
-        assert_eq!(leer_fecha("5 de enero", d("2026-12-20")), Some(d("2027-01-05")));
+        assert_eq!(
+            leer_fecha("5 de enero", d("2026-12-20")),
+            Some(d("2027-01-05"))
+        );
     }
 
     #[test]
     fn sin_anio_dentro_de_30_dias_se_queda() {
-        assert_eq!(leer_fecha("10 de diciembre", d("2026-12-20")), Some(d("2026-12-10")));
+        assert_eq!(
+            leer_fecha("10 de diciembre", d("2026-12-20")),
+            Some(d("2026-12-10"))
+        );
     }
 }

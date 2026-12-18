@@ -281,7 +281,10 @@ fn compilar(r: ReglaToml) -> Resultado<Regla> {
     }
     let patron = |c: &CapturaToml, que: &str| -> Resultado<(Campo, Regex)> {
         let campo = campo_de(&c.campo).ok_or_else(|| {
-            error(format!("campo de {que} «{}» (usa asunto o cuerpo)", c.campo))
+            error(format!(
+                "campo de {que} «{}» (usa asunto o cuerpo)",
+                c.campo
+            ))
         })?;
         let re = Regex::new(&c.patron).map_err(|e| error(format!("patrón inválido: {e}")))?;
         Ok((campo, re))

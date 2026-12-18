@@ -1,9 +1,11 @@
 //! Motor de Pendientes, sin interfaz.
 //!   motor init     crea config.toml y reglas.toml de ejemplo
-//!   motor login    inicia sesión con Google (abre el navegador)
+//!   motor login [--nombre TEXTO]  conecta una cuenta de Gmail (abre el navegador)
+//!   motor cuentas  cuentas conectadas, su sesión y su última revisión
+//!   motor logout [correo]  quita una cuenta (sin correo: la de trabajo)
+//!   motor sin-regla [días] remitentes frecuentes sin regla (30 días por defecto)
 //!   motor run      una corrida y termina (Programador de tareas)
 //!   motor estado   resumen de la última corrida
-//!   motor logout   borra la sesión guardada
 //!   motor reprocesar  vuelve a revisar los últimos días con las reglas actuales
 //!   motor excel    abre el Excel
 //!   motor probar-aviso  manda un aviso de prueba al celular (ntfy)
@@ -17,6 +19,7 @@
 
 mod comandos;
 mod consola;
+mod cuentas;
 mod notificar;
 mod registro;
 mod revision;
@@ -25,7 +28,8 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 const AYUDA: &str =
-    "Uso: motor <init|login|run|estado|excel|reprocesar|probar-aviso|logout> [--config RUTA]
+    "Uso: motor <init|run|estado|excel|reprocesar|probar-aviso|cuentas> [--config RUTA]
+       motor login [--nombre TEXTO] | motor logout [correo] | motor sin-regla [días]
        motor revisar | motor asignar <#correo> <fila> | motor descartar <#correo>";
 
 fn main() -> ExitCode {
@@ -43,7 +47,13 @@ fn main() -> ExitCode {
             }
             _ if comando.is_none() => comando = Some(a),
             // Argumentos de asignar/descartar.
-            _ if matches!(comando.as_deref(), Some("asignar" | "descartar")) => extra.push(a),
+            _ if matches!(
+                comando.as_deref(),
+                Some("asignar" | "descartar" | "login" | "logout" | "sin-regla")
+            ) =>
+            {
+                extra.push(a)
+            }
             otro => {
                 eprintln!("argumento desconocido: {otro}\n{AYUDA}");
                 return ExitCode::from(2);
@@ -55,10 +65,12 @@ fn main() -> ExitCode {
 
     let resultado = match comando.as_deref() {
         Some("init") => comandos::init(&config),
-        Some("login") => comandos::login(&config),
+        Some("login") => cuentas::login(&config, &extra),
+        Some("cuentas") => cuentas::cuentas(&config),
+        Some("sin-regla") => cuentas::sin_regla(&config, &extra),
         Some("run") => comandos::run(&config),
         Some("estado") => comandos::estado(&config),
-        Some("logout") => comandos::logout(&config),
+        Some("logout") => cuentas::logout(&config, &extra),
         Some("excel") => comandos::excel(&config),
         Some("probar-aviso") => comandos::probar_aviso(&config),
         Some("revisar") => revision::revisar(&config),

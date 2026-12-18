@@ -141,7 +141,10 @@ extraer = [{ etiqueta = "Guía", campo = "cuerpo", patron = 'guia (?P<valor>\w+)
 #[test]
 fn categoria_desconocida_es_error() {
     let e = error("[[regla]]\nid = \"r1\"\nasunto = [\"x\"]\ncategoria = \"compras\"");
-    assert!(e.contains("r1") && e.contains("categoría desconocida"), "{e}");
+    assert!(
+        e.contains("r1") && e.contains("categoría desconocida"),
+        "{e}"
+    );
 }
 
 #[test]
@@ -149,7 +152,10 @@ fn extraer_sin_grupo_valor_es_error() {
     let e = error(
         "[[regla]]\nid = \"r2\"\nasunto = [\"x\"]\ncategoria = \"pago\"\nextraer = [{ etiqueta = \"M\", campo = \"asunto\", patron = 'x (\\d+)' }]",
     );
-    assert!(e.contains("r2") && e.contains("necesita el grupo (?P<valor>…)"), "{e}");
+    assert!(
+        e.contains("r2") && e.contains("necesita el grupo (?P<valor>…)"),
+        "{e}"
+    );
 }
 
 #[test]
@@ -157,7 +163,10 @@ fn limite_sin_grupo_fecha_es_error() {
     let e = error(
         "[[regla]]\nid = \"r3\"\nasunto = [\"x\"]\ncategoria = \"pago\"\nlimite = { campo = \"asunto\", patron = 'x (.+)' }",
     );
-    assert!(e.contains("r3") && e.contains("necesita el grupo (?P<fecha>…)"), "{e}");
+    assert!(
+        e.contains("r3") && e.contains("necesita el grupo (?P<fecha>…)"),
+        "{e}"
+    );
 }
 
 #[test]
@@ -165,5 +174,8 @@ fn estado_con_categoria_es_error() {
     let e = error(
         "[[regla]]\nid = \"r4\"\nasunto = [\"x\"]\ncategoria = \"pago\"\nestado = \"Postulado\"",
     );
-    assert!(e.contains("r4") && e.contains("estado solo en reglas de postulaciones"), "{e}");
+    assert!(
+        e.contains("r4") && e.contains("estado solo en reglas de postulaciones"),
+        "{e}"
+    );
 }

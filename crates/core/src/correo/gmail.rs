@@ -25,18 +25,32 @@ pub struct Gmail {
     refresh: String,
     acceso: String,
     agente: ureq::Agent,
+    /// Cuentas personales: no se leen Promociones, Social ni Foros.
+    excluir_categorias: bool,
 }
 
 impl Gmail {
     /// Conecta usando el token de actualización guardado.
-    pub fn conectar(google: &ConfigGoogle, refresh: String) -> Resultado<Gmail> {
+    pub fn conectar(
+        google: &ConfigGoogle,
+        refresh: String,
+        excluir_categorias: bool,
+    ) -> Resultado<Gmail> {
         let acceso = token_acceso(google, &refresh)?;
         Ok(Gmail {
             google: google.clone(),
             refresh,
             acceso,
             agente: agente(),
+            excluir_categorias,
         })
+    }
+
+    /// Correo de la cuenta con que se inició sesión.
+    pub fn perfil(&mut self) -> Resultado<String> {
+        let r = self.obtener(&format!("{API}/profile"))?;
+        correo_de_perfil(&r)
+            .ok_or_else(|| Error::Google("Gmail no dio el correo de la cuenta".into()))
     }
 
     /// GET con el token. Si caducó (401) se renueva una vez; si Google pide bajar
@@ -100,7 +114,7 @@ pub fn espera_tras(estado: u16, cuerpo: &Value, intento: u32) -> Option<Duration
 
 impl FuenteCorreo for Gmail {
     fn listar_desde(&mut self, desde: i64) -> Resultado<Vec<String>> {
-        let consulta = codificar(&format!("after:{desde}"));
+        let consulta = codificar(&consulta_lista(desde, self.excluir_categorias));
         let mut ids = Vec::new();
         let mut pagina: Option<String> = None;
         loop {
@@ -137,6 +151,20 @@ impl FuenteCorreo for Gmail {
             .map_err(|e| Error::Google(format!("mensaje {id} ilegible: {e}")))?;
         Ok(texto_de_mime(&bytes))
     }
+}
+
+/// Búsqueda de Gmail para listar desde `desde`.
+pub fn consulta_lista(desde: i64, excluir_categorias: bool) -> String {
+    if excluir_categorias {
+        format!("after:{desde} -category:promotions -category:social -category:forums")
+    } else {
+        format!("after:{desde}")
+    }
+}
+
+/// Correo de una respuesta de `users/me/profile`.
+pub fn correo_de_perfil(r: &Value) -> Option<String> {
+    r["emailAddress"].as_str().map(str::to_string)
 }
 
 /// Ids de una respuesta de `messages.list`.
@@ -214,6 +242,26 @@ fn enlaces_de_html(html: &str) -> Vec<String> {
 #[cfg(test)]
 mod pruebas {
     use super::*;
+
+    #[test]
+    fn consulta_lista_trabajo_lee_todo() {
+        assert_eq!(consulta_lista(100, false), "after:100");
+    }
+
+    #[test]
+    fn consulta_lista_personal_excluye_categorias() {
+        assert_eq!(
+            consulta_lista(100, true),
+            "after:100 -category:promotions -category:social -category:forums"
+        );
+    }
+
+    #[test]
+    fn perfil_da_el_correo() {
+        let r = serde_json::json!({"emailAddress": "a@x.com", "messagesTotal": 3});
+        assert_eq!(correo_de_perfil(&r).as_deref(), Some("a@x.com"));
+        assert_eq!(correo_de_perfil(&serde_json::json!({})), None);
+    }
 
     #[test]
     fn metadatos() {

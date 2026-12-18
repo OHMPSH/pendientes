@@ -23,7 +23,7 @@ pub use avisos::Aviso;
 pub use calendario::EventoCalendario;
 pub use cambios_excel::CambioExcel;
 pub use correos::Correo;
-pub use cuentas::Cuenta;
+pub use cuentas::{COLORES_CUENTA, Cuenta};
 pub use deseos::{Deseo, DeseoGuardar};
 pub use eventos::{EventoRevisar, NuevoEvento};
 pub use habitos::{Habito, HabitoGuardar};

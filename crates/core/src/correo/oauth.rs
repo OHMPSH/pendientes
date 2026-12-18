@@ -64,6 +64,9 @@ pub fn url_autorizacion(client_id: &str, redireccion: &str, desafio: &str, estad
     format!("{URL_AUTORIZACION}?{}", consulta.join("&"))
 }
 
+/// Lo que se muestra cuando Google rechaza el inicio de sesión.
+pub const ACCESO_DENEGADO: &str = "Google rechazó el acceso. Si tu proyecto de Google Cloud está en modo de prueba, agrega esta cuenta como usuario de prueba en la pantalla de consentimiento.";
+
 /// Saca el código de la primera línea de la petición, p. ej.
 /// `GET /?state=abc&code=4%2F0A&scope=... HTTP/1.1`. Verifica `state`.
 pub fn extraer_codigo(linea: &str, estado: &str) -> Resultado<Option<String>> {
@@ -78,6 +81,9 @@ pub fn extraer_codigo(linea: &str, estado: &str) -> Resultado<Option<String>> {
         match k {
             "code" => codigo = Some(decodificar(v)),
             "state" => estado_ok = decodificar(v) == estado,
+            "error" if decodificar(v) == "access_denied" => {
+                return Err(Error::Google(ACCESO_DENEGADO.into()));
+            }
             "error" => {
                 return Err(Error::Google(format!(
                     "autorización cancelada ({})",
@@ -169,6 +175,14 @@ pub fn token_acceso(g: &ConfigGoogle, refresh: &str) -> Resultado<String> {
 #[cfg(test)]
 mod pruebas {
     use super::*;
+
+    #[test]
+    fn acceso_denegado_explica_usuarios_de_prueba() {
+        match extraer_codigo("GET /?error=access_denied&state=xyz HTTP/1.1", "xyz") {
+            Err(Error::Google(m)) => assert_eq!(m, ACCESO_DENEGADO),
+            otro => panic!("esperaba acceso denegado, vino {otro:?}"),
+        }
+    }
 
     #[test]
     fn pkce_rfc7636() {
