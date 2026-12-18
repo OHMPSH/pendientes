@@ -35,21 +35,38 @@ pub struct PendienteGuardar {
     pub lista: String,
 }
 
+/// Pendiente que crea una regla a partir de un correo.
+#[derive(Debug, Clone)]
+pub struct PendienteCorreo<'a> {
+    pub titulo: &'a str,
+    pub notas: &'a str,
+    pub vacante_id: Option<i64>,
+    pub evento_id: Option<i64>,
+    /// 1 baja … 3 alta.
+    pub prioridad: u8,
+    /// Trabajo (postulaciones) o Personal.
+    pub lista: &'a str,
+    /// "AAAA-MM-DD".
+    pub fecha_limite: Option<String>,
+}
+
 impl Db {
     /// Crea un pendiente originado por un correo. Prioridad: 0 ninguna … 3 alta.
-    pub fn crear_pendiente(
-        &self,
-        titulo: &str,
-        notas: &str,
-        vacante_id: Option<i64>,
-        evento_id: Option<i64>,
-        prioridad: u8,
-        ahora: i64,
-    ) -> Resultado<i64> {
+    pub fn crear_pendiente(&self, p: &PendienteCorreo, ahora: i64) -> Resultado<i64> {
         self.conn.execute(
-            "INSERT INTO pendientes (titulo, notas, prioridad, origen, vacante_id, evento_id, creado_en, lista)
-             VALUES (?1, ?2, ?3, 'correo', ?4, ?5, ?6, 'Trabajo')",
-            params![titulo, notas, prioridad, vacante_id, evento_id, iso(ahora)],
+            "INSERT INTO pendientes (titulo, notas, prioridad, origen, vacante_id, evento_id, creado_en,
+                    lista, fecha_limite)
+             VALUES (?1, ?2, ?3, 'correo', ?4, ?5, ?6, ?7, ?8)",
+            params![
+                p.titulo,
+                p.notas,
+                p.prioridad,
+                p.vacante_id,
+                p.evento_id,
+                iso(ahora),
+                p.lista,
+                p.fecha_limite
+            ],
         )?;
         Ok(self.conn.last_insert_rowid())
     }

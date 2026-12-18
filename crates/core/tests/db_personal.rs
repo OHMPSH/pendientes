@@ -3,7 +3,10 @@
 use std::thread;
 use std::time::Duration;
 
-use pendientes_core::db::{Db, DeseoGuardar, HabitoGuardar, NuevoEvento, PendienteGuardar};
+use pendientes_core::Error;
+use pendientes_core::db::{
+    Db, DeseoGuardar, HabitoGuardar, NuevoEvento, PendienteCorreo, PendienteGuardar,
+};
 
 const AHORA: i64 = 1_797_000_000;
 
@@ -19,6 +22,7 @@ fn evento(gmail: &str, asunto: &str) -> NuevoEvento {
         vacante_id: None,
         puesto: String::new(),
         empresa: String::new(),
+        ..Default::default()
     }
 }
 
@@ -53,7 +57,7 @@ fn migra_bases_v2_a_v3() {
         .unwrap();
     }
     let db = Db::abrir(&ruta).unwrap();
-    assert_eq!(db.version().unwrap(), 4);
+    assert_eq!(db.version().unwrap(), 5);
     let p = db.pendientes().unwrap();
     assert_eq!(p.len(), 1);
     // Los pendientes viejos del motor son de postulaciones: van a Trabajo.
@@ -217,4 +221,121 @@ fn escritura_espera_si_hay_bloqueo() {
     let db = Db::abrir(&ruta).unwrap();
     assert!(db.guardar_pendiente(&pendiente("Esperar"), AHORA).is_ok());
     hilo.join().unwrap();
+}
+
+#[test]
+fn asegurar_cuenta_reactiva_sin_duplicar() {
+    let db = Db::en_memoria().unwrap();
+    let id = db.asegurar_cuenta("Personal", "a@x.com", "").unwrap();
+    db.quitar_cuenta("a@x.com").unwrap();
+    assert_eq!(db.asegurar_cuenta("Otro", "a@x.com", "").unwrap(), id);
+    let cuentas = db.cuentas().unwrap();
+    assert_eq!(cuentas.len(), 1);
+    assert!(cuentas[0].activa);
+    assert_eq!(cuentas[0].nombre, "Personal");
+}
+
+#[test]
+fn renombrar_cuenta_cambia_el_nombre() {
+    let db = Db::en_memoria().unwrap();
+    db.asegurar_cuenta("Personal", "a@x.com", "").unwrap();
+    db.renombrar_cuenta("a@x.com", "Banco").unwrap();
+    assert_eq!(db.cuentas().unwrap()[0].nombre, "Banco");
+}
+
+#[test]
+fn quitar_cuenta_inexistente_es_error() {
+    let db = Db::en_memoria().unwrap();
+    assert!(matches!(db.quitar_cuenta("nadie@x.com"), Err(Error::NoExiste(_))));
+}
+
+#[test]
+fn nombres_personales_en_orden() {
+    let db = Db::en_memoria().unwrap();
+    assert_eq!(db.siguiente_nombre_personal().unwrap(), "Personal");
+    db.asegurar_cuenta("Trabajo", "t@x.com", "").unwrap();
+    db.asegurar_cuenta("Personal", "p@x.com", "").unwrap();
+    assert_eq!(db.siguiente_nombre_personal().unwrap(), "Personal 2");
+}
+
+#[test]
+fn cuentas_activas_excluye_quitadas() {
+    let db = Db::en_memoria().unwrap();
+    db.asegurar_cuenta("Trabajo", "t@x.com", "").unwrap();
+    db.asegurar_cuenta("Personal", "p@x.com", "").unwrap();
+    db.quitar_cuenta("p@x.com").unwrap();
+    let activas = db.cuentas_activas().unwrap();
+    assert_eq!(activas.len(), 1);
+    assert_eq!(activas[0].correo, "t@x.com");
+}
+
+#[test]
+fn evento_guarda_cuenta_categoria_datos_y_limite() {
+    let db = Db::en_memoria().unwrap();
+    let cuenta = db.asegurar_cuenta("Personal", "p@x.com", "").unwrap();
+    let datos = r#"[{"etiqueta":"Monto","valor":"$10"}]"#;
+    db.insertar_evento(
+        &NuevoEvento {
+            cuenta_id: Some(cuenta),
+            categoria: "pago".into(),
+            datos: datos.into(),
+            limite: Some("2027-01-05".into()),
+            importante: true,
+            ..evento("g-pago", "Estado de cuenta")
+        },
+        AHORA,
+    )
+    .unwrap();
+    let c = &db.correos().unwrap()[0];
+    assert_eq!(c.cuenta_id, Some(cuenta));
+    assert_eq!(c.categoria, "pago");
+    assert_eq!(c.datos, datos);
+    assert_eq!(c.limite.as_deref(), Some("2027-01-05"));
+    assert!(c.importante);
+}
+
+#[test]
+fn pendiente_de_correo_personal_con_fecha() {
+    let db = Db::en_memoria().unwrap();
+    db.crear_pendiente(
+        &PendienteCorreo {
+            titulo: "Pagar tarjeta",
+            notas: "Banco",
+            vacante_id: None,
+            evento_id: None,
+            prioridad: 2,
+            lista: "Personal",
+            fecha_limite: Some("2027-01-05".into()),
+        },
+        AHORA,
+    )
+    .unwrap();
+    let p = &db.pendientes().unwrap()[0];
+    assert_eq!(p.lista, "Personal");
+    assert_eq!(p.fecha_limite.as_deref(), Some("2027-01-05"));
+}
+
+#[test]
+fn remitentes_sin_regla_agrupa_por_direccion() {
+    let db = Db::en_memoria().unwrap();
+    for (g, rem) in [
+        ("s1", "Banco <avisos@banco.mx>"),
+        ("s2", "Banco Avisos <avisos@banco.mx>"),
+        ("s3", "tienda@x.com"),
+    ] {
+        db.insertar_evento(
+            &NuevoEvento {
+                remitente: rem.into(),
+                resultado: "sin_regla".into(),
+                ..evento(g, "Hola")
+            },
+            AHORA,
+        )
+        .unwrap();
+    }
+    assert_eq!(
+        db.remitentes_sin_regla(AHORA - 10, 20).unwrap(),
+        vec![("avisos@banco.mx".to_string(), 2), ("tienda@x.com".to_string(), 1)]
+    );
+    assert!(db.remitentes_sin_regla(AHORA + 10, 20).unwrap().is_empty());
 }

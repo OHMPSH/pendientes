@@ -1,6 +1,6 @@
 //! Pruebas de la base de datos: migraciones, sincronización con el Excel y estados.
 
-use pendientes_core::db::{Db, NuevoEvento};
+use pendientes_core::db::{Db, NuevoEvento, PendienteCorreo};
 use pendientes_core::modelo::{Estado, FilaDatos, NivelAviso};
 
 const AHORA: i64 = 1_797_000_000;
@@ -49,10 +49,10 @@ fn migracion_deja_ultima_version_y_es_idempotente() {
     let dir = tempfile::tempdir().unwrap();
     let ruta = dir.path().join("sub").join("p.db");
     let db = Db::abrir(&ruta).unwrap();
-    assert_eq!(db.version().unwrap(), 4);
+    assert_eq!(db.version().unwrap(), 5);
     drop(db);
     let db = Db::abrir(&ruta).unwrap();
-    assert_eq!(db.version().unwrap(), 4);
+    assert_eq!(db.version().unwrap(), 5);
 }
 
 #[test]
@@ -212,6 +212,7 @@ fn eventos_se_detectan_duplicados() {
         vacante_id: None,
         puesto: String::new(),
         empresa: String::new(),
+        ..Default::default()
     };
     assert!(!db.existe_evento("abc").unwrap());
     db.insertar_evento(&ev, AHORA).unwrap();
@@ -243,14 +244,25 @@ fn meta_y_ejecuciones() {
     assert_eq!(db.meta_leer("ultima").unwrap().as_deref(), Some("123"));
     let id = db.iniciar_ejecucion("run", AHORA).unwrap();
     db.terminar_ejecucion(id, 3, 2, 0, "ok", "", AHORA).unwrap();
-    db.crear_pendiente("Completar test", "Pandapé", None, None, 2, AHORA)
-        .unwrap();
+    db.crear_pendiente(
+        &PendienteCorreo {
+            titulo: "Completar test",
+            notas: "Pandapé",
+            vacante_id: None,
+            evento_id: None,
+            prioridad: 2,
+            lista: "Trabajo",
+            fecha_limite: None,
+        },
+        AHORA,
+    )
+    .unwrap();
 }
 
 #[test]
 fn migracion_002_agrega_puesto_y_empresa() {
     let db = Db::en_memoria().unwrap();
-    assert_eq!(db.version().unwrap(), 4);
+    assert_eq!(db.version().unwrap(), 5);
     let ev = NuevoEvento {
         gmail_id: "x1".into(),
         remitente: "jobs-noreply@linkedin.com".into(),
@@ -262,6 +274,7 @@ fn migracion_002_agrega_puesto_y_empresa() {
         vacante_id: None,
         puesto: "ingeniero de redes".into(),
         empresa: "andatel".into(),
+        ..Default::default()
     };
     let id = db.insertar_evento(&ev, AHORA).unwrap();
     let lista = db.eventos_por_revisar().unwrap();

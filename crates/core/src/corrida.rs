@@ -5,7 +5,7 @@ use std::collections::HashMap;
 
 use crate::config::Config;
 use crate::correo::{CorreoEntrante, FuenteCorreo};
-use crate::db::{Db, NuevoEvento, Vacante};
+use crate::db::{Db, NuevoEvento, PendienteCorreo, Vacante};
 use crate::emparejar::{Emparejamiento, emparejar};
 use crate::error::{Error, Resultado};
 use crate::excel::{CambioCelda, escribir_celdas, leer_hoja};
@@ -153,6 +153,7 @@ fn procesar_correo(
             empresa: capturado
                 .and_then(|c| c.empresa.clone())
                 .unwrap_or_default(),
+            ..Default::default()
         },
         ahora,
     )?;
@@ -235,11 +236,15 @@ fn crear_pendiente_y_aviso(
     };
     if let Some(p) = &c.pendiente {
         db.crear_pendiente(
-            p,
-            &detalle,
-            vacante_id,
-            Some(evento_id),
-            if urgente { 3 } else { 1 },
+            &PendienteCorreo {
+                titulo: p,
+                notas: &detalle,
+                vacante_id,
+                evento_id: Some(evento_id),
+                prioridad: if urgente { 3 } else { 1 },
+                lista: "Trabajo",
+                fecha_limite: None,
+            },
             ahora,
         )?;
         resumen.acciones += 1;

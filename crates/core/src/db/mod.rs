@@ -27,7 +27,7 @@ pub use cuentas::Cuenta;
 pub use deseos::{Deseo, DeseoGuardar};
 pub use eventos::{EventoRevisar, NuevoEvento};
 pub use habitos::{Habito, HabitoGuardar};
-pub use pendientes::{Pendiente, PendienteGuardar};
+pub use pendientes::{Pendiente, PendienteCorreo, PendienteGuardar};
 pub use vacantes::{Historial, Vacante};
 
 /// Migraciones en orden; la posición + 1 es la versión.
@@ -36,6 +36,7 @@ const MIGRACIONES: &[&str] = &[
     include_str!("sql/002_captura.sql"),
     include_str!("sql/003_centro_personal.sql"),
     include_str!("sql/004_lista_trabajo.sql"),
+    include_str!("sql/005_cuentas_activas.sql"),
 ];
 
 pub struct Db {

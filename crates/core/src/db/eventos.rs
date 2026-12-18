@@ -23,6 +23,37 @@ pub struct NuevoEvento {
     /// Puesto y empresa capturados por la regla (normalizados; vacíos si no hubo).
     pub puesto: String,
     pub empresa: String,
+    /// Cuenta de Gmail de donde vino (None en bases anteriores a varias cuentas).
+    pub cuenta_id: Option<i64>,
+    /// postulacion | pago | paquete | cita | seguridad
+    pub categoria: String,
+    /// JSON `[{"etiqueta": "...", "valor": "..."}]`.
+    pub datos: String,
+    /// Fecha límite "AAAA-MM-DD", si el correo trae una.
+    pub limite: Option<String>,
+    pub importante: bool,
+}
+
+impl Default for NuevoEvento {
+    fn default() -> Self {
+        NuevoEvento {
+            gmail_id: String::new(),
+            remitente: String::new(),
+            asunto: String::new(),
+            fecha: 0,
+            extracto: String::new(),
+            reglas: String::new(),
+            resultado: "sin_regla".into(),
+            vacante_id: None,
+            puesto: String::new(),
+            empresa: String::new(),
+            cuenta_id: None,
+            categoria: "postulacion".into(),
+            datos: "[]".into(),
+            limite: None,
+            importante: false,
+        }
+    }
 }
 
 /// Correo que espera una decisión manual (`motor revisar`).
@@ -51,8 +82,9 @@ impl Db {
     pub fn insertar_evento(&self, e: &NuevoEvento, ahora: i64) -> Resultado<i64> {
         self.conn.execute(
             "INSERT INTO eventos_correo (gmail_id, remitente, asunto, fecha, extracto, reglas,
-                    resultado, vacante_id, procesado_en, puesto, empresa)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+                    resultado, vacante_id, procesado_en, puesto, empresa, cuenta_id, categoria,
+                    datos, limite, importante)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
             params![
                 e.gmail_id,
                 e.remitente,
@@ -64,7 +96,12 @@ impl Db {
                 e.vacante_id,
                 iso(ahora),
                 e.puesto,
-                e.empresa
+                e.empresa,
+                e.cuenta_id,
+                e.categoria,
+                e.datos,
+                e.limite,
+                e.importante
             ],
         )?;
         Ok(self.conn.last_insert_rowid())
@@ -82,6 +119,22 @@ impl Db {
             params![id, resultado, vacante_id],
         )?;
         Ok(())
+    }
+
+    /// Remitentes de correos sin regla desde `desde`, agrupados por dirección
+    /// (lo que va entre < >), del más frecuente al menos. Para escribir reglas nuevas.
+    pub fn remitentes_sin_regla(&self, desde: i64, limite: usize) -> Resultado<Vec<(String, i64)>> {
+        let mut st = self.conn.prepare(
+            "SELECT remitente FROM eventos_correo WHERE resultado = 'sin_regla' AND fecha >= ?1",
+        )?;
+        let mut conteo: std::collections::HashMap<String, i64> = std::collections::HashMap::new();
+        for r in st.query_map([iso(desde)], |f| f.get::<_, String>(0))? {
+            *conteo.entry(direccion(&r?)).or_default() += 1;
+        }
+        let mut lista: Vec<_> = conteo.into_iter().collect();
+        lista.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+        lista.truncate(limite);
+        Ok(lista)
     }
 
     /// Correos "revisar" y "sin_coincidencia", del más nuevo al más viejo.
@@ -136,4 +189,12 @@ fn fila_revisar(f: &rusqlite::Row) -> rusqlite::Result<EventoRevisar> {
         puesto: f.get(6)?,
         empresa: f.get(7)?,
     })
+}
+
+/// "Banco <avisos@banco.mx>" → "avisos@banco.mx"; sin < > queda el remitente completo.
+fn direccion(remitente: &str) -> String {
+    match (remitente.find('<'), remitente.rfind('>')) {
+        (Some(i), Some(j)) if i < j => remitente[i + 1..j].trim().to_lowercase(),
+        _ => remitente.trim().to_lowercase(),
+    }
 }

@@ -31,6 +31,7 @@ fn evento(gmail: &str, asunto: &str, resultado: &str) -> NuevoEvento {
         vacante_id: None,
         puesto: String::new(),
         empresa: String::new(),
+        ..Default::default()
     }
 }
 

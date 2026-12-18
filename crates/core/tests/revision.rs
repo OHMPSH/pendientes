@@ -60,6 +60,7 @@ fn evento(db: &Db, regla: &str, asunto: &str, puesto: &str, resultado: &str) -> 
             vacante_id: None,
             puesto: puesto.into(),
             empresa: String::new(),
+            ..Default::default()
         },
         AHORA,
     )
