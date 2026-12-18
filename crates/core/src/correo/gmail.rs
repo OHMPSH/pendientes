@@ -4,6 +4,7 @@ use base64::Engine;
 use base64::alphabet::URL_SAFE;
 use base64::engine::{DecodePaddingMode, GeneralPurpose, GeneralPurposeConfig};
 use serde_json::Value;
+use std::time::Duration;
 
 use super::http::{agente, codificar, json, mensaje_error};
 use super::oauth::token_acceso;
@@ -38,19 +39,32 @@ impl Gmail {
         })
     }
 
-    /// GET con el token; si caducó (401) se renueva una vez y se reintenta.
+    /// GET con el token. Si caducó (401) se renueva una vez; si Google pide bajar
+    /// el ritmo (límite por minuto) o falla de su lado, espera y reintenta.
     fn obtener(&mut self, url: &str) -> Resultado<Value> {
-        for intento in 0..2 {
+        let mut renovado = false;
+        let mut esperas = 0;
+        loop {
             let (estado, cuerpo) = json(
                 self.agente
                     .get(url)
                     .header("Authorization", &format!("Bearer {}", self.acceso))
                     .call(),
             )?;
-            match estado {
-                200 => return Ok(cuerpo),
-                401 if intento == 0 => self.acceso = token_acceso(&self.google, &self.refresh)?,
-                _ => {
+            if estado == 200 {
+                return Ok(cuerpo);
+            }
+            if estado == 401 && !renovado {
+                renovado = true;
+                self.acceso = token_acceso(&self.google, &self.refresh)?;
+                continue;
+            }
+            match espera_tras(estado, &cuerpo, esperas) {
+                Some(t) => {
+                    std::thread::sleep(t);
+                    esperas += 1;
+                }
+                None => {
                     return Err(Error::Google(format!(
                         "Gmail HTTP {estado}: {}",
                         mensaje_error(&cuerpo)
@@ -58,8 +72,30 @@ impl Gmail {
                 }
             }
         }
-        Err(Error::Google("Gmail rechazó el token renovado".into()))
     }
+}
+
+/// Máximo de esperas por solicitud (1+2+4+8+16+32 = 63 s en total).
+const REINTENTOS: u32 = 6;
+
+/// Cuánto esperar antes de reintentar, o `None` si esperar no sirve.
+/// Reintenta ante 429, 403 por límite de ritmo y errores 5xx de Google.
+pub fn espera_tras(estado: u16, cuerpo: &Value, intento: u32) -> Option<Duration> {
+    let por_limite = || {
+        let error = &cuerpo["error"];
+        error["status"] == "RESOURCE_EXHAUSTED"
+            || error["errors"].as_array().is_some_and(|es| {
+                es.iter().any(|e| {
+                    matches!(
+                        e["reason"].as_str(),
+                        Some("rateLimitExceeded" | "userRateLimitExceeded")
+                    )
+                })
+            })
+    };
+    let reintentable =
+        matches!(estado, 429 | 500 | 502 | 503 | 504) || (estado == 403 && por_limite());
+    (reintentable && intento < REINTENTOS).then(|| Duration::from_secs(1 << intento))
 }
 
 impl FuenteCorreo for Gmail {
@@ -169,6 +205,27 @@ mod pruebas {
         assert_eq!(c.asunto, "Proceso finalizado: Analista");
         assert!(c.remitente.contains("computrabajo.com"));
         assert_eq!(c.fecha, 1_797_000_000);
+    }
+
+    #[test]
+    fn espera_ante_limites_de_google() {
+        let limite = serde_json::json!({"error":{"code":403,
+            "errors":[{"reason":"userRateLimitExceeded"}],"status":"PERMISSION_DENIED"}});
+        let sin_permiso = serde_json::json!({"error":{"code":403,
+            "errors":[{"reason":"insufficientPermissions"}],"status":"PERMISSION_DENIED"}});
+        let vacio = Value::Null;
+
+        // Espera exponencial: 1, 2, 4, 8, 16, 32 s y luego se rinde.
+        assert_eq!(espera_tras(429, &vacio, 0), Some(Duration::from_secs(1)));
+        assert_eq!(espera_tras(429, &vacio, 3), Some(Duration::from_secs(8)));
+        assert_eq!(espera_tras(429, &vacio, 5), Some(Duration::from_secs(32)));
+        assert_eq!(espera_tras(429, &vacio, REINTENTOS), None);
+        assert_eq!(espera_tras(403, &limite, 0), Some(Duration::from_secs(1)));
+        assert_eq!(espera_tras(503, &vacio, 1), Some(Duration::from_secs(2)));
+        // Errores que no se arreglan esperando.
+        assert_eq!(espera_tras(403, &sin_permiso, 0), None);
+        assert_eq!(espera_tras(400, &vacio, 0), None);
+        assert_eq!(espera_tras(404, &vacio, 0), None);
     }
 
     #[test]
