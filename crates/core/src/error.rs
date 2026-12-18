@@ -41,6 +41,10 @@ pub enum Error {
     #[error("{0}")]
     Revision(String),
 
+    /// Registro que la app pidió y ya no está (p. ej. se borró mientras se editaba).
+    #[error("{0}")]
+    NoExiste(String),
+
     #[error("aviso: {0}")]
     Aviso(String),
 

@@ -89,13 +89,15 @@ impl Db {
             match previo {
                 Some((id, ..)) => tx.execute(
                     "UPDATE vacantes SET puesto=?2, empresa=?3, estado=?4, activa=?5,
-                            fila_excel=?6, actualizado_en=?7 WHERE id=?1",
-                    params![id, f.puesto, f.empresa, estado, activa, f.fila, fecha],
+                            fila_excel=?6, actualizado_en=?7, notas=?8 WHERE id=?1",
+                    params![
+                        id, f.puesto, f.empresa, estado, activa, f.fila, fecha, f.notas
+                    ],
                 )?,
                 None => tx.execute(
                     "INSERT INTO vacantes (clave, plataforma, puesto, empresa, puesto_norm,
-                            empresa_norm, estado, activa, fila_excel, actualizado_en)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+                            empresa_norm, estado, activa, fila_excel, actualizado_en, notas)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
                     params![
                         clave,
                         f.plataforma,
@@ -106,7 +108,8 @@ impl Db {
                         estado,
                         activa,
                         f.fila,
-                        fecha
+                        fecha,
+                        f.notas
                     ],
                 )?,
             };

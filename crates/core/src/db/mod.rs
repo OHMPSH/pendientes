@@ -1,9 +1,14 @@
 //! SQLite: apertura, migraciones y operaciones por tabla (un archivo por tema).
 
+mod ajustes;
 mod avisos;
 mod cambios_excel;
+mod correos;
+mod cuentas;
+mod deseos;
 mod ejecuciones;
 mod eventos;
+mod habitos;
 mod pendientes;
 mod vacantes;
 
@@ -15,13 +20,19 @@ use crate::error::{Error, Resultado};
 
 pub use avisos::Aviso;
 pub use cambios_excel::CambioExcel;
+pub use correos::Correo;
+pub use cuentas::Cuenta;
+pub use deseos::{Deseo, DeseoGuardar};
 pub use eventos::{EventoRevisar, NuevoEvento};
+pub use habitos::{Habito, HabitoGuardar};
+pub use pendientes::{Pendiente, PendienteGuardar};
 pub use vacantes::{Historial, Vacante};
 
 /// Migraciones en orden; la posición + 1 es la versión.
 const MIGRACIONES: &[&str] = &[
     include_str!("sql/001_inicial.sql"),
     include_str!("sql/002_captura.sql"),
+    include_str!("sql/003_centro_personal.sql"),
 ];
 
 pub struct Db {
@@ -43,8 +54,10 @@ impl Db {
     }
 
     fn preparar(conn: Connection) -> Resultado<Db> {
-        // Caché pequeña (≈512 KiB) para mantener baja la RAM.
+        // Caché pequeña (≈512 KiB) para mantener baja la RAM. Si el motor y la app escriben
+        // a la vez, se espera hasta 3 s en lugar de fallar con "database is locked".
         conn.execute_batch("PRAGMA foreign_keys = ON; PRAGMA cache_size = -512;")?;
+        conn.busy_timeout(std::time::Duration::from_secs(3))?;
         let db = Db { conn };
         db.migrar()?;
         Ok(db)

@@ -45,14 +45,14 @@ fn base_con_dos() -> Db {
 }
 
 #[test]
-fn migracion_deja_version_1_y_es_idempotente() {
+fn migracion_deja_ultima_version_y_es_idempotente() {
     let dir = tempfile::tempdir().unwrap();
     let ruta = dir.path().join("sub").join("p.db");
     let db = Db::abrir(&ruta).unwrap();
-    assert_eq!(db.version().unwrap(), 2);
+    assert_eq!(db.version().unwrap(), 3);
     drop(db);
     let db = Db::abrir(&ruta).unwrap();
-    assert_eq!(db.version().unwrap(), 2);
+    assert_eq!(db.version().unwrap(), 3);
 }
 
 #[test]
@@ -250,7 +250,7 @@ fn meta_y_ejecuciones() {
 #[test]
 fn migracion_002_agrega_puesto_y_empresa() {
     let db = Db::en_memoria().unwrap();
-    assert_eq!(db.version().unwrap(), 2);
+    assert_eq!(db.version().unwrap(), 3);
     let ev = NuevoEvento {
         gmail_id: "x1".into(),
         remitente: "jobs-noreply@linkedin.com".into(),
