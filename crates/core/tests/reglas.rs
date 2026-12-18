@@ -85,7 +85,7 @@ fn occ() {
 #[test]
 fn linkedin() {
     let li = "LinkedIn <jobs-noreply@linkedin.com>";
-    let c = primera(li, "Alex, se ha enviado tu solicitud a Acme Data");
+    let c = primera(li, "Hola, se ha enviado tu solicitud a Acme Data");
     assert_eq!(c.estado, Some(Estado::Solicitado));
     assert_eq!(c.empresa.as_deref(), Some("acme data"));
 
