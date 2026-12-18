@@ -1,0 +1,165 @@
+//! Cliente mínimo de la API de Gmail (solo lectura) que implementa `FuenteCorreo`.
+
+use base64::Engine;
+use base64::alphabet::URL_SAFE;
+use base64::engine::{DecodePaddingMode, GeneralPurpose, GeneralPurposeConfig};
+use serde_json::Value;
+
+use super::http::{agente, codificar, json, mensaje_error};
+use super::oauth::token_acceso;
+use super::{CorreoEntrante, FuenteCorreo};
+use crate::config::ConfigGoogle;
+use crate::error::{Error, Resultado};
+
+const API: &str = "https://gmail.googleapis.com/gmail/v1/users/me";
+
+/// Gmail entrega base64url con o sin relleno.
+const BASE64_GMAIL: GeneralPurpose = GeneralPurpose::new(
+    &URL_SAFE,
+    GeneralPurposeConfig::new().with_decode_padding_mode(DecodePaddingMode::Indifferent),
+);
+
+pub struct Gmail {
+    google: ConfigGoogle,
+    refresh: String,
+    acceso: String,
+    agente: ureq::Agent,
+}
+
+impl Gmail {
+    /// Conecta usando el token de actualización guardado.
+    pub fn conectar(google: &ConfigGoogle, refresh: String) -> Resultado<Gmail> {
+        let acceso = token_acceso(google, &refresh)?;
+        Ok(Gmail { google: google.clone(), refresh, acceso, agente: agente() })
+    }
+
+    /// GET con el token; si caducó (401) se renueva una vez y se reintenta.
+    fn obtener(&mut self, url: &str) -> Resultado<Value> {
+        for intento in 0..2 {
+            let (estado, cuerpo) = json(
+                self.agente
+                    .get(url)
+                    .header("Authorization", &format!("Bearer {}", self.acceso))
+                    .call(),
+            )?;
+            match estado {
+                200 => return Ok(cuerpo),
+                401 if intento == 0 => self.acceso = token_acceso(&self.google, &self.refresh)?,
+                _ => return Err(Error::Google(format!("Gmail HTTP {estado}: {}", mensaje_error(&cuerpo)))),
+            }
+        }
+        Err(Error::Google("Gmail rechazó el token renovado".into()))
+    }
+}
+
+impl FuenteCorreo for Gmail {
+    fn listar_desde(&mut self, desde: i64) -> Resultado<Vec<String>> {
+        let consulta = codificar(&format!("after:{desde}"));
+        let mut ids = Vec::new();
+        let mut pagina: Option<String> = None;
+        loop {
+            let mut url = format!("{API}/messages?maxResults=500&q={consulta}");
+            if let Some(p) = &pagina {
+                url.push_str(&format!("&pageToken={}", codificar(p)));
+            }
+            let r = self.obtener(&url)?;
+            ids.extend(ids_de_lista(&r));
+            match r["nextPageToken"].as_str() {
+                Some(p) => pagina = Some(p.to_string()),
+                None => break,
+            }
+        }
+        // Gmail lista del más nuevo al más viejo; se procesan en orden cronológico.
+        ids.reverse();
+        Ok(ids)
+    }
+
+    fn encabezados(&mut self, id: &str) -> Resultado<CorreoEntrante> {
+        let url = format!(
+            "{API}/messages/{}?format=metadata&metadataHeaders=From&metadataHeaders=Subject",
+            codificar(id)
+        );
+        let r = self.obtener(&url)?;
+        Ok(correo_de_metadatos(&r))
+    }
+
+    fn cuerpo(&mut self, id: &str) -> Resultado<String> {
+        let r = self.obtener(&format!("{API}/messages/{}?format=raw", codificar(id)))?;
+        let crudo = r["raw"].as_str().unwrap_or("");
+        let bytes = BASE64_GMAIL
+            .decode(crudo)
+            .map_err(|e| Error::Google(format!("mensaje {id} ilegible: {e}")))?;
+        Ok(texto_de_mime(&bytes))
+    }
+}
+
+/// Ids de una respuesta de `messages.list`.
+pub fn ids_de_lista(r: &Value) -> Vec<String> {
+    r["messages"]
+        .as_array()
+        .map(|m| m.iter().filter_map(|x| x["id"].as_str().map(str::to_string)).collect())
+        .unwrap_or_default()
+}
+
+/// Convierte la respuesta `format=metadata` en un correo (sin cuerpo).
+pub fn correo_de_metadatos(r: &Value) -> CorreoEntrante {
+    let encabezado = |nombre: &str| {
+        r["payload"]["headers"]
+            .as_array()
+            .and_then(|h| h.iter().find(|x| x["name"].as_str().is_some_and(|n| n.eq_ignore_ascii_case(nombre))))
+            .and_then(|x| x["value"].as_str())
+            .unwrap_or("")
+            .to_string()
+    };
+    let fecha_ms: i64 = r["internalDate"].as_str().and_then(|s| s.parse().ok()).unwrap_or(0);
+    CorreoEntrante {
+        id: r["id"].as_str().unwrap_or("").to_string(),
+        remitente: encabezado("From"),
+        asunto: encabezado("Subject"),
+        fecha: fecha_ms / 1000,
+        cuerpo: None,
+    }
+}
+
+/// Texto plano de un mensaje MIME (si solo hay HTML, mail-parser lo convierte).
+pub fn texto_de_mime(bytes: &[u8]) -> String {
+    mail_parser::MessageParser::default()
+        .parse(bytes)
+        .and_then(|m| m.body_text(0).map(|t| t.into_owned()))
+        .unwrap_or_default()
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+
+    #[test]
+    fn metadatos() {
+        let r: Value = serde_json::from_str(
+            r#"{"id":"18c","internalDate":"1797000000123","payload":{"headers":[
+                {"name":"Subject","value":"Proceso finalizado: Analista"},
+                {"name":"From","value":"Computrabajo <postulaciones@computrabajo.com>"}]}}"#,
+        )
+        .unwrap();
+        let c = correo_de_metadatos(&r);
+        assert_eq!(c.id, "18c");
+        assert_eq!(c.asunto, "Proceso finalizado: Analista");
+        assert!(c.remitente.contains("computrabajo.com"));
+        assert_eq!(c.fecha, 1_797_000_000);
+    }
+
+    #[test]
+    fn lista() {
+        let r: Value = serde_json::from_str(r#"{"messages":[{"id":"a"},{"id":"b"}],"nextPageToken":"x"}"#).unwrap();
+        assert_eq!(ids_de_lista(&r), ["a", "b"]);
+        assert!(ids_de_lista(&serde_json::json!({"resultSizeEstimate":0})).is_empty());
+    }
+
+    #[test]
+    fn cuerpo_html_a_texto() {
+        let mime = b"From: a@b.c\r\nSubject: x\r\nContent-Type: text/html; charset=utf-8\r\n\r\n<p>Vacante: <b>T\xc3\xa9cnico RF</b></p>";
+        let crudo = BASE64_GMAIL.encode(mime);
+        let texto = texto_de_mime(&BASE64_GMAIL.decode(crudo).unwrap());
+        assert!(texto.contains("Vacante: Técnico RF"), "{texto}");
+    }
+}

@@ -1,5 +1,9 @@
 //! Correo: el tipo de mensaje que procesa el motor y la fuente de donde vienen.
 
+pub mod gmail;
+mod http;
+pub mod oauth;
+
 
 use crate::error::Resultado;
 
