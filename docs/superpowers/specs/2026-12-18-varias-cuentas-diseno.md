@@ -1,6 +1,6 @@
 # Pendientes: varias cuentas de Gmail y correo personal
 
-Etapa que sigue a la Fase 3b. El motor deja de leer una sola cuenta: lee la de trabajo (postulaciones y Excel, sin cambios) y las cuentas personales que conectes. De los correos personales saca lo que importa con reglas, sin IA: pagos con fecha límite, paquetes, citas y avisos de seguridad.
+Etapa que sigue a la Fase 3b. **Estado (2026-12-18):** código terminado y revisado; falta conectar una cuenta personal real y afinar las reglas con `motor sin-regla`. El motor deja de leer una sola cuenta: lee la de trabajo (postulaciones y Excel, sin cambios) y las cuentas personales que conectes. De los correos personales saca lo que importa con reglas, sin IA: pagos con fecha límite, paquetes, citas y avisos de seguridad.
 
 ## Cuentas
 - Cada cuenta se conecta con su propio inicio de sesión de Google, **solo lectura** (los mismos permisos de hoy: `gmail.readonly` y `calendar.readonly`). Se usa el mismo cliente OAuth de `config.toml`.
@@ -20,6 +20,9 @@ Etapa que sigue a la Fase 3b. El motor deja de leer una sola cuenta: lee la de t
 ## Corrida
 - Una corrida revisa todas las cuentas activas, una tras otra. Si una falla (sesión caducada, red), se registra, se avisa en Windows ("La sesión de Personal caducó. Conéctala de nuevo en Ajustes.") y las demás siguen. La corrida queda "parcial".
 - Cada cuenta lleva su propio punto de partida (`ultima_corrida_ok:<correo>` en `meta`). La de trabajo usa la clave vieja `ultima_corrida_ok` la primera vez, para no releer 90 días.
+- Si Google rechaza la sesión de una cuenta, queda marcada y Ajustes la muestra "Sin sesión" hasta que se conecte de nuevo.
+- `motor login` se rinde a los 5 minutos si no terminas en el navegador.
+- `motor reprocesar` conserva las cuentas conectadas.
 - Primera corrida de una cuenta personal: últimos **30 días**, por el volumen. La de trabajo sigue con `dias_iniciales` (90).
 - Las cuentas personales no leen Promociones, Social ni Foros de Gmail (`-category:promotions -category:social -category:forums`). La de trabajo lee todo, como hoy.
 - Todas las reglas se aplican a todas las cuentas. El Excel se sincroniza y se escribe una vez por corrida, como hoy.
@@ -43,7 +46,7 @@ Reglas iniciales (español de México, genéricas; se afinan con `motor sin-regl
 - **Pagos**: "estado de cuenta", "fecha limite de pago", "pago minimo", "tu recibo", "factura". Importante, con monto y fecha límite; pendiente "Pagar {asunto}".
 - **Paquetes**: Mercado Libre, Amazon, DHL, Estafeta, FedEx, Paquetexpress; "tu paquete", "en camino", "fue entregado", "numero de guia". Con guía.
 - **Citas**: "confirmacion de cita", "recordatorio de cita", "invitacion:" de Google Calendar. Con fecha.
-- **Seguridad**: "codigo de verificacion" (se ignora: caduca en minutos), "nuevo inicio de sesion", "alerta de seguridad", "se cambio tu contrasena". Importante, aviso urgente.
+- **Seguridad**: "codigo de verificacion" (se ignora: caduca en minutos; "código de acceso" no se ignora porque puede ser de una evaluación), "nuevo inicio de sesion", "alerta de seguridad", "se cambio tu contrasena". Importante, aviso urgente.
 
 ## Sin cambios
 - Postulaciones, Excel, revisar/asignar/descartar: igual.

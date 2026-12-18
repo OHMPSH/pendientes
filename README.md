@@ -1,8 +1,10 @@
 # Pendientes
 
-Centro personal de novedades de postulaciones. El **motor** revisa Gmail cada hora,
-clasifica los correos con reglas (sin IA), guarda todo en SQLite y marca en tu Excel
-las postulaciones que se cerraron. Fase 1: solo motor (la app llega en la fase 3).
+Centro personal. El **motor** revisa cada hora tus cuentas de Gmail (la de trabajo y las
+personales que conectes), clasifica los correos con reglas (sin IA), guarda todo en SQLite
+y marca en tu Excel las postulaciones que se cerraron. De los correos personales saca
+pagos con fecha límite, paquetes, citas y avisos de seguridad. La **app** (Tauri) muestra
+todo y vive en la bandeja.
 
 ## Puesta en marcha (Windows)
 
@@ -10,7 +12,11 @@ las postulaciones que se cerraron. Fase 1: solo motor (la app llega en la fase 3
 cargo build --release -p motor
 .\target\release\motor.exe init      # crea %APPDATA%\Pendientes\config.toml y reglas.toml
 notepad $env:APPDATA\Pendientes\config.toml   # datos de Google y ruta del Excel
-.\target\release\motor.exe login     # ver docs/google-cloud.md
+.\target\release\motor.exe login     # cuenta de trabajo; ver docs/google-cloud.md
+.\target\release\motor.exe login     # otra vez para cada cuenta personal (o "Conectar" en Ajustes)
+.\target\release\motor.exe cuentas   # cuentas conectadas y su última revisión
+.\target\release\motor.exe logout tu.personal@gmail.com  # quita una cuenta (sus correos se quedan)
+.\target\release\motor.exe sin-regla # remitentes frecuentes sin regla, para escribir reglas nuevas
 .\target\release\motor.exe run       # primera corrida (revisa 90 días)
 .\target\release\motor.exe estado
 .\target\release\motor.exe excel     # abre el Excel
@@ -21,6 +27,14 @@ notepad $env:APPDATA\Pendientes\config.toml   # datos de Google y ruta del Excel
 .\target\release\motor.exe reprocesar  # respalda la base y revisa de nuevo 90 días con las reglas actuales
 powershell -ExecutionPolicy Bypass -File despliegue\windows\instalar-tarea.ps1
 ```
+
+## Varias cuentas
+
+- La cuenta de `[google].correo` en `config.toml` es la de trabajo: postulaciones y Excel.
+- Las demás son personales: en su primera revisión se leen 30 días, y nunca se leen
+  Promociones, Social ni Foros.
+- Si tu proyecto de Google Cloud está en modo de prueba, agrega cada cuenta como usuario de
+  prueba en la pantalla de consentimiento antes de conectarla.
 
 ## Qué hace con tu Excel
 
@@ -41,7 +55,7 @@ powershell -ExecutionPolicy Bypass -File despliegue\windows\instalar-tarea.ps1
 | Reglas | `%APPDATA%\Pendientes\reglas.toml` (copia de `reglas.toml`) |
 | Base de datos | `%LOCALAPPDATA%\Pendientes\pendientes.db` |
 | Bitácora | `%LOCALAPPDATA%\Pendientes\motor.log` |
-| Token de Google | Administrador de credenciales de Windows |
+| Tokens de Google (uno por cuenta) | Administrador de credenciales de Windows |
 
 ## Desarrollo
 
