@@ -38,6 +38,9 @@ pub enum Error {
     #[error("no hay sesión de Google guardada; ejecuta `motor login`")]
     SinSesion,
 
+    #[error("aviso: {0}")]
+    Aviso(String),
+
     #[error("almacén de secretos: {0}")]
     Secretos(String),
 }

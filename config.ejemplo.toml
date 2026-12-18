@@ -20,6 +20,14 @@ hoja = "Datos"
 # Cuántos respaldos conservar antes de cada modificación.
 respaldos = 5
 
+# Opcional: avisos urgentes al celular con ntfy (gratis, sin registro).
+# 1. Instala la app "ntfy" en tu celular.  2. Suscríbete a un tema con un nombre largo
+# y aleatorio (quien sepa el nombre puede leer los avisos).  3. Ponlo aquí y prueba con
+# `motor probar-aviso`. Solo se envía el asunto y la vacante, nunca el contenido del correo.
+# [avisos]
+# ntfy_tema = "pendientes-cambia-esto-por-algo-aleatorio"
+# ntfy_servidor = "https://ntfy.sh"
+
 # Opcional: rutas propias. Si se omiten se usan %LOCALAPPDATA%\Pendientes\ y
 # la carpeta de este archivo para reglas.toml.
 # [rutas]

@@ -2,6 +2,7 @@
 
 use std::path::Path;
 
+use pendientes_core::avisos::ntfy;
 use pendientes_core::config::Config;
 use pendientes_core::correo::gmail::Gmail;
 use pendientes_core::correo::oauth;
@@ -82,6 +83,24 @@ pub fn reprocesar(config: &Path) -> Resultado<()> {
     corrida_completa(config, false)
 }
 
+/// Manda un aviso de prueba al celular por ntfy.
+pub fn probar_aviso(config: &Path) -> Resultado<()> {
+    let cfg = Config::cargar(config)?;
+    let Some(tema) = &cfg.avisos.ntfy_tema else {
+        return Err(Error::Aviso(
+            "falta ntfy_tema en la sección [avisos] de config.toml".into(),
+        ));
+    };
+    ntfy::enviar(
+        &cfg.avisos.ntfy_servidor,
+        tema,
+        "Pendientes: prueba",
+        "Si ves esto, los avisos urgentes llegarán a tu celular.",
+    )?;
+    registro::info(&format!("Aviso de prueba enviado al tema «{tema}»."));
+    Ok(())
+}
+
 /// Abre el Excel con el programa predeterminado.
 pub fn excel(config: &Path) -> Resultado<()> {
     let cfg = Config::cargar(config)?;
@@ -147,12 +166,19 @@ fn corrida_completa(config: &Path, notificar_urgentes: bool) -> Resultado<()> {
         db.marcar_avisos_notificados(&avisos.iter().map(|a| a.id).collect::<Vec<_>>())?;
         return Ok(());
     }
-    notificar::urgentes(
-        &avisos
-            .iter()
-            .map(|a| (a.titulo.clone(), a.cuerpo.clone()))
-            .collect::<Vec<_>>(),
-    );
+    let pares = avisos
+        .iter()
+        .map(|a| (a.titulo.clone(), a.cuerpo.clone()))
+        .collect::<Vec<_>>();
+    notificar::urgentes(&pares);
+    // Al celular: un fallo de red solo se registra, la corrida sigue.
+    if let Some(tema) = &cfg.avisos.ntfy_tema {
+        for (titulo, cuerpo) in &pares {
+            if let Err(e) = ntfy::enviar(&cfg.avisos.ntfy_servidor, tema, titulo, cuerpo) {
+                registro::error(&format!("{e}"));
+            }
+        }
+    }
     db.marcar_avisos_notificados(&avisos.iter().map(|a| a.id).collect::<Vec<_>>())?;
     Ok(())
 }

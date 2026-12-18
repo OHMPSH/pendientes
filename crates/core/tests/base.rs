@@ -62,3 +62,16 @@ fn carga_la_configuracion_de_ejemplo() {
             .ends_with(".apps.googleusercontent.com")
     );
 }
+
+#[test]
+fn config_sin_avisos_no_activa_ntfy() {
+    let ruta = concat!(env!("CARGO_MANIFEST_DIR"), "/../../config.ejemplo.toml");
+    let cfg = Config::cargar(std::path::Path::new(ruta)).unwrap();
+    assert_eq!(cfg.avisos.ntfy_tema, None);
+    assert_eq!(cfg.avisos.ntfy_servidor, "https://ntfy.sh");
+
+    let texto =
+        std::fs::read_to_string(ruta).unwrap() + "\n[avisos]\nntfy_tema = \"pendientes-xyz\"\n";
+    let cfg = Config::desde_toml(&texto, std::path::Path::new(".")).unwrap();
+    assert_eq!(cfg.avisos.ntfy_tema.as_deref(), Some("pendientes-xyz"));
+}

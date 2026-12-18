@@ -14,6 +14,7 @@ notepad $env:APPDATA\Pendientes\config.toml   # datos de Google y ruta del Excel
 .\target\release\motor.exe run       # primera corrida (revisa 90 días)
 .\target\release\motor.exe estado
 .\target\release\motor.exe excel     # abre el Excel
+.\target\release\motor.exe probar-aviso  # prueba los avisos al celular (sección [avisos], ntfy)
 .\target\release\motor.exe reprocesar  # respalda la base y revisa de nuevo 90 días con las reglas actuales
 powershell -ExecutionPolicy Bypass -File despliegue\windows\instalar-tarea.ps1
 ```

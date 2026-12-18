@@ -6,6 +6,7 @@
 //!   motor logout   borra la sesión guardada
 //!   motor reprocesar  vuelve a revisar los últimos días con las reglas actuales
 //!   motor excel    abre el Excel
+//!   motor probar-aviso  manda un aviso de prueba al celular (ntfy)
 //! Opción: --config RUTA (por defecto %APPDATA%\Pendientes\config.toml).
 
 // Sin ventana de consola al correr desde el Programador de tareas.
@@ -19,7 +20,8 @@ mod registro;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-const AYUDA: &str = "Uso: motor <init|login|run|estado|excel|reprocesar|logout> [--config RUTA]";
+const AYUDA: &str =
+    "Uso: motor <init|login|run|estado|excel|reprocesar|probar-aviso|logout> [--config RUTA]";
 
 fn main() -> ExitCode {
     consola::adjuntar();
@@ -50,6 +52,7 @@ fn main() -> ExitCode {
         Some("estado") => comandos::estado(&config),
         Some("logout") => comandos::logout(&config),
         Some("excel") => comandos::excel(&config),
+        Some("probar-aviso") => comandos::probar_aviso(&config),
         Some("reprocesar") => comandos::reprocesar(&config),
         _ => {
             eprintln!("{AYUDA}");

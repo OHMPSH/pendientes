@@ -14,6 +14,8 @@ pub struct Config {
     pub excel: ConfigExcel,
     #[serde(default)]
     pub rutas: ConfigRutas,
+    #[serde(default)]
+    pub avisos: ConfigAvisos,
     /// Carpeta donde está config.toml (se llena al cargar).
     #[serde(skip)]
     pub carpeta: PathBuf,
@@ -59,6 +61,27 @@ fn hoja_por_defecto() -> String {
 
 fn respaldos_por_defecto() -> usize {
     5
+}
+
+/// Avisos al celular con ntfy (opcional: sin tema no se envía nada).
+#[derive(Debug, Clone, Deserialize)]
+pub struct ConfigAvisos {
+    pub ntfy_tema: Option<String>,
+    #[serde(default = "ntfy_por_defecto")]
+    pub ntfy_servidor: String,
+}
+
+impl Default for ConfigAvisos {
+    fn default() -> Self {
+        ConfigAvisos {
+            ntfy_tema: None,
+            ntfy_servidor: ntfy_por_defecto(),
+        }
+    }
+}
+
+fn ntfy_por_defecto() -> String {
+    "https://ntfy.sh".into()
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
