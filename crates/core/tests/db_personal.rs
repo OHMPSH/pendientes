@@ -345,3 +345,31 @@ fn remitentes_sin_regla_agrupa_por_direccion() {
     );
     assert!(db.remitentes_sin_regla(AHORA + 10, 20).unwrap().is_empty());
 }
+
+#[test]
+fn marca_de_sesion_caducada_se_pone_y_se_quita() {
+    let db = Db::en_memoria().unwrap();
+    assert!(!db.sin_sesion("a@x.com").unwrap());
+    db.marcar_sin_sesion("a@x.com", true).unwrap();
+    assert!(db.sin_sesion("a@x.com").unwrap());
+    db.marcar_sin_sesion("a@x.com", false).unwrap();
+    assert!(!db.sin_sesion("a@x.com").unwrap());
+}
+
+#[test]
+fn copiar_cuentas_conserva_nombre_color_y_estado() {
+    let vieja = Db::en_memoria().unwrap();
+    vieja.asegurar_cuenta("Trabajo", "t@x.com", "#1").unwrap();
+    vieja.asegurar_cuenta("Banco", "b@x.com", "#2").unwrap();
+    vieja.asegurar_cuenta("Vieja", "v@x.com", "#3").unwrap();
+    vieja.quitar_cuenta("v@x.com").unwrap();
+    let nueva = Db::en_memoria().unwrap();
+    nueva.copiar_cuentas(&vieja.cuentas().unwrap()).unwrap();
+    let c = nueva.cuentas().unwrap();
+    assert_eq!(c.len(), 3);
+    assert_eq!(
+        (c[1].nombre.as_str(), c[1].color.as_str(), c[1].activa),
+        ("Banco", "#2", true)
+    );
+    assert!(!c[2].activa);
+}

@@ -46,6 +46,12 @@ pub fn run(config: &Path) -> Resultado<()> {
 pub fn reprocesar(config: &Path) -> Resultado<()> {
     let cfg = Config::cargar(config)?;
     let db = cfg.ruta_base_datos();
+    // Las cuentas conectadas pasan a la base nueva (si no, las personales se perderían).
+    let cuentas_previas = if db.exists() {
+        Db::abrir(&db)?.cuentas()?
+    } else {
+        Vec::new()
+    };
     if db.exists() {
         let respaldo = db.with_extension(format!("db.respaldo-{}", tiempo::ahora()));
         std::fs::rename(&db, &respaldo).map_err(|e| Error::archivo(&db, e))?;
@@ -57,6 +63,7 @@ pub fn reprocesar(config: &Path) -> Resultado<()> {
             respaldo.display()
         ));
     }
+    Db::abrir(&db)?.copiar_cuentas(&cuentas_previas)?;
     corrida_completa(config, false)
 }
 
@@ -102,6 +109,7 @@ fn corrida_completa(config: &Path, notificar_urgentes: bool) -> Resultado<()> {
 
     // Conectar cada cuenta activa; las que no tienen sesión se anotan y se avisa.
     let mut errores_previos = Vec::new();
+    let mut fallos = Vec::new();
     let mut conectadas = Vec::new();
     for c in db.cuentas_activas()? {
         let trabajo = cuentas::es_trabajo(&cfg, &c.correo);
@@ -111,16 +119,21 @@ fn corrida_completa(config: &Path, notificar_urgentes: bool) -> Resultado<()> {
             Ok(g) => conectadas.push((c, trabajo, g)),
             Err(Error::SinSesion) => {
                 avisar_sin_sesion(&c.nombre);
+                db.marcar_sin_sesion(&c.correo, true)?;
                 errores_previos.push(format!("{}: sin sesión", c.nombre));
+                fallos.push(Error::SinSesion);
             }
-            Err(e) => errores_previos.push(format!("{}: {e}", c.nombre)),
+            Err(e) => {
+                errores_previos.push(format!("{}: {e}", c.nombre));
+                fallos.push(e);
+            }
         }
     }
     if conectadas.is_empty() {
         for e in &errores_previos {
             registro::error(e);
         }
-        return Err(Error::SinSesion);
+        return Err(cuentas::error_sin_cuentas(fallos));
     }
     let mut lista: Vec<CuentaFuente> = conectadas
         .iter_mut()

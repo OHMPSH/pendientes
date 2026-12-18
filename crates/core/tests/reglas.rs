@@ -472,3 +472,35 @@ fn entrevista_sigue_siendo_postulacion() {
     assert_eq!(c.categoria, Categoria::Postulacion);
     assert_eq!(c.regla_id, "entrevista");
 }
+
+#[test]
+fn codigo_de_acceso_a_evaluacion_no_se_ignora() {
+    let c = personal(
+        "Pandapé <notificaciones@pandape.com>",
+        "Tu código de acceso a la evaluación de Ingeniero RF",
+        None,
+    );
+    assert!(!c.ignorar);
+    assert_eq!(c.estado, Some(Estado::TestPendiente));
+}
+
+#[test]
+fn cita_toma_la_linea_de_fecha_y_no_buenos_dias() {
+    let c = personal(
+        "Clínica <citas@clinica.mx>",
+        "Confirmación de cita",
+        Some("Hola, buenos días.\nFecha: 15 de enero de 2027\nTe esperamos"),
+    );
+    assert_eq!(c.categoria, Categoria::Cita);
+    assert_eq!(c.limite, Some(dia("2027-01-15")));
+}
+
+#[test]
+fn guia_no_toma_palabras_sueltas() {
+    let c = personal(
+        "Mercado Libre <envios@mercadolibre.com.mx>",
+        "Tu paquete está en camino",
+        Some("Consulta la guía completa de envíos.\nNúmero de guía: ABC12345"),
+    );
+    assert_eq!(dato(&c, "Guía").as_deref(), Some("ABC12345"));
+}

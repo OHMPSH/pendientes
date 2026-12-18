@@ -111,10 +111,14 @@ fn correr(
     // 2. Correos nuevos de cada cuenta. Si una falla, se anota y siguen las demás.
     for cf in cuentas.iter_mut() {
         match revisar_cuenta(cfg, db, reglas, &vacantes, cf, ahora, resumen) {
-            Ok(()) => db.meta_escribir(&clave_cursor(&cf.cuenta.correo), &ahora.to_string())?,
+            Ok(()) => {
+                db.meta_escribir(&clave_cursor(&cf.cuenta.correo), &ahora.to_string())?;
+                db.marcar_sin_sesion(&cf.cuenta.correo, false)?;
+            }
             Err(e) => {
                 if matches!(e, Error::SinSesion) {
                     resumen.sin_sesion.push(cf.cuenta.nombre.clone());
+                    db.marcar_sin_sesion(&cf.cuenta.correo, true)?;
                 }
                 resumen.errores.push(format!("{}: {e}", cf.cuenta.nombre));
             }

@@ -66,6 +66,7 @@ pub fn login(config: &Path, extra: &[String]) -> Resultado<()> {
         COLORES_CUENTA[db.cuentas()?.len() % COLORES_CUENTA.len()]
     };
     db.asegurar_cuenta(nombre.as_deref().unwrap_or(&por_defecto), &correo, color)?;
+    db.marcar_sin_sesion(&correo, false)?;
     if let Some(n) = &nombre {
         db.renombrar_cuenta(&correo, n)?;
     }
@@ -91,7 +92,7 @@ pub fn cuentas(config: &Path) -> Resultado<()> {
 pub fn lineas_cuentas(db: &Db) -> Resultado<Vec<String>> {
     let mut lineas = Vec::new();
     for c in db.cuentas()? {
-        let sesion = if secretos::leer_token(&c.correo).is_ok() {
+        let sesion = if secretos::leer_token(&c.correo).is_ok() && !db.sin_sesion(&c.correo)? {
             "con sesión"
         } else {
             "sin sesión (motor login)"
@@ -158,4 +159,32 @@ pub fn sin_regla(config: &Path, extra: &[String]) -> Resultado<()> {
     }
     println!("Agrega reglas para los que te interesen en reglas.toml.");
     Ok(())
+}
+
+/// Error de una corrida en la que ninguna cuenta se conectó: el primero que no sea de
+/// sesión (p. ej. sin red), para no pedir un inicio de sesión que no hace falta.
+pub fn error_sin_cuentas(fallos: Vec<Error>) -> Error {
+    fallos
+        .into_iter()
+        .find(|e| !matches!(e, Error::SinSesion))
+        .unwrap_or(Error::SinSesion)
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+
+    #[test]
+    fn sin_red_no_se_reporta_como_sin_sesion() {
+        let e = error_sin_cuentas(vec![Error::SinSesion, Error::Google("sin red".into())]);
+        assert!(matches!(e, Error::Google(m) if m == "sin red"));
+    }
+
+    #[test]
+    fn todas_sin_sesion_es_sin_sesion() {
+        assert!(matches!(
+            error_sin_cuentas(vec![Error::SinSesion, Error::SinSesion]),
+            Error::SinSesion
+        ));
+    }
 }

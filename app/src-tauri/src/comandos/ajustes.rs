@@ -42,7 +42,9 @@ pub fn ajustes(app: AppHandle, st: State<'_, Estado>) -> Result<Ajustes, String>
                 .cuentas_activas()?
                 .into_iter()
                 .map(|c| {
-                    let sesion = secretos::leer_token(&c.correo).is_ok();
+                    // Hay token y Google no lo ha rechazado en la última revisión.
+                    let sesion = secretos::leer_token(&c.correo).is_ok()
+                        && !d.db.sin_sesion(&c.correo).unwrap_or(false);
                     Cuenta::de(c, &d.cfg.google.correo, sesion)
                 })
                 .collect(),
@@ -118,11 +120,14 @@ pub fn revisar_ahora() -> Result<(), String> {
         .map_err(|e| format!("no se pudo iniciar el motor: {e}"))
 }
 
-/// Corre `motor login` (abre el navegador) y espera a que termine.
-#[tauri::command(async)]
-pub fn conectar_cuenta() -> Result<(), String> {
-    let estado = motor("login")?
-        .status()
+/// Corre `motor login` (abre el navegador) y espera a que termine. El motor se rinde solo
+/// a los 5 minutos si no terminas; la espera va en un hilo aparte para no bloquear la app.
+#[tauri::command]
+pub async fn conectar_cuenta() -> Result<(), String> {
+    let mut cmd = motor("login")?;
+    let estado = tauri::async_runtime::spawn_blocking(move || cmd.status())
+        .await
+        .map_err(|e| e.to_string())?
         .map_err(|e| format!("no se pudo iniciar el motor: {e}"))?;
     if estado.success() {
         Ok(())

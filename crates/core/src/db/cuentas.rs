@@ -89,6 +89,28 @@ impl Db {
         Ok(())
     }
 
+    /// ¿La última vez que se intentó, Google rechazó la sesión de esta cuenta?
+    pub fn sin_sesion(&self, correo: &str) -> Resultado<bool> {
+        Ok(self.meta_leer(&clave_sin_sesion(correo))?.as_deref() == Some("1"))
+    }
+
+    /// Marca o limpia la sesión caducada (la app muestra "Sin sesión" mientras esté).
+    pub fn marcar_sin_sesion(&self, correo: &str, caducada: bool) -> Resultado<()> {
+        self.meta_escribir(&clave_sin_sesion(correo), if caducada { "1" } else { "0" })
+    }
+
+    /// Copia las cuentas de otra base (p. ej. al reprocesar), con nombre, color y estado.
+    pub fn copiar_cuentas(&self, cuentas: &[Cuenta]) -> Resultado<()> {
+        for c in cuentas {
+            self.conn.execute(
+                "INSERT INTO cuentas (nombre, correo, color, activa) VALUES (?1, ?2, ?3, ?4)
+                 ON CONFLICT(correo) DO UPDATE SET nombre = ?1, color = ?3, activa = ?4",
+                params![c.nombre, c.correo, c.color, c.activa],
+            )?;
+        }
+        Ok(())
+    }
+
     /// "Personal", "Personal 2", "Personal 3"… según cuántas haya ya.
     pub fn siguiente_nombre_personal(&self) -> Resultado<String> {
         let n: i64 = self.conn.query_row(
@@ -102,4 +124,8 @@ impl Db {
             format!("Personal {}", n + 1)
         })
     }
+}
+
+fn clave_sin_sesion(correo: &str) -> String {
+    format!("sin_sesion:{correo}")
 }

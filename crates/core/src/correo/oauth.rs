@@ -3,6 +3,7 @@
 
 use std::io::{BufRead, BufReader, Write};
 use std::net::TcpListener;
+use std::time::{Duration, Instant};
 
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -64,6 +65,13 @@ pub fn url_autorizacion(client_id: &str, redireccion: &str, desafio: &str, estad
     format!("{URL_AUTORIZACION}?{}", consulta.join("&"))
 }
 
+/// Cuánto se espera a que termines de iniciar sesión en el navegador.
+const ESPERA_LOGIN: Duration = Duration::from_secs(5 * 60);
+
+/// Cuando no se termina el inicio de sesión a tiempo.
+pub const LOGIN_SIN_RESPUESTA: &str =
+    "No terminaste de iniciar sesión en el navegador a tiempo. Vuelve a intentarlo.";
+
 /// Lo que se muestra cuando Google rechaza el inicio de sesión.
 pub const ACCESO_DENEGADO: &str = "Google rechazó el acceso. Si tu proyecto de Google Cloud está en modo de prueba, agrega esta cuenta como usuario de prueba en la pantalla de consentimiento.";
 
@@ -101,6 +109,44 @@ pub fn extraer_codigo(linea: &str, estado: &str) -> Resultado<Option<String>> {
     Ok(codigo)
 }
 
+/// Espera la redirección de Google en `oyente` hasta `limite`. Sin respuesta (pestaña
+/// cerrada, inicio abandonado) termina con error en lugar de esperar para siempre.
+fn esperar_codigo(oyente: &TcpListener, estado: &str, limite: Duration) -> Resultado<String> {
+    oyente.set_nonblocking(true)?;
+    let fin = Instant::now() + limite;
+    loop {
+        let mut conexion = match oyente.accept() {
+            Ok((c, _)) => c,
+            Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                if Instant::now() >= fin {
+                    return Err(Error::Google(LOGIN_SIN_RESPUESTA.into()));
+                }
+                std::thread::sleep(Duration::from_millis(100));
+                continue;
+            }
+            Err(e) => return Err(e.into()),
+        };
+        conexion.set_nonblocking(false)?;
+        let mut linea = String::new();
+        BufReader::new(&conexion).read_line(&mut linea)?;
+        let resultado = extraer_codigo(&linea, estado);
+        let html = match &resultado {
+            Ok(Some(_)) => "<h2>Listo. Ya puedes cerrar esta pestaña y volver a Pendientes.</h2>",
+            Ok(None) => "",
+            Err(_) => "<h2>No se pudo iniciar sesión. Vuelve a intentarlo.</h2>",
+        };
+        let _ = write!(
+            conexion,
+            "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nConnection: close\r\n\r\n<!doctype html><meta charset=utf-8><body style=\"font-family:Segoe UI,sans-serif;padding:3em\">{html}</body>"
+        );
+        match resultado {
+            Ok(Some(c)) => return Ok(c),
+            Ok(None) => continue,
+            Err(e) => return Err(e),
+        }
+    }
+}
+
 /// Abre el navegador, espera la autorización y devuelve el token de actualización.
 /// `abrir` recibe la URL (para abrir el navegador o mostrarla).
 pub fn iniciar_sesion(g: &ConfigGoogle, abrir: impl Fn(&str)) -> Resultado<String> {
@@ -115,26 +161,7 @@ pub fn iniciar_sesion(g: &ConfigGoogle, abrir: impl Fn(&str)) -> Resultado<Strin
         &estado,
     ));
 
-    let codigo = loop {
-        let (mut conexion, _) = oyente.accept()?;
-        let mut linea = String::new();
-        BufReader::new(&conexion).read_line(&mut linea)?;
-        let resultado = extraer_codigo(&linea, &estado);
-        let html = match &resultado {
-            Ok(Some(_)) => "<h2>Listo. Ya puedes cerrar esta pestaña y volver a Pendientes.</h2>",
-            Ok(None) => "",
-            Err(_) => "<h2>No se pudo iniciar sesión. Vuelve a intentarlo.</h2>",
-        };
-        let _ = write!(
-            conexion,
-            "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nConnection: close\r\n\r\n<!doctype html><meta charset=utf-8><body style=\"font-family:Segoe UI,sans-serif;padding:3em\">{html}</body>"
-        );
-        match resultado {
-            Ok(Some(c)) => break c,
-            Ok(None) => continue,
-            Err(e) => return Err(e),
-        }
-    };
+    let codigo = esperar_codigo(&oyente, &estado, ESPERA_LOGIN)?;
 
     let (estado_http, cuerpo) = json(agente().post(URL_TOKEN).send_form([
         ("code", codigo.as_str()),
@@ -175,6 +202,17 @@ pub fn token_acceso(g: &ConfigGoogle, refresh: &str) -> Resultado<String> {
 #[cfg(test)]
 mod pruebas {
     use super::*;
+
+    #[test]
+    fn login_abandonado_termina_por_tiempo() {
+        let oyente = TcpListener::bind("127.0.0.1:0").unwrap();
+        let inicio = std::time::Instant::now();
+        match esperar_codigo(&oyente, "xyz", Duration::from_millis(300)) {
+            Err(Error::Google(m)) => assert_eq!(m, LOGIN_SIN_RESPUESTA),
+            otro => panic!("esperaba tiempo agotado, vino {otro:?}"),
+        }
+        assert!(inicio.elapsed() < Duration::from_secs(3));
+    }
 
     #[test]
     fn acceso_denegado_explica_usuarios_de_prueba() {

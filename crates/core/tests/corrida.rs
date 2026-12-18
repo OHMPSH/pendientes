@@ -241,6 +241,8 @@ fn falla_una_cuenta_y_la_otra_sigue() {
         e.db.meta_leer("ultima_corrida_ok:personal@x.com").unwrap(),
         None
     );
+    assert!(e.db.sin_sesion("personal@x.com").unwrap());
+    assert!(!e.db.sin_sesion("yo@gmail.com").unwrap());
     assert!(
         e.db.meta_leer("ultima_corrida_ok:yo@gmail.com")
             .unwrap()
@@ -513,4 +515,13 @@ fn corrida_guarda_lo_capturado() {
     assert_eq!(lista[0].puesto, "tecnico de fibra optica");
     assert_eq!(lista[0].empresa, "");
     assert_eq!(lista[0].reglas, "ct-visto");
+}
+
+#[test]
+fn corrida_exitosa_limpia_la_marca_de_sesion_caducada() {
+    let e = entorno();
+    e.db.marcar_sin_sesion("personal@x.com", true).unwrap();
+    let (mut t, mut p) = (falsa(Vec::new()), falsa(Vec::new()));
+    correr_dos(&e, &mut t, &mut p, Vec::new(), AHORA).unwrap();
+    assert!(!e.db.sin_sesion("personal@x.com").unwrap());
 }

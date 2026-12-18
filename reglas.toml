@@ -63,10 +63,11 @@ asunto = [
 ]
 ignorar = true
 
-# Códigos de un solo uso: caducan en minutos, no vale la pena guardarlos.
+# Códigos de verificación: caducan en minutos, no vale la pena guardarlos. Solo esta frase:
+# "código de acceso" puede ser de una evaluación o entrevista y no debe ignorarse.
 [[regla]]
 id = "ignorar-codigos"
-asunto = ["codigo de verificacion", "codigo de seguridad", "codigo de acceso", "codigo de confirmacion"]
+asunto = ["codigo de verificacion"]
 ignorar = true
 
 # ───────────────────────── Computrabajo ─────────────────────────
@@ -314,7 +315,7 @@ remitentes = [
 ]
 asunto = ["tu paquete", "en camino", "tu pedido", "tu envio", "numero de guia", "enviado", "llega"]
 categoria = "paquete"
-extraer = [{ etiqueta = "Guía", campo = "cuerpo", patron = '(?:numero de guia|numero de rastreo|guia|rastreo):?\s*(?P<valor>[a-z0-9]{6,})' }]
+extraer = [{ etiqueta = "Guía", campo = "cuerpo", patron = '(?:numero de guia|numero de rastreo|guia de rastreo|\bguia:|\brastreo:)\s*:?\s*(?P<valor>[a-z0-9]{6,})' }]
 
 # ───────────────────────── Citas ─────────────────────────
 [[regla]]
@@ -329,7 +330,7 @@ id = "cita-confirmacion"
 asunto = ["confirmacion de cita", "recordatorio de cita", "tu cita", "cita confirmada", "cita programada"]
 categoria = "cita"
 importante = true
-limite = { campo = "cuerpo", patron = '(?m)(?:fecha|el dia|dia):?\s*(?P<fecha>.+)$' }
+limite = { campo = "cuerpo", patron = '(?m)\b(?:fecha|el dia|dia)\b:?\s*(?P<fecha>.+)$' }
 
 # ───────────────────────── Seguridad ─────────────────────────
 [[regla]]
