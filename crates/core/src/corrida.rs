@@ -5,17 +5,20 @@ use std::collections::HashMap;
 
 use crate::config::Config;
 use crate::correo::{CorreoEntrante, FuenteCorreo};
-use crate::db::{Db, NuevoEvento, PendienteCorreo, Vacante};
+use crate::db::{Cuenta, Db, NuevoEvento, PendienteCorreo, Vacante};
 use crate::emparejar::{Emparejamiento, emparejar};
 use crate::error::{Error, Resultado};
 use crate::excel::{CambioCelda, escribir_celdas, leer_hoja};
-use crate::modelo::{NivelAviso, Plataforma};
+use crate::modelo::{Categoria, NivelAviso, Plataforma};
 use crate::reglas::{Coincidencia, MotorReglas};
 use crate::texto::normalizar;
 use crate::tiempo::dia_mes;
 
-/// Clave en `meta` con el inicio de la última corrida exitosa (segundos Unix).
+/// Clave vieja en `meta` con el inicio de la última corrida exitosa (segundos Unix), de
+/// cuando había una sola cuenta. Solo la usa la cuenta de trabajo la primera vez.
 const ULTIMA_OK: &str = "ultima_corrida_ok";
+/// Días que se revisan la primera vez en una cuenta personal (por el volumen).
+const DIAS_PERSONAL: i64 = 30;
 /// Traslape entre corridas para no perder correos que tardan en indexarse.
 const TRASLAPE: i64 = 24 * 3600;
 /// Caracteres del cuerpo que se guardan como extracto.
@@ -30,19 +33,39 @@ pub struct ResumenCorrida {
     pub cambios_excel_aplicados: usize,
     pub excel_bloqueado: bool,
     pub errores: Vec<String>,
+    /// Cuentas cuya sesión caducó durante la corrida.
+    pub sin_sesion: Vec<String>,
 }
 
-/// Ejecuta una corrida y la registra en `ejecuciones`.
+/// Una cuenta de Gmail con su fuente de correo, lista para revisarse.
+pub struct CuentaFuente<'a> {
+    pub cuenta: Cuenta,
+    /// La de `[google].correo` en config.toml.
+    pub trabajo: bool,
+    pub fuente: &'a mut dyn FuenteCorreo,
+}
+
+/// Clave en `meta` con el punto de partida de una cuenta.
+pub fn clave_cursor(correo: &str) -> String {
+    format!("{ULTIMA_OK}:{correo}")
+}
+
+/// Ejecuta una corrida sobre las cuentas dadas y la registra en `ejecuciones`.
+/// `errores_previos` son las cuentas que ni siquiera se pudieron conectar.
 pub fn ejecutar(
     cfg: &Config,
     db: &Db,
     reglas: &MotorReglas,
-    fuente: &mut dyn FuenteCorreo,
+    cuentas: &mut [CuentaFuente],
+    errores_previos: Vec<String>,
     ahora: i64,
 ) -> Resultado<ResumenCorrida> {
     let id = db.iniciar_ejecucion("run", ahora)?;
-    let mut resumen = ResumenCorrida::default();
-    let resultado = correr(cfg, db, reglas, fuente, ahora, &mut resumen);
+    let mut resumen = ResumenCorrida {
+        errores: errores_previos,
+        ..Default::default()
+    };
+    let resultado = correr(cfg, db, reglas, cuentas, ahora, &mut resumen);
 
     let (estado, detalle) = match &resultado {
         Ok(()) if resumen.errores.is_empty() && !resumen.excel_bloqueado => ("ok", String::new()),
@@ -76,7 +99,7 @@ fn correr(
     cfg: &Config,
     db: &Db,
     reglas: &MotorReglas,
-    fuente: &mut dyn FuenteCorreo,
+    cuentas: &mut [CuentaFuente],
     ahora: i64,
     resumen: &mut ResumenCorrida,
 ) -> Resultado<()> {
@@ -85,21 +108,17 @@ fn correr(
     db.sincronizar_vacantes(&hoja.filas, ahora)?;
     let vacantes = db.vacantes()?;
 
-    // 2. Correos nuevos desde la última corrida exitosa.
-    let desde = match db.meta_leer(ULTIMA_OK)?.and_then(|v| v.parse::<i64>().ok()) {
-        Some(ultima) => ultima - TRASLAPE,
-        None => ahora - i64::from(cfg.revision.dias_iniciales) * 24 * 3600,
-    };
-    for gmail_id in fuente.listar_desde(desde)? {
-        if db.existe_evento(&gmail_id)? {
-            continue;
+    // 2. Correos nuevos de cada cuenta. Si una falla, se anota y siguen las demás.
+    for cf in cuentas.iter_mut() {
+        match revisar_cuenta(cfg, db, reglas, &vacantes, cf, ahora, resumen) {
+            Ok(()) => db.meta_escribir(&clave_cursor(&cf.cuenta.correo), &ahora.to_string())?,
+            Err(e) => {
+                if matches!(e, Error::SinSesion) {
+                    resumen.sin_sesion.push(cf.cuenta.nombre.clone());
+                }
+                resumen.errores.push(format!("{}: {e}", cf.cuenta.nombre));
+            }
         }
-        let mut correo = fuente.encabezados(&gmail_id)?;
-        if reglas.necesita_cuerpo(&correo.remitente, &correo.asunto) {
-            correo.cuerpo = Some(fuente.cuerpo(&gmail_id)?);
-        }
-        procesar_correo(db, reglas, &vacantes, &correo, ahora, resumen)?;
-        resumen.correos_nuevos += 1;
     }
 
     // 3. Cierres pendientes → Excel (si está libre).
@@ -113,7 +132,47 @@ fn correr(
         resumen,
     )?;
 
-    db.meta_escribir(ULTIMA_OK, &ahora.to_string())?;
+    Ok(())
+}
+
+/// Procesa los correos nuevos de una cuenta desde su punto de partida.
+#[allow(clippy::too_many_arguments)]
+fn revisar_cuenta(
+    cfg: &Config,
+    db: &Db,
+    reglas: &MotorReglas,
+    vacantes: &[Vacante],
+    cf: &mut CuentaFuente,
+    ahora: i64,
+    resumen: &mut ResumenCorrida,
+) -> Resultado<()> {
+    let leer = |clave: &str| -> Resultado<Option<i64>> {
+        Ok(db.meta_leer(clave)?.and_then(|v| v.parse::<i64>().ok()))
+    };
+    let mut ultima = leer(&clave_cursor(&cf.cuenta.correo))?;
+    if ultima.is_none() && cf.trabajo {
+        ultima = leer(ULTIMA_OK)?;
+    }
+    let dias = if cf.trabajo {
+        i64::from(cfg.revision.dias_iniciales)
+    } else {
+        DIAS_PERSONAL
+    };
+    let desde = match ultima {
+        Some(u) => u - TRASLAPE,
+        None => ahora - dias * 24 * 3600,
+    };
+    for gmail_id in cf.fuente.listar_desde(desde)? {
+        if db.existe_evento(&gmail_id)? {
+            continue;
+        }
+        let mut correo = cf.fuente.encabezados(&gmail_id)?;
+        if reglas.necesita_cuerpo(&correo.remitente, &correo.asunto) {
+            correo.cuerpo = Some(cf.fuente.cuerpo(&gmail_id)?);
+        }
+        procesar_correo(db, reglas, vacantes, &correo, cf.cuenta.id, ahora, resumen)?;
+        resumen.correos_nuevos += 1;
+    }
     Ok(())
 }
 
@@ -122,10 +181,14 @@ fn procesar_correo(
     reglas: &MotorReglas,
     vacantes: &[Vacante],
     correo: &CorreoEntrante,
+    cuenta_id: i64,
     ahora: i64,
     resumen: &mut ResumenCorrida,
 ) -> Resultado<()> {
     let coincidencias = reglas.evaluar(correo);
+    // Categoría y fecha límite de la primera regla que no ignora; datos de todas.
+    let principal = coincidencias.iter().find(|c| !c.ignorar);
+    let datos: Vec<_> = coincidencias.iter().flat_map(|c| c.datos.iter()).collect();
     let mut resultado = match coincidencias.first() {
         None => "sin_regla",
         Some(c) if c.ignorar => "ignorado",
@@ -153,7 +216,14 @@ fn procesar_correo(
             empresa: capturado
                 .and_then(|c| c.empresa.clone())
                 .unwrap_or_default(),
-            ..Default::default()
+            cuenta_id: Some(cuenta_id),
+            categoria: principal
+                .map_or(Categoria::Postulacion, |c| c.categoria)
+                .como_texto()
+                .into(),
+            datos: serde_json::to_string(&datos).unwrap_or_else(|_| "[]".into()),
+            limite: principal.and_then(|c| c.limite).map(|d| d.to_string()),
+            importante: coincidencias.iter().any(|c| !c.ignorar && c.importante),
         },
         ahora,
     )?;
@@ -235,15 +305,21 @@ fn crear_pendiente_y_aviso(
         None => remitente_corto(&correo.remitente),
     };
     if let Some(p) = &c.pendiente {
+        // Postulaciones van a Trabajo; lo personal a Personal, con su fecha límite.
+        let personal = c.categoria != Categoria::Postulacion;
         db.crear_pendiente(
             &PendienteCorreo {
                 titulo: p,
                 notas: &detalle,
                 vacante_id,
                 evento_id: Some(evento_id),
-                prioridad: if urgente { 3 } else { 1 },
-                lista: "Trabajo",
-                fecha_limite: None,
+                prioridad: match (urgente, personal) {
+                    (true, _) => 3,
+                    (false, true) => 2,
+                    (false, false) => 1,
+                },
+                lista: if personal { "Personal" } else { "Trabajo" },
+                fecha_limite: c.limite.map(|d| d.to_string()),
             },
             ahora,
         )?;

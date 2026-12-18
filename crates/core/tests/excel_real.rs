@@ -4,7 +4,7 @@
 use pendientes_core::Resultado;
 use pendientes_core::config::Config;
 use pendientes_core::correo::{CorreoEntrante, FuenteCorreo};
-use pendientes_core::corrida::ejecutar;
+use pendientes_core::corrida::{CuentaFuente, ejecutar};
 use pendientes_core::db::Db;
 use pendientes_core::excel::leer_hoja;
 use pendientes_core::reglas::MotorReglas;
@@ -63,11 +63,18 @@ fn cierra_una_vacante_en_copia_del_excel_real() {
         fecha: pendientes_core::tiempo::ahora(),
         cuerpo: None,
     });
+    let cuenta = db.asegurar_cuenta("Trabajo", &cfg.google.correo, "").unwrap();
+    let cuenta = db.cuentas().unwrap().into_iter().find(|c| c.id == cuenta).unwrap();
     let r = ejecutar(
         &cfg,
         &db,
         &reglas,
-        &mut fuente,
+        &mut [CuentaFuente {
+            cuenta,
+            trabajo: true,
+            fuente: &mut fuente,
+        }],
+        Vec::new(),
         pendientes_core::tiempo::ahora(),
     )
     .unwrap();

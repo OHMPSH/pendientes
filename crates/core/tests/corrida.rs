@@ -4,23 +4,32 @@ mod comun;
 
 use std::path::{Path, PathBuf};
 
-use pendientes_core::Resultado;
 use pendientes_core::config::Config;
 use pendientes_core::correo::{CorreoEntrante, FuenteCorreo};
-use pendientes_core::corrida::ejecutar;
-use pendientes_core::db::Db;
+use pendientes_core::corrida::{CuentaFuente, ResumenCorrida, ejecutar};
+use pendientes_core::db::{Cuenta, Db};
+use pendientes_core::{Error, Resultado};
 use pendientes_core::excel::leer_hoja;
 use pendientes_core::modelo::NivelAviso;
 use pendientes_core::reglas::MotorReglas;
 
 const AHORA: i64 = 1_797_000_000;
 
+#[derive(Default)]
 struct FuenteFalsa {
     correos: Vec<CorreoEntrante>,
+    /// Cada `desde` con que se pidió la lista.
+    desdes: Vec<i64>,
+    /// Si es true, listar falla como una sesión caducada.
+    sin_sesion: bool,
 }
 
 impl FuenteCorreo for FuenteFalsa {
     fn listar_desde(&mut self, desde: i64) -> Resultado<Vec<String>> {
+        self.desdes.push(desde);
+        if self.sin_sesion {
+            return Err(Error::SinSesion);
+        }
         Ok(self
             .correos
             .iter()
@@ -103,6 +112,181 @@ fn fila(excel: &Path, n: u32) -> pendientes_core::modelo::FilaDatos {
 
 const CT: &str = "Computrabajo <postulaciones@computrabajo.com>";
 
+fn cuenta(e: &Entorno, nombre: &str, correo: &str) -> Cuenta {
+    e.db.asegurar_cuenta(nombre, correo, "").unwrap();
+    e.db.cuentas()
+        .unwrap()
+        .into_iter()
+        .find(|c| c.correo == correo)
+        .unwrap()
+}
+
+/// Corrida con solo la cuenta de trabajo (la del config).
+fn correr(e: &Entorno, fuente: &mut FuenteFalsa, ahora: i64) -> Resultado<ResumenCorrida> {
+    let cuenta = cuenta(e, "Trabajo", "yo@gmail.com");
+    ejecutar(
+        &e.cfg,
+        &e.db,
+        &e.reglas,
+        &mut [CuentaFuente {
+            cuenta,
+            trabajo: true,
+            fuente,
+        }],
+        Vec::new(),
+        ahora,
+    )
+}
+
+/// Corrida con la cuenta de trabajo y una personal.
+fn correr_dos(
+    e: &Entorno,
+    trabajo: &mut FuenteFalsa,
+    personal: &mut FuenteFalsa,
+    errores_previos: Vec<String>,
+    ahora: i64,
+) -> Resultado<ResumenCorrida> {
+    let t = cuenta(e, "Trabajo", "yo@gmail.com");
+    let p = cuenta(e, "Personal", "personal@x.com");
+    ejecutar(
+        &e.cfg,
+        &e.db,
+        &e.reglas,
+        &mut [
+            CuentaFuente {
+                cuenta: t,
+                trabajo: true,
+                fuente: trabajo,
+            },
+            CuentaFuente {
+                cuenta: p,
+                trabajo: false,
+                fuente: personal,
+            },
+        ],
+        errores_previos,
+        ahora,
+    )
+}
+
+fn falsa(correos: Vec<CorreoEntrante>) -> FuenteFalsa {
+    FuenteFalsa {
+        correos,
+        ..Default::default()
+    }
+}
+
+const PAGO: &str = r#"
+[[regla]]
+id = "prueba-pago"
+asunto = ["estado de cuenta"]
+categoria = "pago"
+importante = true
+pendiente = "Pagar {asunto}"
+limite = { campo = "cuerpo", patron = '(?m)fecha limite de pago:?\s*(?P<fecha>.+)$' }
+"#;
+
+#[test]
+fn dos_cuentas_se_procesan_con_su_cuenta_id() {
+    let e = entorno();
+    let mut t = falsa(vec![correo("t1", CT, "Proceso finalizado: Operador de monitoreo (PRISMA)")]);
+    let mut p = falsa(vec![correo("p1", CT, "Proceso finalizado: Puesto que no existe")]);
+    correr_dos(&e, &mut t, &mut p, Vec::new(), AHORA).unwrap();
+    let id = |gmail: &str| {
+        e.db.cuentas()
+            .unwrap()
+            .into_iter()
+            .find(|c| c.correo == gmail)
+            .unwrap()
+            .id
+    };
+    let correos = e.db.correos().unwrap();
+    let de = |asunto: &str| correos.iter().find(|c| c.asunto.contains(asunto)).unwrap().cuenta_id;
+    assert_eq!(de("Operador de monitoreo"), Some(id("yo@gmail.com")));
+    assert_eq!(de("Puesto que no existe"), Some(id("personal@x.com")));
+}
+
+#[test]
+fn falla_una_cuenta_y_la_otra_sigue() {
+    let e = entorno();
+    let mut t = falsa(vec![correo("t1", CT, "Proceso finalizado: Operador de monitoreo (PRISMA)")]);
+    let mut p = FuenteFalsa {
+        sin_sesion: true,
+        ..Default::default()
+    };
+    let r = correr_dos(&e, &mut t, &mut p, Vec::new(), AHORA).unwrap();
+    assert!(e.db.existe_evento("t1").unwrap());
+    assert_eq!(r.sin_sesion, vec!["Personal".to_string()]);
+    let (_, estado, _) = e.db.ultima_ejecucion().unwrap().unwrap();
+    assert_eq!(estado, "parcial");
+    assert_eq!(e.db.meta_leer("ultima_corrida_ok:personal@x.com").unwrap(), None);
+    assert!(e.db.meta_leer("ultima_corrida_ok:yo@gmail.com").unwrap().is_some());
+}
+
+#[test]
+fn cursor_por_cuenta() {
+    let e = entorno();
+    let (t1, t2) = (AHORA, AHORA + 7200);
+    let (mut t, mut p) = (falsa(Vec::new()), falsa(Vec::new()));
+    correr_dos(&e, &mut t, &mut p, Vec::new(), t1).unwrap();
+    correr_dos(&e, &mut t, &mut p, Vec::new(), t2).unwrap();
+    assert_eq!(t.desdes[1], t1 - 24 * 3600);
+    assert_eq!(p.desdes[1], t1 - 24 * 3600);
+}
+
+#[test]
+fn trabajo_usa_la_clave_vieja_la_primera_vez() {
+    let e = entorno();
+    let t0 = AHORA - 5000;
+    e.db.meta_escribir("ultima_corrida_ok", &t0.to_string()).unwrap();
+    let mut t = falsa(Vec::new());
+    correr(&e, &mut t, AHORA).unwrap();
+    assert_eq!(t.desdes[0], t0 - 24 * 3600);
+}
+
+#[test]
+fn personal_primera_vez_30_dias() {
+    let e = entorno();
+    let (mut t, mut p) = (falsa(Vec::new()), falsa(Vec::new()));
+    correr_dos(&e, &mut t, &mut p, Vec::new(), AHORA).unwrap();
+    assert_eq!(p.desdes[0], AHORA - 30 * 24 * 3600);
+    assert_eq!(t.desdes[0], AHORA - 90 * 24 * 3600);
+}
+
+#[test]
+fn correo_personal_crea_pendiente_en_personal_con_limite() {
+    let mut e = entorno();
+    e.reglas =
+        MotorReglas::desde_toml(&format!("{}
+{PAGO}", include_str!("../../../reglas.toml")))
+            .unwrap();
+    let mut c = correo("p1", "Banco <avisos@banco.mx>", "Tu estado de cuenta");
+    c.cuerpo = Some("Hola
+Fecha límite de pago: 5 de enero de 2027
+".into());
+    let (mut t, mut p) = (falsa(Vec::new()), falsa(vec![c]));
+    correr_dos(&e, &mut t, &mut p, Vec::new(), AHORA).unwrap();
+    let correo = &e.db.correos().unwrap()[0];
+    assert_eq!(correo.categoria, "pago");
+    assert!(correo.importante);
+    assert_eq!(correo.limite.as_deref(), Some("2027-01-05"));
+    let pend = &e.db.pendientes().unwrap()[0];
+    assert_eq!(pend.lista, "Personal");
+    assert_eq!(pend.fecha_limite.as_deref(), Some("2027-01-05"));
+    assert_eq!(pend.prioridad, 2);
+}
+
+#[test]
+fn errores_previos_dejan_la_corrida_parcial() {
+    let e = entorno();
+    let mut t = falsa(Vec::new());
+    let mut p = falsa(Vec::new());
+    correr_dos(&e, &mut t, &mut p, vec!["Personal: sin sesión".into()], AHORA).unwrap();
+    let (_, estado, detalle) = e.db.ultima_ejecucion().unwrap().unwrap();
+    assert_eq!(estado, "parcial");
+    assert!(detalle.contains("Personal: sin sesión"), "{detalle}");
+}
+
 #[test]
 fn proceso_finalizado_cierra_la_fila_correcta() {
     let e = entorno();
@@ -112,8 +296,9 @@ fn proceso_finalizado_cierra_la_fila_correcta() {
             CT,
             "Proceso finalizado: Operador de monitoreo (PRISMA)",
         )],
+        ..Default::default()
     };
-    let r = ejecutar(&e.cfg, &e.db, &e.reglas, &mut fuente, AHORA).unwrap();
+    let r = correr(&e, &mut fuente, AHORA).unwrap();
     assert_eq!(r.correos_nuevos, 1);
     assert_eq!(r.cambios_excel_aplicados, 1);
 
@@ -137,14 +322,15 @@ fn la_segunda_corrida_no_reprocesa() {
     let e = entorno();
     let mut fuente = FuenteFalsa {
         correos: vec![correo("1", CT, "Nuevo estado en Ingeniero de Soporte N1")],
+        ..Default::default()
     };
     assert_eq!(
-        ejecutar(&e.cfg, &e.db, &e.reglas, &mut fuente, AHORA)
+        correr(&e, &mut fuente, AHORA)
             .unwrap()
             .correos_nuevos,
         1
     );
-    let r = ejecutar(&e.cfg, &e.db, &e.reglas, &mut fuente, AHORA + 3600).unwrap();
+    let r = correr(&e, &mut fuente, AHORA + 3600).unwrap();
     assert_eq!(r.correos_nuevos, 0);
 }
 
@@ -158,8 +344,8 @@ fn los_avances_no_tocan_el_excel() {
         "Alex, tienes novedades en tu postulación a Ingeniero de Soporte N1",
     );
     c.cuerpo = Some(cuerpo_ct("Visto"));
-    let mut fuente = FuenteFalsa { correos: vec![c] };
-    let r = ejecutar(&e.cfg, &e.db, &e.reglas, &mut fuente, AHORA).unwrap();
+    let mut fuente = FuenteFalsa { correos: vec![c] , ..Default::default() };
+    let r = correr(&e, &mut fuente, AHORA).unwrap();
     assert_eq!(r.acciones, 1);
     assert_eq!(std::fs::read(&e.excel).unwrap(), antes);
     let v =
@@ -195,8 +381,9 @@ fn rechazo_sin_empresa_cierra_solo_con_puesto_exacto() {
     parcial.cuerpo = Some(cuerpo_ct("Descartado"));
     let mut fuente = FuenteFalsa {
         correos: vec![exacto, parcial],
+        ..Default::default()
     };
-    let r = ejecutar(&e.cfg, &e.db, &e.reglas, &mut fuente, AHORA).unwrap();
+    let r = correr(&e, &mut fuente, AHORA).unwrap();
     assert_eq!(r.cambios_excel_aplicados, 1);
     assert_eq!(r.revisar, 1);
     let f3 = fila(&e.excel, 3);
@@ -210,8 +397,9 @@ fn entrevista_genera_aviso_urgente_y_pendiente() {
     let e = entorno();
     let mut fuente = FuenteFalsa {
         correos: vec![correo("1", "rh@empresa.mx", "Invitación a entrevista")],
+        ..Default::default()
     };
-    ejecutar(&e.cfg, &e.db, &e.reglas, &mut fuente, AHORA).unwrap();
+    correr(&e, &mut fuente, AHORA).unwrap();
     assert_eq!(
         e.db.avisos_sin_notificar(NivelAviso::Urgente)
             .unwrap()
@@ -231,8 +419,9 @@ fn cierre_sin_vacante_identificada_queda_para_revisar() {
             "info@occ.com.mx",
             "El proceso con esta vacante terminó",
         )],
+        ..Default::default()
     };
-    let r = ejecutar(&e.cfg, &e.db, &e.reglas, &mut fuente, AHORA).unwrap();
+    let r = correr(&e, &mut fuente, AHORA).unwrap();
     assert_eq!(r.revisar, 1);
     assert_eq!(std::fs::read(&e.excel).unwrap(), antes);
 }
@@ -248,6 +437,7 @@ fn excel_bloqueado_se_reintenta_en_la_siguiente_corrida() {
             CT,
             "Proceso finalizado: Operador de monitoreo (PRISMA)",
         )],
+        ..Default::default()
     };
     {
         // Excel tiene el archivo abierto (sin compartir escritura; sí lectura).
@@ -256,12 +446,12 @@ fn excel_bloqueado_se_reintenta_en_la_siguiente_corrida() {
             .share_mode(1)
             .open(&e.excel)
             .unwrap();
-        let r = ejecutar(&e.cfg, &e.db, &e.reglas, &mut fuente, AHORA).unwrap();
+        let r = correr(&e, &mut fuente, AHORA).unwrap();
         assert!(r.excel_bloqueado);
         assert_eq!(r.cambios_excel_aplicados, 0);
     }
     assert!(fila(&e.excel, 3).activa);
-    let r = ejecutar(&e.cfg, &e.db, &e.reglas, &mut fuente, AHORA + 3600).unwrap();
+    let r = correr(&e, &mut fuente, AHORA + 3600).unwrap();
     assert_eq!(r.correos_nuevos, 0);
     assert_eq!(r.cambios_excel_aplicados, 1);
     assert!(!fila(&e.excel, 3).activa);
@@ -276,8 +466,8 @@ fn corrida_guarda_lo_capturado() {
         "Alex, tienes novedades en tu postulación a Técnico de Fibra Óptica",
     );
     c.cuerpo = Some(cuerpo_ct("Visto"));
-    let mut fuente = FuenteFalsa { correos: vec![c] };
-    let r = ejecutar(&e.cfg, &e.db, &e.reglas, &mut fuente, AHORA).unwrap();
+    let mut fuente = FuenteFalsa { correos: vec![c] , ..Default::default() };
+    let r = correr(&e, &mut fuente, AHORA).unwrap();
     assert_eq!(r.sin_coincidencia, 1);
     let lista = e.db.eventos_por_revisar().unwrap();
     assert_eq!(lista.len(), 1);
