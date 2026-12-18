@@ -1,0 +1,81 @@
+//! SQLite: apertura, migraciones y operaciones por tabla (un archivo por tema).
+
+mod avisos;
+mod cambios_excel;
+mod ejecuciones;
+mod eventos;
+mod pendientes;
+mod vacantes;
+
+use std::path::Path;
+
+use rusqlite::{Connection, OptionalExtension, params};
+
+use crate::error::{Error, Resultado};
+
+pub use avisos::Aviso;
+pub use cambios_excel::CambioExcel;
+pub use eventos::NuevoEvento;
+pub use vacantes::{Historial, Vacante};
+
+/// Migraciones en orden; la posición + 1 es la versión.
+const MIGRACIONES: &[&str] = &[include_str!("sql/001_inicial.sql")];
+
+pub struct Db {
+    conn: Connection,
+}
+
+impl Db {
+    /// Abre (o crea) la base en disco y aplica las migraciones pendientes.
+    pub fn abrir(ruta: &Path) -> Resultado<Db> {
+        if let Some(carpeta) = ruta.parent() {
+            std::fs::create_dir_all(carpeta).map_err(|e| Error::archivo(carpeta, e))?;
+        }
+        Db::preparar(Connection::open(ruta)?)
+    }
+
+    /// Base temporal en memoria (pruebas).
+    pub fn en_memoria() -> Resultado<Db> {
+        Db::preparar(Connection::open_in_memory()?)
+    }
+
+    fn preparar(conn: Connection) -> Resultado<Db> {
+        // Caché pequeña (≈512 KiB) para mantener baja la RAM.
+        conn.execute_batch("PRAGMA foreign_keys = ON; PRAGMA cache_size = -512;")?;
+        let db = Db { conn };
+        db.migrar()?;
+        Ok(db)
+    }
+
+    fn migrar(&self) -> Resultado<()> {
+        let actual = self.version()? as usize;
+        for (i, sql) in MIGRACIONES.iter().enumerate().skip(actual) {
+            let tx = self.conn.unchecked_transaction()?;
+            tx.execute_batch(sql)?;
+            tx.pragma_update(None, "user_version", (i + 1) as i32)?;
+            tx.commit()?;
+        }
+        Ok(())
+    }
+
+    /// Versión del esquema (`PRAGMA user_version`).
+    pub fn version(&self) -> Resultado<i32> {
+        Ok(self.conn.pragma_query_value(None, "user_version", |f| f.get(0))?)
+    }
+
+    pub fn meta_leer(&self, clave: &str) -> Resultado<Option<String>> {
+        Ok(self
+            .conn
+            .query_row("SELECT valor FROM meta WHERE clave = ?1", [clave], |f| f.get(0))
+            .optional()?)
+    }
+
+    pub fn meta_escribir(&self, clave: &str, valor: &str) -> Resultado<()> {
+        self.conn.execute(
+            "INSERT INTO meta (clave, valor) VALUES (?1, ?2)
+             ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor",
+            params![clave, valor],
+        )?;
+        Ok(())
+    }
+}

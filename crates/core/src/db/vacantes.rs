@@ -1,0 +1,165 @@
+//! Vacantes: sincronización con la hoja Datos y cambios de estado.
+
+use std::collections::HashMap;
+
+use rusqlite::{Row, params};
+
+use super::Db;
+use crate::error::Resultado;
+use crate::modelo::{Estado, FilaDatos, rango_texto};
+use crate::texto::normalizar;
+use crate::tiempo::iso;
+
+#[derive(Debug, Clone)]
+pub struct Vacante {
+    pub id: i64,
+    pub plataforma: String,
+    pub puesto: String,
+    pub empresa: String,
+    pub puesto_norm: String,
+    pub empresa_norm: String,
+    pub estado: String,
+    pub activa: bool,
+    pub fila_excel: Option<u32>,
+}
+
+#[derive(Debug, Clone)]
+pub struct Historial {
+    pub estado_anterior: Option<String>,
+    pub estado_nuevo: String,
+    pub origen: String,
+}
+
+const COLUMNAS: &str =
+    "id, plataforma, puesto, empresa, puesto_norm, empresa_norm, estado, activa, fila_excel";
+
+fn vacante_desde(f: &Row) -> rusqlite::Result<Vacante> {
+    Ok(Vacante {
+        id: f.get(0)?,
+        plataforma: f.get(1)?,
+        puesto: f.get(2)?,
+        empresa: f.get(3)?,
+        puesto_norm: f.get(4)?,
+        empresa_norm: f.get(5)?,
+        estado: f.get(6)?,
+        activa: f.get(7)?,
+        fila_excel: f.get(8)?,
+    })
+}
+
+impl Db {
+    /// Refleja la hoja Datos en la tabla vacantes. El Excel manda, salvo un cierre
+    /// detectado por correo que todavía no se ha podido escribir en el archivo.
+    pub fn sincronizar_vacantes(&self, filas: &[FilaDatos], ahora: i64) -> Resultado<usize> {
+        let tx = self.conn.unchecked_transaction()?;
+        let fecha = iso(ahora);
+        tx.execute("UPDATE vacantes SET fila_excel = NULL", [])?;
+        // Un mismo puesto puede repetirse: la ocurrencia lo distingue.
+        let mut ocurrencias: HashMap<String, u32> = HashMap::new();
+        for f in filas {
+            let (pn, en) = (normalizar(&f.puesto), normalizar(&f.empresa));
+            let base = format!("{}|{pn}|{en}", normalizar(&f.plataforma));
+            let n = ocurrencias.entry(base.clone()).or_insert(0);
+            *n += 1;
+            let clave = format!("{base}|{n}");
+
+            let previo: Option<(i64, String, bool, bool)> = tx
+                .query_row(
+                    "SELECT v.id, v.estado, v.activa,
+                            EXISTS(SELECT 1 FROM cambios_excel c
+                                   WHERE c.vacante_id = v.id AND c.aplicado_en IS NULL)
+                     FROM vacantes v WHERE v.clave = ?1",
+                    [&clave],
+                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+                )
+                .ok();
+
+            let (estado, activa) = match &previo {
+                // Cierre por correo pendiente de escribir: se respeta.
+                Some((_, est, false, true)) => (est.clone(), false),
+                // El Excel dice cerrada: manda.
+                _ if !f.activa => (f.estado.clone(), false),
+                // Activa en ambos: se queda el estado más avanzado.
+                Some((_, est, true, _)) if rango_texto(est) > rango_texto(&f.estado) => {
+                    (est.clone(), true)
+                }
+                _ => (f.estado.clone(), true),
+            };
+
+            match previo {
+                Some((id, ..)) => tx.execute(
+                    "UPDATE vacantes SET puesto=?2, empresa=?3, estado=?4, activa=?5,
+                            fila_excel=?6, actualizado_en=?7 WHERE id=?1",
+                    params![id, f.puesto, f.empresa, estado, activa, f.fila, fecha],
+                )?,
+                None => tx.execute(
+                    "INSERT INTO vacantes (clave, plataforma, puesto, empresa, puesto_norm,
+                            empresa_norm, estado, activa, fila_excel, actualizado_en)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+                    params![clave, f.plataforma, f.puesto, f.empresa, pn, en, estado, activa, f.fila, fecha],
+                )?,
+            };
+        }
+        tx.commit()?;
+        Ok(filas.len())
+    }
+
+    /// Todas las vacantes, en el orden en que se registraron.
+    pub fn vacantes(&self) -> Resultado<Vec<Vacante>> {
+        let mut st = self
+            .conn
+            .prepare(&format!("SELECT {COLUMNAS} FROM vacantes ORDER BY id"))?;
+        let filas = st.query_map([], vacante_desde)?;
+        Ok(filas.collect::<Result<_, _>>()?)
+    }
+
+    pub fn vacante(&self, id: i64) -> Resultado<Vacante> {
+        Ok(self.conn.query_row(
+            &format!("SELECT {COLUMNAS} FROM vacantes WHERE id = ?1"),
+            [id],
+            vacante_desde,
+        )?)
+    }
+
+    /// Aplica un estado si avanza (o cierra). Devuelve true si hubo cambio.
+    /// Una vacante cerrada no se reabre por correo.
+    pub fn aplicar_estado(
+        &self,
+        vacante_id: i64,
+        nuevo: Estado,
+        origen: &str,
+        evento_id: Option<i64>,
+        ahora: i64,
+    ) -> Resultado<bool> {
+        let actual = self.vacante(vacante_id)?;
+        let avanza = nuevo.es_cierre() || nuevo.rango() > rango_texto(&actual.estado);
+        if !actual.activa || !avanza {
+            return Ok(false);
+        }
+        let fecha = iso(ahora);
+        let tx = self.conn.unchecked_transaction()?;
+        tx.execute(
+            "UPDATE vacantes SET estado=?2, activa=?3, actualizado_en=?4 WHERE id=?1",
+            params![vacante_id, nuevo.como_texto(), !nuevo.es_cierre(), fecha],
+        )?;
+        tx.execute(
+            "INSERT INTO historial_vacante (vacante_id, estado_anterior, estado_nuevo, origen, evento_id, fecha)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![vacante_id, actual.estado, nuevo.como_texto(), origen, evento_id, fecha],
+        )?;
+        tx.commit()?;
+        Ok(true)
+    }
+
+    /// Cambios de estado de una vacante, del más antiguo al más reciente.
+    pub fn historial(&self, vacante_id: i64) -> Resultado<Vec<Historial>> {
+        let mut st = self.conn.prepare(
+            "SELECT estado_anterior, estado_nuevo, origen FROM historial_vacante
+             WHERE vacante_id = ?1 ORDER BY id",
+        )?;
+        let filas = st.query_map([vacante_id], |f| {
+            Ok(Historial { estado_anterior: f.get(0)?, estado_nuevo: f.get(1)?, origen: f.get(2)? })
+        })?;
+        Ok(filas.collect::<Result<_, _>>()?)
+    }
+}

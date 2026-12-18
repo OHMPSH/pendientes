@@ -105,6 +105,20 @@ impl Plataforma {
     }
 }
 
+/// Una fila de la hoja "Datos" del Excel.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FilaDatos {
+    /// Número de fila en Excel (la primera fila de datos es la 2).
+    pub fila: u32,
+    /// Columna "¿Sigue activa?" = "Sí".
+    pub activa: bool,
+    pub puesto: String,
+    pub empresa: String,
+    pub plataforma: String,
+    pub estado: String,
+    pub notas: String,
+}
+
 /// Importancia de un aviso.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NivelAviso {
