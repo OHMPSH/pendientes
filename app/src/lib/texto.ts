@@ -1,0 +1,41 @@
+// Utilidades de texto y fechas para la interfaz.
+
+/** Minúsculas y sin acentos, para buscar sin importar cómo se escriba. */
+export function normalizar(t: string): string {
+  return t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+
+const fechaCorta = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short" });
+const fechaLarga = new Intl.DateTimeFormat("es-MX", { weekday: "long", day: "numeric", month: "long" });
+const hora = new Intl.DateTimeFormat("es-MX", { hour: "numeric", minute: "2-digit" });
+
+export const corta = (iso: string) => fechaCorta.format(new Date(iso)).replace(".", "");
+export const larga = (d: Date) => {
+  const t = fechaLarga.format(d);
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
+export const horaDe = (iso: string) => hora.format(new Date(iso));
+
+/** "hoy", "ayer", "hace 3 días" o la fecha corta. */
+export function relativa(iso: string): string {
+  const d = new Date(iso);
+  const hoy = new Date();
+  const dias = Math.round(
+    (new Date(hoy.toDateString()).getTime() - new Date(d.toDateString()).getTime()) / 86_400_000,
+  );
+  if (dias === 0) return `hoy a las ${horaDe(iso)}`;
+  if (dias === 1) return "ayer";
+  if (dias < 7) return `hace ${dias} días`;
+  return corta(iso);
+}
+
+/** Días hasta una fecha límite (negativo si ya pasó). */
+export function diasHasta(dia: string): number {
+  const hoy = new Date(new Date().toDateString()).getTime();
+  return Math.round((new Date(`${dia}T00:00:00`).getTime() - hoy) / 86_400_000);
+}
+
+export function saludo(d = new Date()): string {
+  const h = d.getHours();
+  return h < 12 ? "Buenos días" : h < 19 ? "Buenas tardes" : "Buenas noches";
+}
