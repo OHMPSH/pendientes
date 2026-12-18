@@ -1,0 +1,181 @@
+//! Compilación y evaluación de las reglas.
+
+use regex::Regex;
+
+use super::definicion::{ArchivoReglas, ReglaToml};
+use crate::correo::CorreoEntrante;
+use crate::error::{Error, Resultado};
+use crate::modelo::{Estado, NivelAviso, Plataforma};
+use crate::texto::{contiene_palabra, normalizar, simplificar};
+
+/// Resultado de una regla que coincidió con un correo.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Coincidencia {
+    pub regla_id: String,
+    pub ignorar: bool,
+    pub plataforma: Option<Plataforma>,
+    pub estado: Option<Estado>,
+    pub aviso: Option<NivelAviso>,
+    /// Texto del pendiente ya con {asunto}/{puesto}/{empresa} reemplazados.
+    pub pendiente: Option<String>,
+    /// Puesto y empresa capturados, normalizados (para buscar la vacante).
+    pub puesto: Option<String>,
+    pub empresa: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Campo {
+    Asunto,
+    Cuerpo,
+}
+
+struct Regla {
+    id: String,
+    remitentes: Vec<String>,
+    asunto: Vec<String>,
+    cuerpo: Vec<String>,
+    captura: Option<(Campo, Regex)>,
+    plataforma: Option<Plataforma>,
+    estado: Option<Estado>,
+    pendiente: Option<String>,
+    aviso: Option<NivelAviso>,
+    ignorar: bool,
+    continuar: bool,
+}
+
+pub struct MotorReglas {
+    reglas: Vec<Regla>,
+}
+
+impl MotorReglas {
+    /// Lee y valida reglas.toml. Cualquier error indica qué regla falla.
+    pub fn desde_toml(texto: &str) -> Resultado<MotorReglas> {
+        let archivo: ArchivoReglas =
+            toml::from_str(texto).map_err(|e| Error::Reglas(e.to_string()))?;
+        let reglas = archivo
+            .reglas
+            .into_iter()
+            .map(compilar)
+            .collect::<Resultado<Vec<_>>>()?;
+        Ok(MotorReglas { reglas })
+    }
+
+    /// ¿Hace falta descargar el cuerpo para evaluar este correo?
+    pub fn necesita_cuerpo(&self, remitente: &str, asunto: &str) -> bool {
+        let (rem, asu) = (remitente.to_lowercase(), normalizar(asunto));
+        self.reglas.iter().any(|r| {
+            let usa_cuerpo =
+                !r.cuerpo.is_empty() || matches!(r.captura, Some((Campo::Cuerpo, _)));
+            usa_cuerpo && r.cumple_encabezados(&rem, &asu)
+        })
+    }
+
+    /// Reglas que coinciden, en orden. Si una regla de ignorar coincide, solo se devuelve esa.
+    pub fn evaluar(&self, correo: &CorreoEntrante) -> Vec<Coincidencia> {
+        let rem = correo.remitente.to_lowercase();
+        let asu = normalizar(&correo.asunto);
+        let cuerpo = correo.cuerpo.as_deref().map(normalizar).unwrap_or_default();
+        let cumple = |r: &Regla| {
+            r.cumple_encabezados(&rem, &asu)
+                && (r.cuerpo.is_empty() || r.cuerpo.iter().any(|f| contiene_palabra(&cuerpo, f)))
+        };
+
+        if let Some(r) = self.reglas.iter().find(|r| r.ignorar && cumple(r)) {
+            return vec![r.coincidencia(correo)];
+        }
+        let mut salida = Vec::new();
+        for r in self.reglas.iter().filter(|r| !r.ignorar) {
+            if cumple(r) {
+                salida.push(r.coincidencia(correo));
+                if !r.continuar {
+                    break;
+                }
+            }
+        }
+        salida
+    }
+}
+
+impl Regla {
+    fn cumple_encabezados(&self, remitente: &str, asunto: &str) -> bool {
+        (self.remitentes.is_empty() || self.remitentes.iter().any(|r| remitente.contains(r.as_str())))
+            && (self.asunto.is_empty() || self.asunto.iter().any(|f| contiene_palabra(asunto, f)))
+    }
+
+    fn coincidencia(&self, correo: &CorreoEntrante) -> Coincidencia {
+        let (mut puesto, mut empresa) = (None, None);
+        if let Some((campo, re)) = &self.captura {
+            let fuente = match campo {
+                Campo::Asunto => simplificar(&correo.asunto),
+                Campo::Cuerpo => correo.cuerpo.as_deref().map(simplificar_lineas).unwrap_or_default(),
+            };
+            if let Some(c) = re.captures(&fuente) {
+                let tomar = |n: &str| c.name(n).map(|m| normalizar(m.as_str())).filter(|s| !s.is_empty());
+                puesto = tomar("puesto");
+                empresa = tomar("empresa");
+            }
+        }
+        let pendiente = self.pendiente.as_ref().map(|p| {
+            p.replace("{asunto}", correo.asunto.trim())
+                .replace("{puesto}", puesto.as_deref().unwrap_or(""))
+                .replace("{empresa}", empresa.as_deref().unwrap_or(""))
+        });
+        Coincidencia {
+            regla_id: self.id.clone(),
+            ignorar: self.ignorar,
+            plataforma: self.plataforma,
+            estado: self.estado,
+            aviso: self.aviso,
+            pendiente,
+            puesto,
+            empresa,
+        }
+    }
+}
+
+/// Como `simplificar`, pero respetando los saltos de línea del cuerpo para que
+/// un patrón pueda tomar "el resto de la línea".
+fn simplificar_lineas(texto: &str) -> String {
+    texto.lines().map(simplificar).collect::<Vec<_>>().join("\n")
+}
+
+fn compilar(r: ReglaToml) -> Resultado<Regla> {
+    let error = |detalle: String| Error::Reglas(format!("regla «{}»: {detalle}", r.id));
+
+    if r.remitentes.is_empty() && r.asunto.is_empty() && r.cuerpo.is_empty() {
+        return Err(error("necesita al menos una condición (remitentes, asunto o cuerpo)".into()));
+    }
+    let estado = match &r.estado {
+        Some(t) => Some(Estado::desde_texto(t).ok_or_else(|| error(format!("estado desconocido «{t}»")))?),
+        None => None,
+    };
+    let aviso = match &r.aviso {
+        Some(t) => Some(NivelAviso::desde_texto(t).ok_or_else(|| error(format!("aviso debe ser normal o urgente, no «{t}»")))?),
+        None => None,
+    };
+    let captura = match &r.capturar {
+        Some(c) => {
+            let campo = match c.campo.as_str() {
+                "asunto" => Campo::Asunto,
+                "cuerpo" => Campo::Cuerpo,
+                otro => return Err(error(format!("campo de captura «{otro}» (usa asunto o cuerpo)"))),
+            };
+            let re = Regex::new(&c.patron).map_err(|e| error(format!("patrón inválido: {e}")))?;
+            Some((campo, re))
+        }
+        None => None,
+    };
+    Ok(Regla {
+        remitentes: r.remitentes.iter().map(|s| s.to_lowercase()).collect(),
+        asunto: r.asunto.iter().map(|s| normalizar(s)).collect(),
+        cuerpo: r.cuerpo.iter().map(|s| normalizar(s)).collect(),
+        plataforma: r.plataforma.as_deref().map(Plataforma::desde_texto),
+        captura,
+        estado,
+        aviso,
+        pendiente: r.pendiente,
+        ignorar: r.ignorar,
+        continuar: r.continuar,
+        id: r.id,
+    })
+}

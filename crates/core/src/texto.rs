@@ -20,6 +20,25 @@ pub fn normalizar(texto: &str) -> String {
     salida
 }
 
+/// Minúsculas, sin acentos y con espacios simples, pero conservando los signos.
+/// Es el texto sobre el que se aplican los patrones de captura de las reglas.
+pub fn simplificar(texto: &str) -> String {
+    texto
+        .chars()
+        .flat_map(char::to_lowercase)
+        .map(sin_acento)
+        .collect::<String>()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// ¿Aparece `frase` en `texto` empezando en inicio de palabra? Ambos ya normalizados.
+/// Así "test" coincide con "test" o "tests", pero no con "contestaste".
+pub fn contiene_palabra(texto: &str, frase: &str) -> bool {
+    !frase.is_empty() && format!(" {texto}").contains(&format!(" {frase}"))
+}
+
 /// Quita el acento de las vocales y la tilde de la ñ (suficiente para español).
 fn sin_acento(c: char) -> char {
     match c {

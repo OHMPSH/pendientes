@@ -1,0 +1,147 @@
+# Reglas de clasificación de correos. Sin IA: solo estas reglas.
+#
+# Condiciones (todas las que aparezcan deben cumplirse; dentro de cada lista basta una):
+#   remitentes = ["dominio.com", "persona@x.com"]  → contenido en el remitente (minúsculas)
+#   asunto     = ["frase"]                         → frase al inicio de palabra, sin acentos ni mayúsculas
+#   cuerpo     = ["frase"]                         → igual, en el cuerpo (solo se descarga si hace falta)
+# Efectos (combinables):
+#   estado     = uno de: Postulado, Postulado (antes), Solicitado, CV Visto, En proceso,
+#                Test pendiente, Finalista, Finalizado, Rechazado
+#   pendiente  = "texto"   ({asunto}, {puesto}, {empresa} se reemplazan)
+#   aviso      = "normal" | "urgente"
+#   ignorar    = true      (las reglas de ignorar se revisan primero)
+#   continuar  = true      (seguir evaluando las reglas siguientes)
+#   plataforma = "Computrabajo" | "OCC" | "LinkedIn"  (para buscar la vacante)
+#   capturar   = { campo = "asunto" | "cuerpo", patron = 'regex con (?P<puesto>…) y/o (?P<empresa>…)' }
+#                El patrón se aplica al texto en minúsculas y sin acentos (conserva signos).
+
+# ───────────────────────── Ignorar ─────────────────────────
+[[regla]]
+id = "ignorar-alertas"
+asunto = [
+    "nuevas vacantes", "vacantes que te pueden interesar", "empleos para ti",
+    "empleos recomendados", "ofertas recomendadas", "alerta de empleo", "alertas de empleo",
+    "boletin", "newsletter", "visualiza como te destacas",
+]
+ignorar = true
+
+# ───────────────────────── Computrabajo ─────────────────────────
+[[regla]]
+id = "ct-finalista"
+remitentes = ["computrabajo.com"]
+asunto = ["finalista"]
+plataforma = "Computrabajo"
+capturar = { campo = "asunto", patron = ':\s*(?P<puesto>[^(]+?)\s*(?:\((?P<empresa>[^)]+)\))?\s*$' }
+estado = "Finalista"
+aviso = "urgente"
+pendiente = "Revisar etapa de finalistas: {asunto}"
+
+[[regla]]
+id = "ct-finalizado"
+remitentes = ["computrabajo.com"]
+asunto = ["proceso finalizado"]
+plataforma = "Computrabajo"
+capturar = { campo = "asunto", patron = 'proceso finalizado(?:\s*:|\s+(?:en|para|de))\s*(?P<puesto>[^(]+?)\s*(?:\((?P<empresa>[^)]+)\))?\s*$' }
+estado = "Finalizado"
+
+[[regla]]
+id = "ct-nuevo-estado"
+remitentes = ["computrabajo.com"]
+asunto = ["nuevo estado en"]
+plataforma = "Computrabajo"
+capturar = { campo = "asunto", patron = 'nuevo estado en:?\s*(?P<puesto>[^(]+?)\s*(?:\((?P<empresa>[^)]+)\))?\s*$' }
+estado = "En proceso"
+aviso = "normal"
+
+[[regla]]
+id = "ct-avanza"
+remitentes = ["computrabajo.com"]
+asunto = ["tu candidatura avanza"]
+plataforma = "Computrabajo"
+capturar = { campo = "asunto", patron = 'avanza:?\s*(?P<puesto>[^(]+?)\s*(?:\((?P<empresa>[^)]+)\))?\s*$' }
+estado = "En proceso"
+aviso = "normal"
+
+[[regla]]
+id = "ct-postulado"
+remitentes = ["computrabajo.com"]
+asunto = ["te postulaste con exito"]
+plataforma = "Computrabajo"
+capturar = { campo = "asunto", patron = 'te postulaste con exito(?:\s+(?:a|en|para))?:?\s*(?P<puesto>[^(]+?)\s*(?:\((?P<empresa>[^)]+)\))?\s*$' }
+estado = "Postulado"
+
+# ───────────────────────── OCC ─────────────────────────
+[[regla]]
+id = "occ-preseleccionado"
+remitentes = ["occ.com.mx"]
+asunto = ["preseleccionado"]
+plataforma = "OCC"
+estado = "En proceso"
+aviso = "urgente"
+pendiente = "Revisar preselección en OCC: {asunto}"
+
+[[regla]]
+id = "occ-terminado"
+remitentes = ["occ.com.mx"]
+asunto = ["el proceso con esta vacante termino", "proceso terminado"]
+plataforma = "OCC"
+capturar = { campo = "asunto", patron = ':\s*(?P<puesto>[^(]+?)\s*(?:\((?P<empresa>[^)]+)\))?\s*$' }
+estado = "Finalizado"
+
+[[regla]]
+id = "occ-cv-visto"
+remitentes = ["occ.com.mx"]
+asunto = ["un reclutador reviso tu cv"]
+plataforma = "OCC"
+capturar = { campo = "asunto", patron = ':\s*(?P<puesto>[^(]+?)\s*(?:\((?P<empresa>[^)]+)\))?\s*$' }
+estado = "CV Visto"
+
+[[regla]]
+id = "occ-expiro"
+remitentes = ["occ.com.mx"]
+asunto = ["expiro"]
+plataforma = "OCC"
+# Solo informativo: se registra el evento sin cambiar nada.
+
+# ───────────────────────── LinkedIn ─────────────────────────
+[[regla]]
+id = "li-solicitado"
+remitentes = ["linkedin.com"]
+asunto = ["se ha enviado tu solicitud a"]
+plataforma = "LinkedIn"
+capturar = { campo = "asunto", patron = 'se ha enviado tu solicitud a\s+(?P<empresa>.+?)\s*$' }
+estado = "Solicitado"
+
+[[regla]]
+id = "li-visto"
+remitentes = ["linkedin.com"]
+asunto = ["ha visto tu solicitud"]
+plataforma = "LinkedIn"
+capturar = { campo = "asunto", patron = '^(?P<empresa>.+?)\s+ha visto tu solicitud' }
+estado = "CV Visto"
+
+# ───────────────────────── Evaluaciones ─────────────────────────
+[[regla]]
+id = "evaluacion"
+remitentes = ["evaluar.com", "evaluarme", "pandape", "workable", "smartrecruiters"]
+asunto = ["test", "evaluacion", "cuestionario", "psicometric", "video"]
+capturar = { campo = "asunto", patron = '\((?P<puesto>[^)]+)\)\s*$' }
+estado = "Test pendiente"
+aviso = "urgente"
+pendiente = "Completar evaluación: {asunto}"
+continuar = true
+
+[[regla]]
+id = "sigues-en-proceso"
+remitentes = ["pandape", "workable", "smartrecruiters"]
+asunto = ["sigues en el proceso"]
+capturar = { campo = "asunto", patron = 'proceso de\s+(?P<puesto>.+?)\s*$' }
+estado = "En proceso"
+aviso = "normal"
+
+# ───────────────────────── Entrevistas (cualquier remitente) ─────────────────────────
+[[regla]]
+id = "entrevista"
+asunto = ["entrevista"]
+aviso = "urgente"
+pendiente = "Preparar entrevista: {asunto}"
