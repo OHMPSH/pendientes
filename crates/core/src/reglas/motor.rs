@@ -34,7 +34,7 @@ struct Regla {
     remitentes: Vec<String>,
     asunto: Vec<String>,
     cuerpo: Vec<String>,
-    captura: Option<(Campo, Regex)>,
+    capturas: Vec<(Campo, Regex)>,
     plataforma: Option<Plataforma>,
     estado: Option<Estado>,
     pendiente: Option<String>,
@@ -64,7 +64,8 @@ impl MotorReglas {
     pub fn necesita_cuerpo(&self, remitente: &str, asunto: &str) -> bool {
         let (rem, asu) = (remitente.to_lowercase(), normalizar(asunto));
         self.reglas.iter().any(|r| {
-            let usa_cuerpo = !r.cuerpo.is_empty() || matches!(r.captura, Some((Campo::Cuerpo, _)));
+            let usa_cuerpo =
+                !r.cuerpo.is_empty() || r.capturas.iter().any(|(c, _)| *c == Campo::Cuerpo);
             usa_cuerpo && r.cumple_encabezados(&rem, &asu)
         })
     }
@@ -106,8 +107,9 @@ impl Regla {
     }
 
     fn coincidencia(&self, correo: &CorreoEntrante) -> Coincidencia {
+        // Cada captura completa lo que las anteriores no encontraron.
         let (mut puesto, mut empresa) = (None, None);
-        if let Some((campo, re)) = &self.captura {
+        for (campo, re) in &self.capturas {
             let fuente = match campo {
                 Campo::Asunto => simplificar(&correo.asunto),
                 Campo::Cuerpo => correo
@@ -122,8 +124,8 @@ impl Regla {
                         .map(|m| normalizar(m.as_str()))
                         .filter(|s| !s.is_empty())
                 };
-                puesto = tomar("puesto");
-                empresa = tomar("empresa");
+                puesto = puesto.or_else(|| tomar("puesto"));
+                empresa = empresa.or_else(|| tomar("empresa"));
             }
         }
         let pendiente = self.pendiente.as_ref().map(|p| {
@@ -175,28 +177,26 @@ fn compilar(r: ReglaToml) -> Resultado<Regla> {
         ),
         None => None,
     };
-    let captura = match &r.capturar {
-        Some(c) => {
-            let campo = match c.campo.as_str() {
-                "asunto" => Campo::Asunto,
-                "cuerpo" => Campo::Cuerpo,
-                otro => {
-                    return Err(error(format!(
-                        "campo de captura «{otro}» (usa asunto o cuerpo)"
-                    )));
-                }
-            };
-            let re = Regex::new(&c.patron).map_err(|e| error(format!("patrón inválido: {e}")))?;
-            Some((campo, re))
-        }
-        None => None,
-    };
+    let mut capturas = Vec::new();
+    for c in r.capturar.lista() {
+        let campo = match c.campo.as_str() {
+            "asunto" => Campo::Asunto,
+            "cuerpo" => Campo::Cuerpo,
+            otro => {
+                return Err(error(format!(
+                    "campo de captura «{otro}» (usa asunto o cuerpo)"
+                )));
+            }
+        };
+        let re = Regex::new(&c.patron).map_err(|e| error(format!("patrón inválido: {e}")))?;
+        capturas.push((campo, re));
+    }
     Ok(Regla {
         remitentes: r.remitentes.iter().map(|s| s.to_lowercase()).collect(),
         asunto: r.asunto.iter().map(|s| normalizar(s)).collect(),
         cuerpo: r.cuerpo.iter().map(|s| normalizar(s)).collect(),
         plataforma: r.plataforma.as_deref().map(Plataforma::desde_texto),
-        captura,
+        capturas,
         estado,
         aviso,
         pendiente: r.pendiente,

@@ -19,7 +19,8 @@ pub(super) struct ReglaToml {
     #[serde(default)]
     pub cuerpo: Vec<String>,
     pub plataforma: Option<String>,
-    pub capturar: Option<CapturaToml>,
+    #[serde(default)]
+    pub capturar: Capturas,
     pub estado: Option<String>,
     pub pendiente: Option<String>,
     pub aviso: Option<String>,
@@ -34,4 +35,25 @@ pub(super) struct ReglaToml {
 pub(super) struct CapturaToml {
     pub campo: String,
     pub patron: String,
+}
+
+/// `capturar` puede ser una tabla o una lista de tablas (p. ej. puesto del asunto
+/// y empresa del cuerpo).
+#[derive(Debug, Deserialize, Default)]
+#[serde(untagged)]
+pub(super) enum Capturas {
+    #[default]
+    Ninguna,
+    Una(CapturaToml),
+    Varias(Vec<CapturaToml>),
+}
+
+impl Capturas {
+    pub fn lista(self) -> Vec<CapturaToml> {
+        match self {
+            Capturas::Ninguna => Vec::new(),
+            Capturas::Una(c) => vec![c],
+            Capturas::Varias(v) => v,
+        }
+    }
 }

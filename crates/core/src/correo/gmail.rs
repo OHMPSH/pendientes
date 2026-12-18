@@ -6,7 +6,7 @@ use base64::engine::{DecodePaddingMode, GeneralPurpose, GeneralPurposeConfig};
 use serde_json::Value;
 use std::time::Duration;
 
-use super::http::{agente, codificar, json, mensaje_error};
+use super::http::{agente, codificar, decodificar, json, mensaje_error};
 use super::oauth::token_acceso;
 use super::{CorreoEntrante, FuenteCorreo};
 use crate::config::ConfigGoogle;
@@ -181,11 +181,34 @@ pub fn correo_de_metadatos(r: &Value) -> CorreoEntrante {
 }
 
 /// Texto plano de un mensaje MIME (si solo hay HTML, mail-parser lo convierte).
+/// Al final se agregan los enlaces del HTML ya decodificados: algunas plataformas
+/// (p. ej. Computrabajo) solo indican el estado en el código de seguimiento del enlace.
 pub fn texto_de_mime(bytes: &[u8]) -> String {
-    mail_parser::MessageParser::default()
-        .parse(bytes)
-        .and_then(|m| m.body_text(0).map(|t| t.into_owned()))
-        .unwrap_or_default()
+    let Some(m) = mail_parser::MessageParser::default().parse(bytes) else {
+        return String::new();
+    };
+    let mut texto = m.body_text(0).map(|t| t.into_owned()).unwrap_or_default();
+    if let Some(html) = m.body_html(0) {
+        let enlaces = enlaces_de_html(&html);
+        if !enlaces.is_empty() {
+            texto.push_str("\n[enlaces]\n");
+            texto.push_str(&enlaces.join("\n"));
+        }
+    }
+    texto
+}
+
+/// Destinos `href` del HTML, decodificados y sin repetir.
+fn enlaces_de_html(html: &str) -> Vec<String> {
+    let mut salida: Vec<String> = Vec::new();
+    for parte in html.split("href=\"").skip(1) {
+        let Some(fin) = parte.find('"') else { continue };
+        let url = decodificar(&decodificar(&parte[..fin].replace("&amp;", "&")));
+        if url.starts_with("http") && !salida.contains(&url) {
+            salida.push(url);
+        }
+    }
+    salida
 }
 
 #[cfg(test)]
@@ -243,5 +266,21 @@ mod pruebas {
         let crudo = BASE64_GMAIL.encode(mime);
         let texto = texto_de_mime(&BASE64_GMAIL.decode(crudo).unwrap());
         assert!(texto.contains("Vacante: Técnico RF"), "{texto}");
+    }
+
+    #[test]
+    fn agrega_enlaces_decodificados() {
+        let mime = b"From: a@b.c\r\nSubject: x\r\nContent-Type: text/html; charset=utf-8\r\n\r\n\
+            <p>Nuevo estado en Soporte</p><a href=\"https://go.ct.com/go?url=https%3A%2F%2Fct.com%2F%3Futm_campaign%3Dauto_cand_MatchDescartado&amp;lc=MailHanDescartadoTuCV\">Ver</a>\
+            <a href=\"mailto:x@y.z\">x</a>";
+        let texto = texto_de_mime(mime);
+        assert!(texto.contains("Nuevo estado en Soporte"), "{texto}");
+        assert!(
+            texto.contains("utm_campaign=auto_cand_MatchDescartado"),
+            "{texto}"
+        );
+        assert!(!texto.contains("mailto"), "{texto}");
+        let n = crate::texto::normalizar(&texto);
+        assert!(crate::texto::contiene_palabra(&n, "matchdescartado"));
     }
 }

@@ -185,3 +185,33 @@ fn cuerpo_solo_cuando_una_regla_lo_necesita() {
     ));
     assert_eq!(c[0].puesto.as_deref(), Some("tecnico rf"));
 }
+
+#[test]
+fn varias_capturas_se_complementan() {
+    let m = MotorReglas::desde_toml(
+        r#"
+[[regla]]
+id = "x"
+asunto = ["candidatura"]
+estado = "CV Visto"
+[[regla.capturar]]
+campo = "asunto"
+patron = 'vacante (?P<puesto>.+)$'
+[[regla.capturar]]
+campo = "cuerpo"
+patron = '(?m)por parte de (?P<empresa>.+?)\s*$'
+"#,
+    )
+    .unwrap();
+    assert!(m.necesita_cuerpo(
+        "a@b.c",
+        "Seguimiento de tu candidatura a la vacante Soporte"
+    ));
+    let c = m.evaluar(&correo(
+        "a@b.c",
+        "Seguimiento de tu candidatura a la vacante Soporte N1",
+        Some("Hola\nTu CV está a la espera de revisión por parte de NEXO PERSONAL\nfin"),
+    ));
+    assert_eq!(c[0].puesto.as_deref(), Some("soporte n1"));
+    assert_eq!(c[0].empresa.as_deref(), Some("nexo personal"));
+}

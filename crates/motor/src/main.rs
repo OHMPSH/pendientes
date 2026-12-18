@@ -4,6 +4,8 @@
 //!   motor run      una corrida y termina (Programador de tareas)
 //!   motor estado   resumen de la última corrida
 //!   motor logout   borra la sesión guardada
+//!   motor reprocesar  vuelve a revisar los últimos días con las reglas actuales
+//!   motor excel    abre el Excel
 //! Opción: --config RUTA (por defecto %APPDATA%\Pendientes\config.toml).
 
 // Sin ventana de consola al correr desde el Programador de tareas.
@@ -17,7 +19,7 @@ mod registro;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-const AYUDA: &str = "Uso: motor <init|login|run|estado|logout> [--config RUTA]";
+const AYUDA: &str = "Uso: motor <init|login|run|estado|excel|reprocesar|logout> [--config RUTA]";
 
 fn main() -> ExitCode {
     consola::adjuntar();
@@ -47,6 +49,8 @@ fn main() -> ExitCode {
         Some("run") => comandos::run(&config),
         Some("estado") => comandos::estado(&config),
         Some("logout") => comandos::logout(&config),
+        Some("excel") => comandos::excel(&config),
+        Some("reprocesar") => comandos::reprocesar(&config),
         _ => {
             eprintln!("{AYUDA}");
             return ExitCode::from(2);

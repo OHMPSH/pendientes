@@ -60,6 +60,42 @@ pub fn logout(config: &Path) -> Resultado<()> {
 }
 
 pub fn run(config: &Path) -> Resultado<()> {
+    corrida_completa(config, true)
+}
+
+/// Vuelve a revisar los últimos días con las reglas actuales: respalda la base,
+/// empieza una nueva y no muestra notificaciones de correos viejos.
+pub fn reprocesar(config: &Path) -> Resultado<()> {
+    let cfg = Config::cargar(config)?;
+    let db = cfg.ruta_base_datos();
+    if db.exists() {
+        let respaldo = db.with_extension(format!("db.respaldo-{}", tiempo::ahora()));
+        std::fs::rename(&db, &respaldo).map_err(|e| Error::archivo(&db, e))?;
+        for extra in ["db-wal", "db-shm"] {
+            let _ = std::fs::remove_file(db.with_extension(extra));
+        }
+        registro::info(&format!(
+            "Base anterior respaldada en {}",
+            respaldo.display()
+        ));
+    }
+    corrida_completa(config, false)
+}
+
+/// Abre el Excel con el programa predeterminado.
+pub fn excel(config: &Path) -> Resultado<()> {
+    let cfg = Config::cargar(config)?;
+    if !cfg.excel.ruta.exists() {
+        return Err(Error::archivo(
+            &cfg.excel.ruta,
+            std::io::Error::from(std::io::ErrorKind::NotFound),
+        ));
+    }
+    abrir_navegador(&cfg.excel.ruta.to_string_lossy());
+    Ok(())
+}
+
+fn corrida_completa(config: &Path, notificar_urgentes: bool) -> Resultado<()> {
     let cfg = Config::cargar(config)?;
     let ruta_reglas = cfg.ruta_reglas();
     let texto =
@@ -107,6 +143,10 @@ pub fn run(config: &Path) -> Resultado<()> {
     }
 
     let avisos = db.avisos_sin_notificar(NivelAviso::Urgente)?;
+    if !notificar_urgentes {
+        db.marcar_avisos_notificados(&avisos.iter().map(|a| a.id).collect::<Vec<_>>())?;
+        return Ok(());
+    }
     notificar::urgentes(
         &avisos
             .iter()
@@ -158,7 +198,7 @@ pub fn estado(config: &Path) -> Resultado<()> {
     Ok(())
 }
 
-/// Abre la URL con el navegador predeterminado.
+/// Abre una URL o un archivo con el programa predeterminado.
 fn abrir_navegador(url: &str) {
     #[cfg(windows)]
     let r = std::process::Command::new("rundll32")
