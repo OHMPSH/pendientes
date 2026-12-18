@@ -1,0 +1,28 @@
+# Copia este archivo como config.toml en %APPDATA%\Pendientes\ (o pásalo con --config).
+# config.toml NUNCA se sube al repositorio.
+
+[google]
+# Datos del cliente OAuth "App de escritorio" de tu proyecto de Google Cloud.
+client_id = "123456789-abc.apps.googleusercontent.com"
+client_secret = "GOCSPX-xxxxxxxx"
+# Cuenta de Gmail a revisar (solo se usa como nombre del secreto guardado).
+correo = "tu.correo@gmail.com"
+
+[revision]
+# Días hacia atrás que se revisan en la primera corrida.
+dias_iniciales = 90
+
+[excel]
+# Ruta de tu Excel de postulaciones.
+ruta = 'C:\Users\TuUsuario\Desktop\Vacantes.xlsx'
+# Nombre de la hoja que manda.
+hoja = "Datos"
+# Cuántos respaldos conservar antes de cada modificación.
+respaldos = 5
+
+# Opcional: rutas propias. Si se omiten se usan %LOCALAPPDATA%\Pendientes\ y
+# la carpeta de este archivo para reglas.toml.
+# [rutas]
+# base_datos = 'C:\ruta\pendientes.db'
+# reglas = 'C:\ruta\reglas.toml'
+# respaldos = 'C:\ruta\respaldos'

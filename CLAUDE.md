@@ -1,0 +1,33 @@
+# Pendientes — reglas del proyecto
+
+Centro personal de seguimiento de postulaciones. Motor en Rust; app Tauri en la fase 3.
+
+## Reglas generales
+- Lenguaje: Rust estable (edición 2024). Sin IA, sin LLMs ni servicios de terceros que decidan:
+  toda la lógica es por reglas configurables (`reglas.toml`).
+- Prioridad #1: consumo mínimo de RAM y CPU. Perfil release con opt-level="z", lto=true,
+  codegen-units=1, strip=true, panic="abort". Evitar tokio salvo donde Tauri lo exija.
+- Varios módulos y archivos pequeños (nada de archivos gigantes). Comentarios en español.
+- Código completo, sin placeholders ni TODOs vacíos.
+- Nunca guardar contraseñas ni tokens en el repo: usar `keyring` (Credential Manager de Windows).
+  `config.toml`, `*.db` y `*.xlsx` están en .gitignore.
+- Pruebas para reglas, base de datos y Excel (`cargo test`).
+- Por ahora solo Windows (x86_64-pc-windows-msvc). La Raspberry (aarch64) es una fase futura:
+  no introducir código que dependa solo de Windows fuera de `#[cfg(windows)]`.
+
+## Excel del usuario (crítico)
+- El Excel debe quedar EXACTAMENTE igual. La hoja `Datos` es la fuente: A "¿Sigue activa?",
+  I "Estado", J "Notas". `Vacantes` y `Resumen` se calculan con fórmulas.
+- El motor solo modifica filas de postulaciones perdidas (A="No", I=Finalizado/Rechazado,
+  J agrega nota). Nunca agrega filas. Nunca regenera el archivo: edita el XML de `Datos`
+  y copia el resto del ZIP en crudo.
+- Estados válidos: Postulado, Postulado (antes), Solicitado, CV Visto, En proceso,
+  Test pendiente, Finalista, Finalizado, Rechazado.
+
+## Comandos
+- `cargo test` — todas las pruebas.
+- `cargo build --release -p motor` — binario `target/release/motor.exe`.
+- `motor login` · `motor run` · `motor estado`.
+
+## Documentos
+- Diseño: `docs/superpowers/specs/` · Planes: `docs/superpowers/plans/`.

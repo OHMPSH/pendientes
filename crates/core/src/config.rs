@@ -1,0 +1,118 @@
+//! Lectura de config.toml y rutas por defecto del sistema.
+
+use std::path::{Path, PathBuf};
+
+use serde::Deserialize;
+
+use crate::error::{Error, Resultado};
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct Config {
+    pub google: ConfigGoogle,
+    #[serde(default)]
+    pub revision: ConfigRevision,
+    pub excel: ConfigExcel,
+    #[serde(default)]
+    pub rutas: ConfigRutas,
+    /// Carpeta donde está config.toml (se llena al cargar).
+    #[serde(skip)]
+    pub carpeta: PathBuf,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct ConfigGoogle {
+    pub client_id: String,
+    pub client_secret: String,
+    pub correo: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct ConfigRevision {
+    #[serde(default = "dias_por_defecto")]
+    pub dias_iniciales: u32,
+}
+
+impl Default for ConfigRevision {
+    fn default() -> Self {
+        ConfigRevision { dias_iniciales: dias_por_defecto() }
+    }
+}
+
+fn dias_por_defecto() -> u32 {
+    90
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct ConfigExcel {
+    pub ruta: PathBuf,
+    #[serde(default = "hoja_por_defecto")]
+    pub hoja: String,
+    #[serde(default = "respaldos_por_defecto")]
+    pub respaldos: usize,
+}
+
+fn hoja_por_defecto() -> String {
+    "Datos".into()
+}
+
+fn respaldos_por_defecto() -> usize {
+    5
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct ConfigRutas {
+    pub base_datos: Option<PathBuf>,
+    pub reglas: Option<PathBuf>,
+    pub respaldos: Option<PathBuf>,
+}
+
+impl Config {
+    /// Lee y valida config.toml.
+    pub fn cargar(ruta: &Path) -> Resultado<Config> {
+        let texto = std::fs::read_to_string(ruta).map_err(|e| Error::archivo(ruta, e))?;
+        let mut cfg: Config = toml::from_str(&texto).map_err(|e| Error::Config {
+            ruta: ruta.into(),
+            detalle: e.to_string(),
+        })?;
+        cfg.carpeta = ruta.parent().map(Path::to_path_buf).unwrap_or_default();
+        Ok(cfg)
+    }
+
+    /// Base de datos: la indicada o %LOCALAPPDATA%\Pendientes\pendientes.db.
+    pub fn ruta_base_datos(&self) -> PathBuf {
+        self.rutas
+            .base_datos
+            .clone()
+            .unwrap_or_else(|| carpeta_datos().join("pendientes.db"))
+    }
+
+    /// reglas.toml: la indicada o junto a config.toml.
+    pub fn ruta_reglas(&self) -> PathBuf {
+        self.rutas
+            .reglas
+            .clone()
+            .unwrap_or_else(|| self.carpeta.join("reglas.toml"))
+    }
+
+    /// Carpeta de respaldos del Excel.
+    pub fn ruta_respaldos(&self) -> PathBuf {
+        self.rutas
+            .respaldos
+            .clone()
+            .unwrap_or_else(|| carpeta_datos().join("respaldos"))
+    }
+}
+
+/// %APPDATA%\Pendientes (Windows) o ~/.config/pendientes (Linux).
+pub fn carpeta_config() -> PathBuf {
+    directories::ProjectDirs::from("", "", "Pendientes")
+        .map(|d| d.config_dir().to_path_buf())
+        .unwrap_or_else(|| PathBuf::from("."))
+}
+
+/// %LOCALAPPDATA%\Pendientes (Windows) o ~/.local/share/pendientes (Linux).
+pub fn carpeta_datos() -> PathBuf {
+    directories::ProjectDirs::from("", "", "Pendientes")
+        .map(|d| d.data_local_dir().to_path_buf())
+        .unwrap_or_else(|| PathBuf::from("."))
+}
