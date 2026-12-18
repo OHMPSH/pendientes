@@ -63,6 +63,12 @@ asunto = [
 ]
 ignorar = true
 
+# Códigos de un solo uso: caducan en minutos, no vale la pena guardarlos.
+[[regla]]
+id = "ignorar-codigos"
+asunto = ["codigo de verificacion", "codigo de seguridad", "codigo de acceso", "codigo de confirmacion"]
+ignorar = true
+
 # ───────────────────────── Computrabajo ─────────────────────────
 [[regla]]
 id = "ct-finalizado"
@@ -267,3 +273,72 @@ id = "entrevista"
 asunto = ["entrevista"]
 aviso = "urgente"
 pendiente = "Preparar entrevista: {asunto}"
+
+# ═════════════════════════ Correo personal ═════════════════════════
+# Van al final: las reglas de postulaciones de arriba ganan si un correo coincide con ambas.
+
+# ───────────────────────── Pagos ─────────────────────────
+[[regla]]
+id = "pago-estado-de-cuenta"
+asunto = [
+    "estado de cuenta", "fecha limite de pago", "pago minimo", "tu pago vence",
+    "recordatorio de pago", "fecha de vencimiento",
+]
+categoria = "pago"
+importante = true
+pendiente = "Pagar: {asunto}"
+extraer = [{ etiqueta = "Monto", campo = "cuerpo", patron = '(?:pago minimo|total a pagar|pago para no generar intereses|monto a pagar)[^$\d\n]{0,40}(?P<valor>\$\s?[\d,]+(?:\.\d{2})?)' }]
+limite = { campo = "cuerpo", patron = '(?m)(?:fecha limite de pago|pagar antes del|fecha de vencimiento|fecha limite):?\s*(?P<fecha>.+)$' }
+
+[[regla]]
+id = "pago-recibo"
+asunto = ["tu recibo", "tu factura", "factura electronica", "recibo de pago", "comprobante de pago"]
+categoria = "pago"
+extraer = [{ etiqueta = "Total", campo = "cuerpo", patron = '(?:total|importe)[^$\d\n]{0,30}(?P<valor>\$\s?[\d,]+(?:\.\d{2})?)' }]
+
+# ───────────────────────── Paquetes ─────────────────────────
+[[regla]]
+id = "paquete-entregado"
+remitentes = [
+    "mercadolibre", "amazon", "dhl.com", "estafeta", "fedex", "paquetexpress", "ups.com",
+    "redpack", "correosdemexico", "aliexpress", "shein", "temu",
+]
+asunto = ["entregado", "fue entregado", "se entrego", "entregamos"]
+categoria = "paquete"
+
+[[regla]]
+id = "paquete-envio"
+remitentes = [
+    "mercadolibre", "amazon", "dhl.com", "estafeta", "fedex", "paquetexpress", "ups.com",
+    "redpack", "correosdemexico", "aliexpress", "shein", "temu",
+]
+asunto = ["tu paquete", "en camino", "tu pedido", "tu envio", "numero de guia", "enviado", "llega"]
+categoria = "paquete"
+extraer = [{ etiqueta = "Guía", campo = "cuerpo", patron = '(?:numero de guia|numero de rastreo|guia|rastreo):?\s*(?P<valor>[a-z0-9]{6,})' }]
+
+# ───────────────────────── Citas ─────────────────────────
+[[regla]]
+id = "cita-invitacion"
+remitentes = ["calendar-notification@google.com", "calendar.google.com"]
+asunto = ["invitacion", "invitacion actualizada", "recordatorio"]
+categoria = "cita"
+limite = { campo = "asunto", patron = '(?P<fecha>.+)' }
+
+[[regla]]
+id = "cita-confirmacion"
+asunto = ["confirmacion de cita", "recordatorio de cita", "tu cita", "cita confirmada", "cita programada"]
+categoria = "cita"
+importante = true
+limite = { campo = "cuerpo", patron = '(?m)(?:fecha|el dia|dia):?\s*(?P<fecha>.+)$' }
+
+# ───────────────────────── Seguridad ─────────────────────────
+[[regla]]
+id = "seguridad-inicio-sesion"
+asunto = [
+    "alerta de seguridad", "nuevo inicio de sesion", "inicio de sesion nuevo",
+    "se cambio tu contrasena", "cambio de contrasena", "actividad sospechosa",
+    "acceso desde un dispositivo nuevo",
+]
+categoria = "seguridad"
+importante = true
+aviso = "urgente"

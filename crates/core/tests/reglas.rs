@@ -1,7 +1,8 @@
 //! Pruebas del motor de reglas con el reglas.toml real del proyecto.
 
 use pendientes_core::correo::CorreoEntrante;
-use pendientes_core::modelo::{Estado, NivelAviso, Plataforma};
+use chrono::NaiveDate;
+use pendientes_core::modelo::{Categoria, Estado, NivelAviso, Plataforma};
 use pendientes_core::reglas::{Coincidencia, MotorReglas};
 
 const REGLAS: &str = include_str!("../../../reglas.toml");
@@ -373,4 +374,97 @@ patron = '(?m)por parte de (?P<empresa>.+?)\s*$'
     ));
     assert_eq!(c[0].puesto.as_deref(), Some("soporte n1"));
     assert_eq!(c[0].empresa.as_deref(), Some("nexo personal"));
+}
+
+// ───────────── Correo personal (correos inventados) ─────────────
+
+fn dia(s: &str) -> NaiveDate {
+    NaiveDate::parse_from_str(s, "%Y-%m-%d").unwrap()
+}
+
+fn personal(remitente: &str, asunto: &str, cuerpo: Option<&str>) -> Coincidencia {
+    let c = motor().evaluar(&correo(remitente, asunto, cuerpo));
+    assert!(!c.is_empty(), "sin coincidencia para «{asunto}»");
+    c.into_iter().next().unwrap()
+}
+
+fn dato(c: &Coincidencia, etiqueta: &str) -> Option<String> {
+    c.datos
+        .iter()
+        .find(|d| d.etiqueta == etiqueta)
+        .map(|d| d.valor.clone())
+}
+
+#[test]
+fn estado_de_cuenta_es_pago_con_monto_y_limite() {
+    let c = personal(
+        "Banco Ejemplo <avisos@bancoejemplo.mx>",
+        "Tu estado de cuenta de diciembre",
+        Some("Hola\nPago mínimo: $1,150.00\nFecha límite de pago: 5 de enero de 2027\nGracias"),
+    );
+    assert_eq!(c.categoria, Categoria::Pago);
+    assert!(c.importante);
+    assert_eq!(dato(&c, "Monto").as_deref(), Some("$1,150.00"));
+    assert_eq!(c.limite, Some(dia("2027-01-05")));
+    assert_eq!(
+        c.pendiente.as_deref(),
+        Some("Pagar: Tu estado de cuenta de diciembre")
+    );
+}
+
+#[test]
+fn paquete_en_camino_con_guia() {
+    let c = personal(
+        "Mercado Libre <envios@mercadolibre.com.mx>",
+        "Tu paquete está en camino",
+        Some("Número de guía: 7H2K9QX\nLlega el jueves"),
+    );
+    assert_eq!(c.categoria, Categoria::Paquete);
+    assert_eq!(dato(&c, "Guía").as_deref(), Some("7H2K9QX"));
+}
+
+#[test]
+fn paquete_entregado() {
+    let c = personal("DHL <noreply@dhl.com>", "Tu envío fue entregado", None);
+    assert_eq!(c.categoria, Categoria::Paquete);
+}
+
+#[test]
+fn alerta_de_inicio_de_sesion_es_urgente() {
+    let c = personal(
+        "Google <no-reply@accounts.google.com>",
+        "Alerta de seguridad",
+        None,
+    );
+    assert_eq!(c.categoria, Categoria::Seguridad);
+    assert!(c.importante);
+    assert_eq!(c.aviso, Some(NivelAviso::Urgente));
+}
+
+#[test]
+fn codigo_de_verificacion_se_ignora() {
+    let c = personal("seguridad@tienda.mx", "Tu código de verificación es 123456", None);
+    assert!(c.ignorar);
+}
+
+#[test]
+fn invitacion_de_calendario_es_cita() {
+    let c = personal(
+        "calendar-notification@google.com",
+        "Invitación: Dentista el vie 8 ene 2027",
+        None,
+    );
+    assert_eq!(c.categoria, Categoria::Cita);
+    assert_eq!(c.limite, Some(dia("2027-01-08")));
+}
+
+#[test]
+fn entrevista_sigue_siendo_postulacion() {
+    let c = personal(
+        "Reclutamiento <rh@empresa.mx>",
+        "Recordatorio de entrevista para Ingeniero de Campo",
+        None,
+    );
+    assert_eq!(c.categoria, Categoria::Postulacion);
+    assert_eq!(c.regla_id, "entrevista");
 }
