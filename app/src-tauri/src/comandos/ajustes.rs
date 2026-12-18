@@ -1,0 +1,104 @@
+//! Ajustes, "Revisar ahora" y "Abrir Excel".
+
+use std::process::Command;
+
+use tauri::{AppHandle, State};
+use tauri_plugin_opener::OpenerExt;
+
+use crate::dto::Ajustes;
+use crate::estado::Estado;
+
+/// Hora del resumen si nunca se ha cambiado.
+pub const HORA_POR_DEFECTO: &str = "07:30";
+
+/// "HH:MM" con hora 0–23 y minutos 0–59.
+pub fn hora_valida(h: &str) -> bool {
+    let mut partes = h.split(':');
+    let (Some(hh), Some(mm), None) = (partes.next(), partes.next(), partes.next()) else {
+        return false;
+    };
+    hh.len() == 2
+        && mm.len() == 2
+        && hh.parse::<u8>().is_ok_and(|x| x < 24)
+        && mm.parse::<u8>().is_ok_and(|x| x < 60)
+}
+
+#[tauri::command(async)]
+pub fn ajustes(st: State<'_, Estado>) -> Result<Ajustes, String> {
+    st.con(|d| {
+        Ok(Ajustes {
+            hora_resumen: d
+                .db
+                .ajuste("hora_resumen")?
+                .unwrap_or_else(|| HORA_POR_DEFECTO.into()),
+            cuentas: d.db.cuentas()?.into_iter().map(Into::into).collect(),
+            ruta_excel: d.cfg.excel.ruta.to_string_lossy().into_owned(),
+            ntfy_tema: d.cfg.avisos.ntfy_tema.clone(),
+            arranque_windows: d.db.ajuste("arranque")?.as_deref() == Some("1"),
+        })
+    })
+}
+
+/// Guarda la hora del resumen y el arranque con Windows. El tema de ntfy y la ruta del
+/// Excel viven en config.toml y no se cambian desde aquí.
+#[tauri::command(async)]
+pub fn guardar_ajustes(st: State<'_, Estado>, a: Ajustes) -> Result<(), String> {
+    if !hora_valida(&a.hora_resumen) {
+        return Err(format!(
+            "«{}» no es una hora válida (HH:MM)",
+            a.hora_resumen
+        ));
+    }
+    st.con(|d| {
+        d.db.fijar_ajuste("hora_resumen", &a.hora_resumen)?;
+        d.db.fijar_ajuste("arranque", if a.arranque_windows { "1" } else { "0" })
+    })
+}
+
+/// Lanza `motor.exe run` (junto al exe de la app) sin esperar a que termine.
+#[tauri::command(async)]
+pub fn revisar_ahora() -> Result<(), String> {
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let motor = exe.with_file_name(if cfg!(windows) { "motor.exe" } else { "motor" });
+    if !motor.exists() {
+        return Err("No encontré motor.exe junto a la app.".into());
+    }
+    let mut cmd = Command::new(&motor);
+    cmd.arg("run");
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        // CREATE_NO_WINDOW: sin consola parpadeando.
+        cmd.creation_flags(0x0800_0000);
+    }
+    cmd.spawn()
+        .map(|_| ())
+        .map_err(|e| format!("no se pudo iniciar el motor: {e}"))
+}
+
+#[tauri::command(async)]
+pub fn abrir_excel(app: AppHandle, st: State<'_, Estado>) -> Result<(), String> {
+    let ruta = st.con(|d| Ok(d.cfg.excel.ruta.clone()))?;
+    if !ruta.exists() {
+        return Err(format!("No encontré el Excel en {}", ruta.display()));
+    }
+    app.opener()
+        .open_path(ruta.to_string_lossy(), None::<&str>)
+        .map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::hora_valida;
+
+    #[test]
+    fn valida_horas() {
+        assert!(hora_valida("07:30"));
+        assert!(hora_valida("23:59"));
+        assert!(!hora_valida("24:00"));
+        assert!(!hora_valida("7:30"));
+        assert!(!hora_valida("07:60"));
+        assert!(!hora_valida("07:30:00"));
+        assert!(!hora_valida(""));
+    }
+}

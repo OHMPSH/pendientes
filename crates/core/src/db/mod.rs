@@ -2,6 +2,7 @@
 
 mod ajustes;
 mod avisos;
+mod calendario;
 mod cambios_excel;
 mod correos;
 mod cuentas;
@@ -19,6 +20,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 use crate::error::{Error, Resultado};
 
 pub use avisos::Aviso;
+pub use calendario::EventoCalendario;
 pub use cambios_excel::CambioExcel;
 pub use correos::Correo;
 pub use cuentas::Cuenta;

@@ -21,6 +21,10 @@ pub struct Vacante {
     pub estado: String,
     pub activa: bool,
     pub fila_excel: Option<u32>,
+    /// Notas de la columna J del Excel.
+    pub notas: String,
+    /// Fecha ISO del último cambio.
+    pub actualizado_en: String,
 }
 
 #[derive(Debug, Clone)]
@@ -34,8 +38,8 @@ pub struct Historial {
     pub detalle: String,
 }
 
-const COLUMNAS: &str =
-    "id, plataforma, puesto, empresa, puesto_norm, empresa_norm, estado, activa, fila_excel";
+const COLUMNAS: &str = "id, plataforma, puesto, empresa, puesto_norm, empresa_norm, estado, activa, \
+                        fila_excel, notas, actualizado_en";
 
 fn vacante_desde(f: &Row) -> rusqlite::Result<Vacante> {
     Ok(Vacante {
@@ -48,6 +52,8 @@ fn vacante_desde(f: &Row) -> rusqlite::Result<Vacante> {
         estado: f.get(6)?,
         activa: f.get(7)?,
         fila_excel: f.get(8)?,
+        notas: f.get(9)?,
+        actualizado_en: f.get(10)?,
     })
 }
 

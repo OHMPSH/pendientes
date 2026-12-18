@@ -126,6 +126,8 @@ mod pruebas {
             estado: "Postulado".into(),
             activa: true,
             fila_excel: Some(id as u32 + 1),
+            notas: String::new(),
+            actualizado_en: String::new(),
         }
     }
 

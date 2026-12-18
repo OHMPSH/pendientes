@@ -1,0 +1,87 @@
+//! Postulaciones: resumen, vacantes, historial y revisión de correos.
+
+use pendientes_core::{consultas, revision, tiempo};
+use tauri::State;
+
+use crate::dto::{Cambio, ResultadoAsignar, Resumen, Revision, Sugerencia, Vacante};
+use crate::estado::Estado;
+
+/// Nombre para el saludo: el ajuste `nombre` o el usuario del sistema.
+fn nombre(db: &pendientes_core::db::Db) -> pendientes_core::Resultado<String> {
+    Ok(match db.ajuste("nombre")? {
+        Some(n) => n,
+        None => std::env::var("USERNAME")
+            .or_else(|_| std::env::var("USER"))
+            .unwrap_or_default(),
+    })
+}
+
+#[tauri::command(async)]
+pub fn resumen(st: State<'_, Estado>) -> Result<Resumen, String> {
+    st.con(|d| {
+        let r = consultas::resumen(&d.db, &super::hoy())?;
+        Ok(Resumen::desde(r, nombre(&d.db)?))
+    })
+}
+
+#[tauri::command(async)]
+pub fn vacantes(st: State<'_, Estado>) -> Result<Vec<Vacante>, String> {
+    st.con(|d| Ok(d.db.vacantes()?.into_iter().map(Into::into).collect()))
+}
+
+#[tauri::command(async)]
+pub fn historial(st: State<'_, Estado>, id: i64) -> Result<Vec<Cambio>, String> {
+    st.con(|d| Ok(d.db.historial(id)?.into_iter().map(Into::into).collect()))
+}
+
+#[tauri::command(async)]
+pub fn por_revisar(st: State<'_, Estado>) -> Result<Vec<Revision>, String> {
+    st.con(|d| {
+        let lista = revision::lista(&d.db, &d.reglas)?;
+        Ok(lista
+            .into_iter()
+            .map(|(ev, sug)| Revision {
+                estado: d
+                    .reglas
+                    .efecto_de(&ev.reglas)
+                    .0
+                    .map(|e| e.como_texto().to_string()),
+                id: ev.id,
+                fecha: ev.fecha,
+                remitente: ev.remitente,
+                asunto: ev.asunto,
+                motivo: ev.resultado,
+                sugerencias: sug
+                    .into_iter()
+                    .map(|v| Sugerencia {
+                        fila: v.fila_excel.unwrap_or(0),
+                        puesto: v.puesto,
+                        empresa: v.empresa,
+                        estado: v.estado,
+                        activa: v.activa,
+                    })
+                    .collect(),
+            })
+            .collect())
+    })
+}
+
+#[tauri::command(async)]
+pub fn asignar(st: State<'_, Estado>, evento: i64, fila: u32) -> Result<ResultadoAsignar, String> {
+    let r =
+        st.con(|d| revision::asignar(&d.cfg, &d.db, &d.reglas, evento, fila, tiempo::ahora()))?;
+    // Un cierre que no se pudo escribir por otra razón que el Excel abierto se informa.
+    if !r.escrito_en_excel && !r.en_espera && !r.errores.is_empty() {
+        return Err(r.errores.join("; "));
+    }
+    Ok(ResultadoAsignar {
+        estado: r.estado.map(|e| e.como_texto().to_string()),
+        escrito_en_excel: r.escrito_en_excel,
+        en_espera: r.en_espera,
+    })
+}
+
+#[tauri::command(async)]
+pub fn descartar(st: State<'_, Estado>, evento: i64) -> Result<(), String> {
+    st.con(|d| revision::descartar(&d.db, evento))
+}
