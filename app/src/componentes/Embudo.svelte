@@ -19,7 +19,7 @@
   const maximo = $derived(Math.max(1, ...etapas.map((e) => e.total)));
 </script>
 
-<section class="vidrio" aria-label="Postulaciones activas por etapa">
+<section class="tarjeta" aria-label="Postulaciones activas por etapa">
   <ol>
     {#each etapas as e (e.nombre)}
       <li style:--c={e.color}>
@@ -87,7 +87,8 @@
     font-size: 40px;
     font-weight: 600;
     line-height: 1.05;
-    color: var(--c);
+    letter-spacing: -0.03em;
+    color: var(--texto);
     font-variant-numeric: tabular-nums;
     transition: transform var(--rapido) var(--curva);
   }
@@ -101,8 +102,8 @@
     border-radius: 2px;
     background: linear-gradient(
       to right,
-      var(--c) calc(var(--p) * 100%),
-      color-mix(in srgb, var(--c) 16%, transparent) 0
+      var(--acento) calc(var(--p) * 100%),
+      #26262b 0
     );
   }
   .cerradas {

@@ -29,7 +29,7 @@
 
     <section>
       <h2>Cuentas de correo</h2>
-      <div class="grupo vidrio">
+      <div class="grupo tarjeta">
         {#each a.cuentas as c (c.id)}
           <div class="fila">
             <div class="cuenta">
@@ -49,7 +49,7 @@
 
     <section>
       <h2>Revisión</h2>
-      <div class="grupo vidrio">
+      <div class="grupo tarjeta">
         <div class="fila">
           <div><span class="nombre">Revisar ahora</span><span class="ayuda">El motor también revisa solo cada hora, de 7:00 a 23:00.</span></div>
           <Boton icono="recargar" deshabilitado={revisando} onclick={revisar}>{revisando ? "Revisando…" : "Revisar ahora"}</Boton>
@@ -60,7 +60,7 @@
 
     <section>
       <h2>Excel</h2>
-      <div class="grupo vidrio">
+      <div class="grupo tarjeta">
         <div class="fila">
           <div><span class="nombre">Archivo</span><span class="ayuda ruta">{a.rutaExcel}</span></div>
           <Boton icono="excel" onclick={() => api.abrirExcel()}>Abrir Excel</Boton>
@@ -70,7 +70,7 @@
 
     <section>
       <h2>Resumen y avisos</h2>
-      <div class="grupo vidrio">
+      <div class="grupo tarjeta">
         <label class="fila">
           <div><span class="nombre">Abrir el resumen del día a las</span><span class="ayuda">La app se abre sola en Inicio a esta hora.</span></div>
           <input type="time" bind:value={a.horaResumen} onchange={guardar} />
@@ -86,7 +86,7 @@
 
     <section>
       <h2>Sistema</h2>
-      <div class="grupo vidrio">
+      <div class="grupo tarjeta">
         <label class="fila">
           <div><span class="nombre">Abrir Pendientes al iniciar Windows</span><span class="ayuda">Arranca en la bandeja, sin abrir la ventana.</span></div>
           <input class="interruptor" type="checkbox" role="switch" bind:checked={a.arranqueWindows} onchange={guardar} />
@@ -127,7 +127,7 @@
     width: 34px;
     height: 34px;
     border-radius: 50%;
-    color: #0b0d1a;
+    color: var(--sobre-acento);
     font-weight: 700;
   }
   .conectada {

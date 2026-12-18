@@ -30,7 +30,7 @@
 
 <aside aria-label="Vistas de {def.nombre}">
   <header>
-    <IconoModulo icono={def.icono} color={def.color} tam={34} />
+    <IconoModulo icono={def.icono} tam={34} activo />
     <h2>{def.nombre}</h2>
   </header>
   {#each grupos as [grupo, lista] (grupo)}
@@ -60,7 +60,7 @@
     width: var(--barra-ancho);
     padding: var(--esp-5) var(--esp-3);
     overflow-y: auto;
-    background: rgba(12, 14, 28, 0.42);
+    background: var(--capa);
     border-right: 1px solid var(--borde);
   }
   header {
@@ -76,7 +76,7 @@
     letter-spacing: -0.01em;
   }
   h3 {
-    margin: var(--esp-4) var(--esp-3) var(--esp-1);
+    margin: var(--esp-5) var(--esp-3) var(--esp-1);
     color: var(--texto-3);
     font-size: var(--t-xs);
     font-weight: 600;
@@ -106,11 +106,11 @@
     background: var(--superficie);
     color: var(--texto);
   }
+  /* Vista activa: texto e icono en naranja sobre un tinte cálido, como en la referencia. */
   button.activa {
-    background: var(--superficie-2);
-    color: var(--texto);
+    background: var(--acento-fondo);
+    color: var(--acento);
     font-weight: 600;
-    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset;
   }
   .punto {
     flex: none;
@@ -118,7 +118,6 @@
     height: 10px;
     margin: 0 4px;
     border-radius: 50%;
-    box-shadow: 0 0 10px currentColor;
   }
   .nombre {
     flex: 1;
@@ -133,7 +132,7 @@
     font-variant-numeric: tabular-nums;
   }
   .activa .cuenta {
-    color: var(--texto-2);
+    color: var(--acento);
   }
   @media (max-width: 1000px) {
     aside {

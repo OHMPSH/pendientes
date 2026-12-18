@@ -36,10 +36,6 @@
       : def.vistas,
   );
 
-  $effect(() => {
-    document.getElementById("app")!.style.setProperty("--tinte", def.color[0]);
-  });
-
   async function actualizar() {
     contadores = await api.contadores();
     deVistas = await api.contadoresVista(actual);

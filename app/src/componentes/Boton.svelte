@@ -33,7 +33,7 @@
     gap: var(--esp-2);
     height: 36px;
     padding: 0 var(--esp-4);
-    border: 1px solid var(--borde-luz);
+    border: 1px solid var(--borde-fuerte);
     border-radius: var(--radio-control);
     background: var(--superficie-2);
     font-size: var(--t-s);
@@ -54,17 +54,17 @@
     opacity: 0.45;
     cursor: default;
   }
-  /* El botón principal toma el color del módulo abierto. */
+  /* Botón principal: naranja sólido, el único color fuerte de la pantalla. */
   .principal {
     border-color: transparent;
-    background: linear-gradient(180deg, color-mix(in srgb, var(--tinte) 92%, #fff), var(--tinte));
-    color: #0b0d1a;
+    background: var(--acento);
+    color: var(--sobre-acento);
     box-shadow:
       0 1px 0 rgba(255, 255, 255, 0.4) inset,
-      0 8px 20px -10px var(--tinte);
+      0 8px 20px -12px rgba(238, 127, 69, 0.5);
   }
   .principal:hover:not(:disabled) {
-    background: linear-gradient(180deg, color-mix(in srgb, var(--tinte) 80%, #fff), var(--tinte));
+    background: #f2915e;
   }
   .sutil {
     border-color: transparent;

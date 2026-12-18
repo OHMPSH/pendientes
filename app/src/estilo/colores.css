@@ -1,30 +1,37 @@
-/* Tema único: oscuro. Capas de vidrio translúcido sobre un fondo de degradado.
-   Los nombres de variables se conservan para que todos los componentes los usen. */
+/* Tema único: oscuro carbón con un solo acento naranja.
+   El naranja se reserva para lo que pide acción: botón principal, selección,
+   vencidos y avances. Todo lo demás es neutro. */
 :root {
   color-scheme: dark;
-  --fondo: #090b16;
-  --vidrio: rgba(22, 26, 46, 0.55);
-  --vidrio-fuerte: rgba(16, 19, 36, 0.78);
-  --superficie: rgba(255, 255, 255, 0.045);
-  --superficie-2: rgba(255, 255, 255, 0.08);
-  --superficie-3: rgba(255, 255, 255, 0.12);
-  --borde: rgba(255, 255, 255, 0.08);
-  --borde-luz: rgba(255, 255, 255, 0.14);
-  --texto: #eef0fa;
-  --texto-2: #a9aecb;
-  --texto-3: #767d9e;
-  --acento: #7c8cff;
-  --acento-fondo: rgba(124, 140, 255, 0.16);
-  --peligro: #ff7a8a;
-  --exito: #5ee3a1;
-  --foco: #a9b4ff;
-  --sombra: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 18px 40px -18px rgba(0, 0, 0, 0.6);
+  --fondo: #0a0a0b;
+  --capa: #0f0f11;
+  --tarjeta: #141416;
+  --tarjeta-2: #1b1b1e;
+  --superficie: rgba(255, 255, 255, 0.03);
+  --superficie-2: rgba(255, 255, 255, 0.06);
+  --superficie-3: rgba(255, 255, 255, 0.09);
+  --borde: #222226;
+  --borde-fuerte: #303036;
+  --texto: #ededef;
+  --texto-2: #a1a1a9;
+  --texto-3: #80808a;
+  --acento: #ee7f45;
+  --acento-fondo: rgba(238, 127, 69, 0.12);
+  --acento-borde: rgba(238, 127, 69, 0.35);
+  --sobre-acento: #1c0f07;
+  /* Alias histórico: los componentes usan --tinte para el color de acción. */
+  --tinte: var(--acento);
+  --peligro: var(--acento);
+  --exito: #6fcf97;
+  --foco: #f3a77d;
+  --sombra: 0 1px 0 rgba(255, 255, 255, 0.025) inset, 0 14px 28px -16px rgba(0, 0, 0, 0.7);
 
-  --estado-postulado: #a3abc4;
-  --estado-solicitado: #8fbaf0;
-  --estado-cvvisto: #5fd3e6;
-  --estado-enproceso: #8f9cff;
-  --estado-test: #ffc061;
-  --estado-finalista: #5ee3a1;
-  --estado-cerrada: #d98ca0;
+  /* Estados de postulación: tonos apagados, distinguibles sin competir con el acento. */
+  --estado-postulado: #9a9aa3;
+  --estado-solicitado: #a3b1c2;
+  --estado-cvvisto: #8fbcc3;
+  --estado-enproceso: #b7a6d9;
+  --estado-test: #e9b46f;
+  --estado-finalista: #7fcf9c;
+  --estado-cerrada: #c08b8b;
 }

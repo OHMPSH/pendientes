@@ -25,7 +25,7 @@
 
     <Embudo porEstado={resumen.porEstado} cerradas={resumen.cerradas} alElegir={() => ir("activas")} />
 
-    <section class="vidrio recientes">
+    <section class="tarjeta recientes">
       <h2>Cambios recientes</h2>
       <ul>
         {#each resumen.recientes as r, i (i)}

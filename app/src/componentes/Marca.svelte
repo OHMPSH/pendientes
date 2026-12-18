@@ -29,12 +29,15 @@
     place-items: center;
     flex: none;
     padding: 0;
-    border: 1.5px solid color-mix(in srgb, var(--c) 70%, var(--texto-3));
+    border: 1.5px solid #4a4a52;
     border-radius: 50%;
     background: none;
     transition:
       background var(--medio) var(--curva),
       transform var(--rapido) var(--curva);
+  }
+  .marca:hover:not(.hecho) {
+    border-color: var(--c);
   }
   .marca:active {
     transform: scale(0.88);
@@ -43,7 +46,7 @@
     width: 70%;
     height: 70%;
     fill: none;
-    stroke: #0b0d1a;
+    stroke: var(--sobre-acento);
     stroke-width: 2.2;
     stroke-linecap: round;
     stroke-linejoin: round;
@@ -54,7 +57,6 @@
   .hecho {
     border-color: var(--c);
     background: var(--c);
-    box-shadow: 0 0 12px -2px var(--c);
   }
   .hecho svg {
     stroke-dashoffset: 0;

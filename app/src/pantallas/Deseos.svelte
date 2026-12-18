@@ -1,6 +1,7 @@
 <script lang="ts">
   import Encabezado from "../componentes/Encabezado.svelte";
   import Portada from "../componentes/Portada.svelte";
+  import Icono from "../componentes/Icono.svelte";
   import Boton from "../componentes/Boton.svelte";
   import DetalleDeseo from "../componentes/DetalleDeseo.svelte";
   import * as api from "../lib/api";
@@ -73,7 +74,7 @@
     </Encabezado>
 
     {#if creando}
-      <form class="nuevo vidrio" onsubmit={crear}>
+      <form class="nuevo tarjeta" onsubmit={crear}>
         <label class="ancho">
           <span>Qué quieres</span>
           <!-- svelte-ignore a11y_autofocus -->
@@ -118,11 +119,10 @@
         {#each lista as d (d.id)}
           <li>
             <button class:elegido={elegido?.id === d.id} onclick={() => (elegido = d)}>
-              <Portada titulo={d.nombre} paleta={d.portada} icono={iconoTipo(d.tipo)} />
-              <span class="nombre">{d.nombre}</span>
+              <Portada titulo={d.nombre} icono={iconoTipo(d.tipo)} />
               <span class="precio">
                 {d.precio ? dinero(d.precio) : "Sin precio"}
-                {#if d.prioridad === 3}<span class="estrella" aria-label="Prioridad alta">★</span>{/if}
+                {#if d.prioridad === 3}<span class="estrella" role="img" aria-label="Prioridad alta"><Icono nombre="estrella" tam={13} /></span>{/if}
               </span>
             </button>
           </li>
@@ -203,12 +203,6 @@
     outline: 2px solid var(--tinte);
     outline-offset: 3px;
   }
-  .nombre {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-weight: 500;
-  }
   .precio {
     color: var(--texto-2);
     font-size: var(--t-s);
@@ -216,7 +210,7 @@
   }
   .estrella {
     margin-left: 4px;
-    color: #ffc35a;
+    color: var(--acento);
   }
   .vacio {
     color: var(--texto-2);

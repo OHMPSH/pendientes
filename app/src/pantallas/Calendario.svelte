@@ -64,7 +64,7 @@
       </div>
     </header>
 
-    <div class="rejilla vidrio" role="grid" aria-label={titulo}>
+    <div class="rejilla tarjeta" role="grid" aria-label={titulo}>
       {#each SEMANA as s (s)}<span class="cabeza" role="columnheader">{s}</span>{/each}
       {#each dias as d (d.dia)}
         <button
@@ -94,7 +94,7 @@
     {:else}
       <ul>
         {#each delDia as e (e.id)}
-          <li class="vidrio" style:--c={COLOR_CALENDARIO[e.calendario]}>
+          <li class="tarjeta" style:--c={COLOR_CALENDARIO[e.calendario]}>
             <span class="titulo">{e.titulo}</span>
             <span class="detalle">{horaDe(e.inicio)} a {horaDe(e.fin)}{e.lugar ? `, ${e.lugar}` : ""}</span>
           </li>
@@ -194,14 +194,24 @@
     font-variant-numeric: tabular-nums;
   }
   .hoy .numero {
-    background: var(--tinte);
-    color: #0b0d1a;
+    background: var(--acento);
+    color: var(--sobre-acento);
+  }
+  /* Evento en la cuadrícula: punto del color de su calendario y texto neutro. */
+  .evento::before {
+    content: "";
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    margin-right: 5px;
+    border-radius: 50%;
+    background: var(--c);
+    vertical-align: 1px;
   }
   .evento {
     padding: 1px 6px;
-    border-left: 3px solid var(--c);
-    border-radius: 4px;
-    background: color-mix(in srgb, var(--c) 18%, transparent);
+    border-radius: 6px;
+    background: var(--superficie-2);
     font-size: var(--t-xs);
     overflow: hidden;
     text-overflow: ellipsis;
@@ -236,13 +246,26 @@
     list-style: none;
   }
   li {
+    position: relative;
     display: flex;
     flex-direction: column;
-    padding: var(--esp-3);
-    border-left: 3px solid var(--c);
+    padding: var(--esp-3) var(--esp-3) var(--esp-3) calc(var(--esp-3) + 14px);
+  }
+  li::before {
+    content: "";
+    position: absolute;
+    top: calc(var(--esp-3) + 6px);
+    left: var(--esp-3);
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--c);
   }
   .proximos li {
-    padding: var(--esp-1) var(--esp-3);
+    padding: var(--esp-1) var(--esp-3) var(--esp-1) calc(var(--esp-3) + 14px);
+  }
+  .proximos li::before {
+    top: calc(var(--esp-1) + 6px);
   }
   .titulo {
     font-weight: 500;

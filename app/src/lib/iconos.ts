@@ -38,6 +38,7 @@ export const ICONOS = {
   prioridad: "M12 4.5v10M12 18.5v.5",
   hoy: "M5 6h14v13H5zM5 10h14M9 4v4M15 4v4M10 14.5l1.5 1.5 3-3",
   todos: "M4 6h16M4 12h16M4 18h16",
+  abrir: "M8 16 16 8M9.5 8H16v6.5",
 } as const;
 
 export type NombreIcono = keyof typeof ICONOS;

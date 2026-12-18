@@ -22,3 +22,6 @@ node_modules/
 # App
 app/dist/
 app/src-tauri/gen/
+
+# Notas de trabajo del diseño (solo locales)
+.impeccable/

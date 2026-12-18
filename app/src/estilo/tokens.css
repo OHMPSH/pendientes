@@ -1,7 +1,8 @@
 /* Medidas y tipografía. */
 :root {
-  --letra: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
-  --letra-display: "Segoe UI Variable Display", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  /* Una sola familia (Onest, servida desde la app) para todo. */
+  --letra: "Onest", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --letra-display: var(--letra);
 
   /* Escala tipográfica (razón ~1.2, con un salto grande para títulos) */
   --t-xs: 12px;
@@ -9,8 +10,8 @@
   --t-m: 14px;
   --t-l: 16px;
   --t-xl: 20px;
-  --t-2xl: 30px;
-  --t-3xl: 40px;
+  --t-2xl: 28px;
+  --t-3xl: 44px;
 
   --esp-1: 4px;
   --esp-2: 8px;
@@ -22,8 +23,8 @@
 
   /* Radios por jerarquía: lo grande más redondo que lo chico. */
   --radio-capa: 22px;
-  --radio-panel: 18px;
-  --radio-control: 10px;
+  --radio-panel: 20px;
+  --radio-control: 12px;
   --radio-chip: 999px;
 
   --riel-ancho: 76px;

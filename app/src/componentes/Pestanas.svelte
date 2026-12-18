@@ -29,8 +29,9 @@
     font-size: var(--t-s);
   }
   button.activa {
-    background: var(--superficie-3);
-    color: var(--texto);
+    border-color: var(--acento-borde);
+    background: var(--acento-fondo);
+    color: var(--acento);
     font-weight: 600;
   }
   @media (max-width: 1000px) {

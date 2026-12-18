@@ -72,7 +72,7 @@
     overflow-y: auto;
     padding: var(--esp-5);
     border-left: 1px solid var(--borde);
-    background: var(--vidrio-fuerte);
+    background: var(--capa);
     animation: entrar var(--medio) var(--curva);
   }
   @keyframes entrar {

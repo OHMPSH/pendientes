@@ -75,7 +75,7 @@
           {@const cat = CATEGORIA[c.categoria]}
           <li>
             <button class="fila" class:activa={elegido?.id === c.id} class:atendido={c.atendido} onclick={() => abrir(c)}>
-              <IconoModulo icono={cat.icono} color={cat.color} tam={38} />
+              <IconoModulo icono={cat.icono} tam={38} />
               <div class="cuerpo">
                 <div class="linea">
                   <span class="remitente">{c.remitente}</span>
@@ -99,7 +99,7 @@
       {@const cat = CATEGORIA[elegido.categoria]}
       {@const cu = cuenta(elegido.cuenta)}
       <header>
-        <IconoModulo icono={cat.icono} color={cat.color} tam={48} />
+        <IconoModulo icono={cat.icono} tam={48} />
         <div>
           <span class="remitente">{elegido.remitente}</span>
           <span class="meta">
@@ -112,7 +112,7 @@
 
       <dl class="datos">
         {#each elegido.datos as d (d.etiqueta)}
-          <div class="vidrio">
+          <div class="tarjeta">
             <dt>{d.etiqueta}</dt>
             <dd>{valorLegible(d.valor)}</dd>
           </div>
@@ -223,8 +223,7 @@
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background: var(--tinte);
-    box-shadow: 0 0 8px var(--tinte);
+    background: var(--acento);
   }
   .detalle {
     flex: 1;

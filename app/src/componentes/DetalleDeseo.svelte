@@ -21,7 +21,7 @@
   <div class="arriba">
     <Boton tipo="sutil" icono="cerrar" titulo="Cerrar" onclick={cerrar} />
   </div>
-  <div class="portada"><Portada titulo={deseo.nombre} paleta={deseo.portada} icono={deseo.tipo === "comprar" ? "pago" : deseo.tipo} /></div>
+  <div class="portada"><Portada titulo={deseo.nombre} icono={deseo.tipo === "comprar" ? "pago" : deseo.tipo} /></div>
   <h2>{deseo.nombre}</h2>
   <dl>
     <div><dt>Tipo</dt><dd>{TIPO[deseo.tipo]}</dd></div>
@@ -50,7 +50,7 @@
     padding: var(--esp-4) var(--esp-5) var(--esp-5);
     overflow-y: auto;
     border-left: 1px solid var(--borde);
-    background: var(--vidrio-fuerte);
+    background: var(--capa);
     animation: entrar var(--medio) var(--curva);
   }
   @keyframes entrar {

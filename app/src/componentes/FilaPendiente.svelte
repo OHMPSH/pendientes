@@ -15,7 +15,6 @@
 <li class:hecho={p.hecho}>
   <Marca
     hecho={p.hecho}
-    color={COLOR_LISTA[p.lista]}
     etiqueta={p.hecho ? `Marcar «${p.titulo}» como pendiente` : `Marcar «${p.titulo}» como hecho`}
     alCambiar={() => guardar({ ...p, hecho: !p.hecho })}
   />

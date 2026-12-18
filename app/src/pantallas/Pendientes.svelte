@@ -69,7 +69,7 @@
   <Encabezado titulo={nombre} subtitulo={vista === "hechos" ? `${total} terminados` : `${total} por hacer`} />
 
   {#if vista !== "hechos"}
-    <form class="nuevo vidrio" onsubmit={agregar}>
+    <form class="nuevo tarjeta" onsubmit={agregar}>
       <label class="texto">
         <span class="oculto-visual">Nuevo pendiente</span>
         <input placeholder="Agrega un pendiente y presiona Enter" bind:value={titulo} />
@@ -100,7 +100,7 @@
     {#if s.items.length}
       <section>
         {#if s.nombre}<h2>{s.nombre} <span>{s.items.length}</span></h2>{/if}
-        <ul class="vidrio">
+        <ul class="tarjeta">
           {#each s.items as p (p.id)}<FilaPendiente {p} {guardar} />{/each}
         </ul>
       </section>

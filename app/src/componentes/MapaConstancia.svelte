@@ -8,7 +8,7 @@
   const celdas = $derived(mapa(habito, semanas));
 </script>
 
-<div class="mapa" style:--c={habito.color} style:--n={semanas} role="img" aria-label="Constancia de {habito.nombre} en las últimas {semanas} semanas">
+<div class="mapa" style:--n={semanas} role="img" aria-label="Constancia de {habito.nombre} en las últimas {semanas} semanas">
   {#each celdas as semana, s (s)}
     {#each semana as c (c.dia)}
       <span
@@ -28,9 +28,9 @@
     grid-template-rows: repeat(7, 1fr);
     grid-template-columns: repeat(var(--n), 1fr);
     grid-auto-flow: column;
-    gap: 2px;
+    gap: 3px;
     width: 100%;
-    max-width: calc(var(--n) * 12px);
+    max-width: calc(var(--n) * 15px);
   }
   .celda {
     aspect-ratio: 1;
@@ -41,8 +41,7 @@
     background: rgba(255, 255, 255, 0.09);
   }
   .celda.hecho {
-    background: var(--c);
-    box-shadow: 0 0 6px -1px var(--c);
+    background: rgba(238, 127, 69, 0.78);
   }
   .celda.futuro {
     background: transparent;

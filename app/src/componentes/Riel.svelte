@@ -21,7 +21,7 @@
       title={m.nombre}
       onclick={() => ir(m.id)}
     >
-      <IconoModulo icono={m.icono} color={m.color} tam={42} />
+      <IconoModulo icono={m.icono} tam={42} activo={actual === m.id} />
       {#if n}<span class="globo" aria-hidden="true">{n > 99 ? "99+" : n}</span>{/if}
     </button>
   </li>
@@ -45,7 +45,7 @@
     flex: none;
     width: var(--riel-ancho);
     padding: var(--esp-4) 0;
-    background: rgba(5, 6, 14, 0.55);
+    background: var(--capa);
     border-right: 1px solid var(--borde);
   }
   ul {
@@ -58,75 +58,53 @@
     list-style: none;
   }
   li {
-    position: relative;
-    width: 100%;
     display: flex;
     justify-content: center;
-  }
-  /* Indicador a la izquierda, como Discord: punto al pasar, barra alta si está activo. */
-  li::before {
-    content: "";
-    position: absolute;
-    left: 0;
-    top: 50%;
-    width: 4px;
-    height: 0;
-    border-radius: 0 4px 4px 0;
-    background: var(--texto);
-    transform: translateY(-50%);
-    transition: height var(--medio) var(--curva);
-  }
-  li:hover::before {
-    height: 18px;
-  }
-  li.activo::before {
-    height: 36px;
+    width: 100%;
   }
   .separador {
-    width: 32px;
-    height: 2px;
+    width: 28px;
+    height: 1px;
     margin: var(--esp-1) 0;
-    border-radius: 2px;
-    background: var(--borde-luz);
-  }
-  .separador::before {
-    display: none;
+    background: var(--borde-fuerte);
   }
   button {
     position: relative;
-    padding: 3px;
+    padding: 0;
     border: 0;
-    border-radius: 16px;
+    border-radius: 13px;
     background: none;
-    opacity: 0.78;
-    filter: saturate(0.85);
-    transition:
-      opacity var(--rapido) var(--curva),
-      filter var(--rapido) var(--curva),
-      transform var(--rapido) var(--curva);
+    color: var(--texto-2);
+    transition: transform var(--rapido) var(--curva);
   }
-  button:hover,
-  .activo button {
-    opacity: 1;
-    filter: none;
+  /* Los inactivos van sin cuadro: solo el icono, para que el activo destaque. */
+  button :global(.cuadro:not(.activo)) {
+    border-color: transparent;
+    background: transparent;
+    color: var(--texto-2);
+  }
+  button:hover :global(.cuadro:not(.activo)) {
+    background: var(--tarjeta-2);
+    color: var(--texto);
   }
   button:active {
     transform: scale(0.94);
   }
   .globo {
     position: absolute;
-    right: -4px;
-    bottom: -3px;
-    min-width: 20px;
-    height: 20px;
+    top: -3px;
+    right: -5px;
+    min-width: 18px;
+    height: 18px;
     padding: 0 5px;
-    border: 3px solid #0b0d1a;
-    border-radius: 10px;
-    background: #f23f5d;
-    color: #fff;
-    font-size: 11px;
+    border: 2px solid var(--capa);
+    border-radius: 9px;
+    background: var(--acento);
+    color: var(--sobre-acento);
+    font-size: 10px;
     font-weight: 700;
     line-height: 14px;
     text-align: center;
+    font-variant-numeric: tabular-nums;
   }
 </style>

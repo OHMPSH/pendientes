@@ -2,36 +2,31 @@
   import Icono from "./Icono.svelte";
   import type { NombreIcono } from "../lib/iconos";
 
-  /** Cuadro redondeado con degradado e icono blanco, como las apps de iCloud. */
-  let { icono, color, tam = 40 }: { icono: NombreIcono; color: [string, string]; tam?: number } = $props();
+  /** Icono de línea en un cuadro carbón; en naranja cuando representa lo activo. */
+  let { icono, tam = 36, activo = false }: { icono: NombreIcono; tam?: number; activo?: boolean } = $props();
 </script>
 
-<span
-  class="tile"
-  style:--a={color[0]}
-  style:--b={color[1]}
-  style:width="{tam}px"
-  style:height="{tam}px"
-  style:border-radius="{Math.round(tam * 0.3)}px"
->
-  <Icono nombre={icono} tam={Math.round(tam * 0.52)} />
+<span class="cuadro" class:activo style:width="{tam}px" style:height="{tam}px">
+  <Icono nombre={icono} tam={Math.round(tam * 0.5)} />
 </span>
 
 <style>
-  .tile {
+  .cuadro {
     display: grid;
     place-items: center;
     flex: none;
-    color: #fff;
-    background:
-      radial-gradient(120% 90% at 20% 0%, rgba(255, 255, 255, 0.35), transparent 55%),
-      linear-gradient(150deg, var(--a), var(--b));
-    box-shadow:
-      0 1px 0 rgba(255, 255, 255, 0.35) inset,
-      0 6px 14px -6px color-mix(in srgb, var(--b) 70%, transparent);
+    border: 1px solid var(--borde-fuerte);
+    border-radius: 30%;
+    background: var(--tarjeta-2);
+    color: var(--texto);
+    transition:
+      color var(--rapido) var(--curva),
+      background var(--rapido) var(--curva),
+      border-color var(--rapido) var(--curva);
   }
-  .tile :global(svg) {
-    stroke-width: 2;
-    filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.25));
+  .activo {
+    border-color: var(--acento-borde);
+    background: var(--acento-fondo);
+    color: var(--acento);
   }
 </style>

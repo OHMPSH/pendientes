@@ -83,7 +83,7 @@
           {#each pendientes as p (p.id)}
             {@const c = cuandoVence(p.limite!)}
             <li>
-              <Marca hecho={false} etiqueta="Marcar «{p.titulo}» como hecho" color={modulo("pendientes").color[0]} alCambiar={() => completar(p)} />
+              <Marca hecho={false} etiqueta="Marcar «{p.titulo}» como hecho" alCambiar={() => completar(p)} />
               <div class="cuerpo">
                 <span class="titulo">{p.titulo}</span>
                 {#if p.detalle}<span class="detalle">{p.detalle}</span>{/if}
@@ -98,7 +98,7 @@
         <ul class="filas">
           {#each proximos as p (p.id)}
             <li>
-              <Marca hecho={false} etiqueta="Marcar «{p.titulo}» como hecho" color={modulo("pendientes").color[0]} alCambiar={() => completar(p)} />
+              <Marca hecho={false} etiqueta="Marcar «{p.titulo}» como hecho" alCambiar={() => completar(p)} />
               <div class="cuerpo">
                 <span class="titulo">{p.titulo}</span>
                 {#if p.detalle}<span class="detalle">{p.detalle}</span>{/if}
@@ -134,7 +134,7 @@
         {#each habitos as h (h.id)}
           {@const listo = h.hechos.includes(hoy)}
           <li>
-            <Marca hecho={listo} color={h.color} etiqueta="{h.nombre}: {listo ? 'desmarcar' : 'marcar como hecho'}" tam={24} alCambiar={() => marcar(h)} />
+            <Marca hecho={listo} etiqueta="{h.nombre}: {listo ? 'desmarcar' : 'marcar como hecho'}" tam={24} alCambiar={() => marcar(h)} />
             <span class="titulo" class:listo>{h.nombre}</span>
             <span class="racha" title="Racha de días">
               <Icono nombre="llama" tam={14} />{racha(h)}
@@ -152,7 +152,7 @@
           {#each correos as c (c.id)}
             {@const cat = CATEGORIA[c.categoria]}
             <li>
-              <IconoModulo icono={cat.icono} color={cat.color} tam={30} />
+              <IconoModulo icono={cat.icono} tam={30} />
               <div class="cuerpo">
                 <span class="titulo">{c.remitente}</span>
                 <span class="detalle">{c.asunto}</span>
@@ -199,7 +199,7 @@
       <ul class="portadas">
         {#each deseos as d (d.id)}
           <li>
-            <Portada titulo={d.nombre} paleta={d.portada} icono={d.tipo === "comprar" ? "pago" : d.tipo} />
+            <Portada titulo={d.nombre} icono={d.tipo === "comprar" ? "pago" : d.tipo} />
             <span class="detalle">{d.precio ? dinero(d.precio) : "Sin precio"}</span>
           </li>
         {/each}
@@ -317,23 +317,36 @@
     font-weight: 600;
     font-variant-numeric: tabular-nums;
   }
-  /* Agenda: línea de tiempo con el color de cada calendario. */
+  /* Agenda: cada evento con un punto del color de su calendario; el siguiente resalta en naranja. */
   .agenda-lista li {
+    position: relative;
     display: flex;
     gap: var(--esp-3);
-    padding: var(--esp-2) 0 var(--esp-2) var(--esp-3);
-    border-left: 3px solid var(--c);
-    margin-bottom: var(--esp-2);
-    border-radius: 2px;
-    opacity: 0.7;
+    padding: var(--esp-2) var(--esp-3) var(--esp-2) calc(var(--esp-3) + 14px);
+    margin-bottom: var(--esp-1);
+    border: 1px solid transparent;
+    border-radius: var(--radio-control);
+    color: var(--texto-2);
+  }
+  .agenda-lista li::before {
+    content: "";
+    position: absolute;
+    top: calc(var(--esp-2) + 7px);
+    left: var(--esp-3);
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--c);
   }
   .agenda-lista li.siguiente {
-    opacity: 1;
-    background: linear-gradient(90deg, color-mix(in srgb, var(--c) 16%, transparent), transparent);
+    border-color: var(--acento-borde);
+    background: var(--acento-fondo);
+    color: var(--texto);
   }
   .hora {
     flex: none;
-    width: 64px;
+    width: 72px;
+    white-space: nowrap;
     color: var(--texto-2);
     font-size: var(--t-s);
     font-variant-numeric: tabular-nums;
@@ -370,7 +383,7 @@
     display: inline-flex;
     align-items: center;
     gap: 2px;
-    color: #ffb547;
+    color: var(--texto-2);
     font-size: var(--t-xs);
     font-weight: 700;
     font-variant-numeric: tabular-nums;
@@ -386,7 +399,8 @@
     gap: 2px;
   }
   .numero {
-    color: var(--c);
+    color: var(--texto);
+    letter-spacing: -0.03em;
     font-family: var(--letra-display);
     font-size: var(--t-2xl);
     font-weight: 700;
@@ -397,7 +411,7 @@
     height: 4px;
     margin-top: var(--esp-2);
     border-radius: 2px;
-    background: linear-gradient(90deg, var(--c) calc(var(--p) * 100%), rgba(255, 255, 255, 0.08) 0);
+    background: linear-gradient(90deg, var(--acento) calc(var(--p) * 100%), #26262b 0);
   }
   .recientes {
     margin-top: var(--esp-4);
@@ -422,14 +436,15 @@
     gap: var(--esp-2);
     margin-top: var(--esp-4);
     padding: var(--esp-3);
-    border: 1px solid color-mix(in srgb, var(--estado-enproceso) 40%, transparent);
+    border: 1px solid var(--borde-fuerte);
     border-radius: var(--radio-control);
-    background: color-mix(in srgb, var(--estado-enproceso) 12%, transparent);
+    background: var(--tarjeta-2);
     color: var(--texto);
     text-align: left;
   }
   .aviso:hover {
-    background: color-mix(in srgb, var(--estado-enproceso) 20%, transparent);
+    border-color: var(--acento-borde);
+    background: var(--acento-fondo);
   }
   .portadas {
     display: grid;

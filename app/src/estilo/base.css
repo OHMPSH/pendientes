@@ -1,3 +1,20 @@
+@font-face {
+  font-family: "Onest";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/fuentes/onest-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Onest";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/fuentes/onest-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
 *,
 *::before,
 *::after {
@@ -11,13 +28,6 @@ body,
   margin: 0;
 }
 
-/* El tinte del fondo es una propiedad registrada: así el cambio de módulo se anima. */
-@property --tinte {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: #7c8cff;
-}
-
 body {
   font-family: var(--letra);
   font-size: var(--t-m);
@@ -25,17 +35,9 @@ body {
   color: var(--texto);
   background: var(--fondo);
   -webkit-font-smoothing: antialiased;
+  
   overflow: hidden;
-}
-
-/* Fondo: tres luces difusas fijas; la de arriba toma el color del módulo abierto. */
-#app {
-  background:
-    radial-gradient(900px 620px at 18% -12%, color-mix(in srgb, var(--tinte) 34%, transparent), transparent 70%),
-    radial-gradient(800px 600px at 100% 8%, rgba(150, 70, 255, 0.2), transparent 65%),
-    radial-gradient(1000px 700px at 55% 125%, rgba(20, 160, 200, 0.16), transparent 65%),
-    linear-gradient(160deg, #0d1022 0%, #090b16 60%, #0b0a18 100%);
-  transition: --tinte var(--lento) var(--curva);
+  caret-color: var(--acento);
 }
 
 h1,
@@ -63,7 +65,7 @@ button {
 }
 
 select option {
-  background: #171a2e;
+  background: var(--tarjeta-2);
 }
 
 :focus-visible {
@@ -73,7 +75,7 @@ select option {
 }
 
 ::selection {
-  background: var(--acento-fondo);
+  background: rgba(238, 127, 69, 0.3);
 }
 
 ::-webkit-scrollbar {
@@ -83,7 +85,7 @@ select option {
 ::-webkit-scrollbar-thumb {
   border: 3px solid transparent;
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.14) padding-box;
+  background: #2a2a2f padding-box;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
@@ -98,11 +100,13 @@ select option {
   white-space: nowrap;
 }
 
-/* Panel de vidrio: base de mosaicos, listas y formularios. */
-.vidrio {
+/* Tarjeta: carbón con borde fino y una retícula de puntos muy tenue. */
+.tarjeta {
   border: 1px solid var(--borde);
   border-radius: var(--radio-panel);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.025));
+  background:
+    radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1.4px) 0 0 / 16px 16px,
+    var(--tarjeta);
   box-shadow: var(--sombra);
 }
 
@@ -110,10 +114,13 @@ select option {
 .campo {
   height: 38px;
   padding: 0 var(--esp-3);
-  border: 1px solid var(--borde);
+  border: 1px solid var(--borde-fuerte);
   border-radius: var(--radio-control);
-  background: rgba(0, 0, 0, 0.22);
+  background: var(--tarjeta-2);
   transition: border-color var(--rapido) var(--curva);
+}
+.campo:hover {
+  border-color: #3a3a41;
 }
 .campo:focus,
 .campo:focus-within {
