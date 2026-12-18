@@ -266,3 +266,22 @@ fn excel_bloqueado_se_reintenta_en_la_siguiente_corrida() {
     assert_eq!(r.cambios_excel_aplicados, 1);
     assert!(!fila(&e.excel, 3).activa);
 }
+
+#[test]
+fn corrida_guarda_lo_capturado() {
+    let e = entorno();
+    let mut c = correo(
+        "1",
+        CT,
+        "Alex, tienes novedades en tu postulación a Técnico de Fibra Óptica",
+    );
+    c.cuerpo = Some(cuerpo_ct("Visto"));
+    let mut fuente = FuenteFalsa { correos: vec![c] };
+    let r = ejecutar(&e.cfg, &e.db, &e.reglas, &mut fuente, AHORA).unwrap();
+    assert_eq!(r.sin_coincidencia, 1);
+    let lista = e.db.eventos_por_revisar().unwrap();
+    assert_eq!(lista.len(), 1);
+    assert_eq!(lista[0].puesto, "tecnico de fibra optica");
+    assert_eq!(lista[0].empresa, "");
+    assert_eq!(lista[0].reglas, "ct-visto");
+}

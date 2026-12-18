@@ -131,6 +131,10 @@ fn procesar_correo(
         Some(c) if c.ignorar => "ignorado",
         Some(_) => "ok",
     };
+    // Lo capturado por la primera regla que no ignora (para revisar a mano después).
+    let capturado = coincidencias
+        .iter()
+        .find(|c| !c.ignorar && (c.puesto.is_some() || c.empresa.is_some()));
     let evento_id = db.insertar_evento(
         &NuevoEvento {
             gmail_id: correo.id.clone(),
@@ -145,6 +149,10 @@ fn procesar_correo(
                 .join(","),
             resultado: resultado.into(),
             vacante_id: None,
+            puesto: capturado.and_then(|c| c.puesto.clone()).unwrap_or_default(),
+            empresa: capturado
+                .and_then(|c| c.empresa.clone())
+                .unwrap_or_default(),
         },
         ahora,
     )?;

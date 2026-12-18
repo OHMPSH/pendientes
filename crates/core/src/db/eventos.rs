@@ -20,6 +20,23 @@ pub struct NuevoEvento {
     /// ok | revisar | sin_coincidencia | ignorado | sin_regla
     pub resultado: String,
     pub vacante_id: Option<i64>,
+    /// Puesto y empresa capturados por la regla (normalizados; vacíos si no hubo).
+    pub puesto: String,
+    pub empresa: String,
+}
+
+/// Correo que espera una decisión manual (`motor revisar`).
+#[derive(Debug, Clone)]
+pub struct EventoRevisar {
+    pub id: i64,
+    /// Fecha ISO del correo.
+    pub fecha: String,
+    pub remitente: String,
+    pub asunto: String,
+    pub reglas: String,
+    pub resultado: String,
+    pub puesto: String,
+    pub empresa: String,
 }
 
 impl Db {
@@ -34,8 +51,8 @@ impl Db {
     pub fn insertar_evento(&self, e: &NuevoEvento, ahora: i64) -> Resultado<i64> {
         self.conn.execute(
             "INSERT INTO eventos_correo (gmail_id, remitente, asunto, fecha, extracto, reglas,
-                    resultado, vacante_id, procesado_en)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                    resultado, vacante_id, procesado_en, puesto, empresa)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
             params![
                 e.gmail_id,
                 e.remitente,
@@ -45,7 +62,9 @@ impl Db {
                 e.reglas,
                 e.resultado,
                 e.vacante_id,
-                iso(ahora)
+                iso(ahora),
+                e.puesto,
+                e.empresa
             ],
         )?;
         Ok(self.conn.last_insert_rowid())
@@ -65,6 +84,37 @@ impl Db {
         Ok(())
     }
 
+    /// Correos "revisar" y "sin_coincidencia", del más nuevo al más viejo.
+    pub fn eventos_por_revisar(&self) -> Resultado<Vec<EventoRevisar>> {
+        let mut st = self.conn.prepare(
+            "SELECT id, fecha, remitente, asunto, reglas, resultado, puesto, empresa
+             FROM eventos_correo WHERE resultado IN ('revisar', 'sin_coincidencia')
+             ORDER BY fecha DESC, id DESC",
+        )?;
+        let filas = st.query_map([], fila_revisar)?;
+        Ok(filas.collect::<Result<_, _>>()?)
+    }
+
+    /// Un evento cualquiera, con los mismos datos que `eventos_por_revisar`.
+    pub fn evento(&self, id: i64) -> Resultado<Option<EventoRevisar>> {
+        let mut st = self.conn.prepare(
+            "SELECT id, fecha, remitente, asunto, reglas, resultado, puesto, empresa
+             FROM eventos_correo WHERE id = ?1",
+        )?;
+        let mut filas = st.query_map([id], fila_revisar)?;
+        Ok(filas.next().transpose()?)
+    }
+
+    /// Cierra la revisión manual: resultado "asignado" o "descartado".
+    pub fn cerrar_revision(
+        &self,
+        evento_id: i64,
+        resultado: &str,
+        vacante_id: Option<i64>,
+    ) -> Resultado<()> {
+        self.actualizar_evento(evento_id, resultado, vacante_id)
+    }
+
     /// Cuántos eventos hay por resultado (para `motor estado`).
     pub fn conteo_eventos(&self) -> Resultado<Vec<(String, i64)>> {
         let mut st = self.conn.prepare(
@@ -73,4 +123,17 @@ impl Db {
         let filas = st.query_map([], |f| Ok((f.get(0)?, f.get(1)?)))?;
         Ok(filas.collect::<Result<_, _>>()?)
     }
+}
+
+fn fila_revisar(f: &rusqlite::Row) -> rusqlite::Result<EventoRevisar> {
+    Ok(EventoRevisar {
+        id: f.get(0)?,
+        fecha: f.get(1)?,
+        remitente: f.get(2)?,
+        asunto: f.get(3)?,
+        reglas: f.get(4)?,
+        resultado: f.get(5)?,
+        puesto: f.get(6)?,
+        empresa: f.get(7)?,
+    })
 }

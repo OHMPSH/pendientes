@@ -15,11 +15,14 @@ use crate::error::{Error, Resultado};
 
 pub use avisos::Aviso;
 pub use cambios_excel::CambioExcel;
-pub use eventos::NuevoEvento;
+pub use eventos::{EventoRevisar, NuevoEvento};
 pub use vacantes::{Historial, Vacante};
 
 /// Migraciones en orden; la posición + 1 es la versión.
-const MIGRACIONES: &[&str] = &[include_str!("sql/001_inicial.sql")];
+const MIGRACIONES: &[&str] = &[
+    include_str!("sql/001_inicial.sql"),
+    include_str!("sql/002_captura.sql"),
+];
 
 pub struct Db {
     conn: Connection,

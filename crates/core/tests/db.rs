@@ -49,10 +49,10 @@ fn migracion_deja_version_1_y_es_idempotente() {
     let dir = tempfile::tempdir().unwrap();
     let ruta = dir.path().join("sub").join("p.db");
     let db = Db::abrir(&ruta).unwrap();
-    assert_eq!(db.version().unwrap(), 1);
+    assert_eq!(db.version().unwrap(), 2);
     drop(db);
     let db = Db::abrir(&ruta).unwrap();
-    assert_eq!(db.version().unwrap(), 1);
+    assert_eq!(db.version().unwrap(), 2);
 }
 
 #[test]
@@ -210,6 +210,8 @@ fn eventos_se_detectan_duplicados() {
         reglas: "ct-finalizado".into(),
         resultado: "ok".into(),
         vacante_id: None,
+        puesto: String::new(),
+        empresa: String::new(),
     };
     assert!(!db.existe_evento("abc").unwrap());
     db.insertar_evento(&ev, AHORA).unwrap();
@@ -243,4 +245,32 @@ fn meta_y_ejecuciones() {
     db.terminar_ejecucion(id, 3, 2, 0, "ok", "", AHORA).unwrap();
     db.crear_pendiente("Completar test", "Pandapé", None, None, 2, AHORA)
         .unwrap();
+}
+
+#[test]
+fn migracion_002_agrega_puesto_y_empresa() {
+    let db = Db::en_memoria().unwrap();
+    assert_eq!(db.version().unwrap(), 2);
+    let ev = NuevoEvento {
+        gmail_id: "x1".into(),
+        remitente: "jobs-noreply@linkedin.com".into(),
+        asunto: "Alex, se ha enviado tu solicitud a Andatel".into(),
+        fecha: AHORA,
+        extracto: String::new(),
+        reglas: "li-solicitado".into(),
+        resultado: "revisar".into(),
+        vacante_id: None,
+        puesto: "ingeniero de redes".into(),
+        empresa: "andatel".into(),
+    };
+    let id = db.insertar_evento(&ev, AHORA).unwrap();
+    let lista = db.eventos_por_revisar().unwrap();
+    assert_eq!(lista.len(), 1);
+    assert_eq!(lista[0].id, id);
+    assert_eq!(lista[0].puesto, "ingeniero de redes");
+    assert_eq!(lista[0].empresa, "andatel");
+
+    db.cerrar_revision(id, "descartado", None).unwrap();
+    assert!(db.eventos_por_revisar().unwrap().is_empty());
+    assert_eq!(db.evento(id).unwrap().unwrap().resultado, "descartado");
 }
