@@ -31,6 +31,18 @@ pub fn dia_mes_iso(iso: &str) -> String {
     }
 }
 
+/// Día local de hoy, "2026-12-18".
+pub fn dia_local() -> String {
+    Local::now().format("%Y-%m-%d").to_string()
+}
+
+/// Día de la semana de un "AAAA-MM-DD" (0 = domingo), o None si no es una fecha.
+pub fn dia_semana(dia: &str) -> Option<u8> {
+    chrono::NaiveDate::parse_from_str(dia, "%Y-%m-%d")
+        .ok()
+        .map(|f| f.weekday().num_days_from_sunday() as u8)
+}
+
 /// Segundos Unix actuales.
 pub fn ahora() -> i64 {
     Local::now().timestamp()

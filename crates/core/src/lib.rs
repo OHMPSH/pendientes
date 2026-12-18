@@ -2,6 +2,7 @@
 
 pub mod avisos;
 pub mod config;
+pub mod consultas;
 pub mod correo;
 pub mod corrida;
 pub mod db;

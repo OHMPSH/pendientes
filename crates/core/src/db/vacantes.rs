@@ -28,6 +28,10 @@ pub struct Historial {
     pub estado_anterior: Option<String>,
     pub estado_nuevo: String,
     pub origen: String,
+    /// Fecha ISO del cambio.
+    pub fecha: String,
+    /// Asunto del correo que lo causó ("" si no vino de un correo).
+    pub detalle: String,
 }
 
 const COLUMNAS: &str =
@@ -168,14 +172,40 @@ impl Db {
     /// Cambios de estado de una vacante, del más antiguo al más reciente.
     pub fn historial(&self, vacante_id: i64) -> Resultado<Vec<Historial>> {
         let mut st = self.conn.prepare(
-            "SELECT estado_anterior, estado_nuevo, origen FROM historial_vacante
-             WHERE vacante_id = ?1 ORDER BY id",
+            "SELECT h.estado_anterior, h.estado_nuevo, h.origen, h.fecha, COALESCE(e.asunto, '')
+             FROM historial_vacante h LEFT JOIN eventos_correo e ON e.id = h.evento_id
+             WHERE h.vacante_id = ?1 ORDER BY h.id",
         )?;
         let filas = st.query_map([vacante_id], |f| {
             Ok(Historial {
                 estado_anterior: f.get(0)?,
                 estado_nuevo: f.get(1)?,
                 origen: f.get(2)?,
+                fecha: f.get(3)?,
+                detalle: f.get(4)?,
+            })
+        })?;
+        Ok(filas.collect::<Result<_, _>>()?)
+    }
+
+    /// Los últimos cambios de estado de cualquier vacante, del más nuevo al más viejo.
+    pub fn cambios_recientes(
+        &self,
+        limite: i64,
+    ) -> Resultado<Vec<crate::consultas::CambioReciente>> {
+        let mut st = self.conn.prepare(
+            "SELECT v.puesto, v.empresa, h.estado_anterior, h.estado_nuevo, h.fecha
+             FROM historial_vacante h JOIN vacantes v ON v.id = h.vacante_id
+             WHERE h.estado_anterior IS NOT NULL
+             ORDER BY h.fecha DESC, h.id DESC LIMIT ?1",
+        )?;
+        let filas = st.query_map([limite], |f| {
+            Ok(crate::consultas::CambioReciente {
+                puesto: f.get(0)?,
+                empresa: f.get(1)?,
+                anterior: f.get(2)?,
+                nuevo: f.get(3)?,
+                fecha: f.get(4)?,
             })
         })?;
         Ok(filas.collect::<Result<_, _>>()?)
