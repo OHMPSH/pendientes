@@ -3,8 +3,8 @@
 Centro personal. El **motor** revisa cada hora tus cuentas de Gmail (la de trabajo y las
 personales que conectes), clasifica los correos con reglas (sin IA), guarda todo en SQLite
 y marca en tu Excel las postulaciones que se cerraron. De los correos personales saca
-pagos con fecha límite, paquetes, citas y avisos de seguridad. La **app** (Tauri) muestra
-todo y vive en la bandeja.
+pagos con fecha límite, paquetes, citas y avisos de seguridad. También lee el Google Calendar
+de cada cuenta. La **app** (Tauri) muestra todo y vive en la bandeja.
 
 ## Puesta en marcha (Windows)
 
@@ -28,11 +28,18 @@ notepad $env:APPDATA\Pendientes\config.toml   # datos de Google y ruta del Excel
 powershell -ExecutionPolicy Bypass -File despliegue\windows\instalar-tarea.ps1
 ```
 
+## Calendario
+
+- En cada revisión se leen los eventos de 60 días atrás a 180 adelante, solo lectura.
+- En Ajustes eliges el grupo de cada calendario (Personal, Trabajo o Postulaciones) y si se muestra.
+- Un evento pasa a Postulaciones si su título tiene una palabra de `[calendario]` en `reglas.toml`.
+- Si falta habilitar Google Calendar API, la revisión lo dice; ver `docs/google-cloud.md`.
+
 ## Instalar la app
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File despliegue\windows\crear-instalador.ps1   # app + motor
-.\target\release\bundle\nsis\Pendientes_0.1.0_x64-setup.exe
+.\target\release\bundle\nsis\Pendientes_0.2.0_x64-setup.exe
 # Después de instalar, la revisión de cada hora debe usar el motor instalado:
 powershell -ExecutionPolicy Bypass -File despliegue\windows\instalar-tarea.ps1 -Motor "$env:LOCALAPPDATA\Programs\Pendientes\motor.exe"
 ```

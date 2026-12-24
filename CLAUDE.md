@@ -33,6 +33,8 @@ Centro personal de seguimiento de postulaciones. Motor en Rust; app Tauri en la 
   · `motor asignar <#> <fila>` · `motor descartar <#>` · `motor probar-aviso`.
 - Varias cuentas de Gmail: la de `[google].correo` es la de trabajo (postulaciones y Excel);
   las demás son personales (pagos, paquetes, citas, seguridad). Un token por cuenta en keyring.
+- Calendario: `motor run` lee Google Calendar (solo lectura) de cada cuenta después de su correo.
+  El grupo y la visibilidad se eligen en Ajustes; ninguna corrida los cambia.
 
 ## Documentos
 - Diseño: `docs/superpowers/specs/` · Planes: `docs/superpowers/plans/`.

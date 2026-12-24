@@ -1,5 +1,7 @@
 # Pendientes: calendario con tus eventos reales
 
+**Estado:** terminada el 24 de diciembre de 2026 (versión 0.2.0).
+
 Etapa que sigue a "varias cuentas". Junta la Fase 4 (calendario) y la Fase 6 (Google Calendar). El motor lee los calendarios de cada cuenta de Gmail conectada y la app los muestra en Calendario y en Hoy. Solo lectura, sin IA.
 
 ## Por qué Google Calendar y no ICS
