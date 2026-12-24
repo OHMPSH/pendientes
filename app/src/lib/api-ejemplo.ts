@@ -25,6 +25,8 @@ import type {
   Vacante,
 } from "./tipos";
 
+export * from "./ejemplo-presupuesto";
+
 const esCierre = (e: Estado | null) => e === "Finalizado" || e === "Rechazado";
 const hoy = () => diaLocal();
 

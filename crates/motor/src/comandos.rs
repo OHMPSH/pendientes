@@ -113,6 +113,11 @@ fn corrida_completa(config: &Path, notificar_urgentes: bool) -> Resultado<()> {
     let db = Db::abrir(&cfg.ruta_base_datos())?;
     cuentas::asegurar_trabajo(&cfg, &db)?;
 
+    // Antes de conectar: los cobros no dependen del correo.
+    let hoy = tiempo::dia_local();
+    db.registrar_cobros(&hoy)?;
+    db.avisar_cobros(&hoy, tiempo::ahora())?;
+
     // Conectar cada cuenta activa; las que no tienen sesión se anotan y se avisa.
     let mut errores_previos = Vec::new();
     let mut fallos = Vec::new();
@@ -205,7 +210,13 @@ fn corrida_completa(config: &Path, notificar_urgentes: bool) -> Resultado<()> {
     // Al celular: un fallo de red solo se registra, la corrida sigue.
     if let Some(tema) = &cfg.avisos.ntfy_tema {
         for a in &pares {
-            if let Err(e) = ntfy::enviar(&cfg.avisos.ntfy_servidor, tema, &a.titulo, &a.cuerpo) {
+            // Los montos del presupuesto no salen de la computadora.
+            let cuerpo = if a.enlace.is_empty() {
+                "Los detalles están en Pendientes."
+            } else {
+                &a.cuerpo
+            };
+            if let Err(e) = ntfy::enviar(&cfg.avisos.ntfy_servidor, tema, &a.titulo, cuerpo) {
                 registro::error(&format!("{e}"));
             }
         }

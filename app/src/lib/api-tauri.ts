@@ -2,6 +2,7 @@
 // nombre (en snake_case), que lee o escribe la base SQLite del motor.
 
 import { invoke } from "@tauri-apps/api/core";
+import type { Apartado, Cada, Deuda, Movimiento, Presupuesto, Suscripcion } from "./presupuesto";
 import type {
   Ajustes,
   Calendario,
@@ -50,6 +51,16 @@ export const habitos = () => invoke<Habito[]>("habitos");
 export const marcarHabito = (id: number, dia: string) => invoke<Habito>("marcar_habito", { id, dia });
 export const guardarHabito = (h: HabitoNuevo | Habito) => invoke<Habito>("guardar_habito", { h });
 export const eliminarHabito = (id: number) => invoke<void>("eliminar_habito", { id });
+export const presupuesto = () => invoke<Presupuesto>("presupuesto");
+export const guardarSalario = (salario: number, cada: Cada) => invoke<void>("guardar_salario", { salario, cada });
+export const guardarApartado = (a: Apartado) => invoke<number>("guardar_apartado", { a });
+export const eliminarApartado = (id: number) => invoke<void>("eliminar_apartado", { id });
+export const guardarSuscripcion = (s: Suscripcion) => invoke<number>("guardar_suscripcion", { s });
+export const eliminarSuscripcion = (id: number) => invoke<void>("eliminar_suscripcion", { id });
+export const guardarDeuda = (d: Deuda) => invoke<number>("guardar_deuda", { d });
+export const eliminarDeuda = (id: number) => invoke<void>("eliminar_deuda", { id });
+export const guardarMovimiento = (m: Movimiento) => invoke<number>("guardar_movimiento", { m });
+export const eliminarMovimiento = (id: number) => invoke<void>("eliminar_movimiento", { id });
 export const eventos = () => invoke<Evento[]>("eventos");
 export const abrirCorreo = (id: number) => invoke<void>("abrir_correo", { id });
 export const abrirEvento = (enlace: string) => invoke<void>("abrir_evento", { enlace });

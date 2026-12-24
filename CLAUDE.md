@@ -40,5 +40,8 @@ Centro personal de seguimiento de postulaciones. Motor en Rust; app Tauri en la 
   No decide ni escribe nada; oculta los correos con códigos de acceso.
 - Los correos se abren en Gmail con el navegador de `[enlaces].navegador` o el predeterminado.
 
+- Presupuesto: montos en centavos (`db/presupuesto.rs`, `db/cobros.rs`). `motor run` pasa al historial
+  los cobros que ya ocurrieron y avisa antes de cada uno; al celular (ntfy) nunca se mandan montos.
+
 ## Documentos
 - Diseño: `docs/superpowers/specs/` · Planes: `docs/superpowers/plans/`.

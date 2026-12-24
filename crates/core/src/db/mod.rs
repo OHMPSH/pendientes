@@ -4,6 +4,7 @@ mod ajustes;
 mod avisos;
 mod calendario;
 mod cambios_excel;
+mod cobros;
 mod correos;
 mod cuentas;
 mod deseos;
@@ -11,6 +12,7 @@ mod ejecuciones;
 mod eventos;
 mod habitos;
 mod pendientes;
+mod presupuesto;
 mod vacantes;
 
 use std::path::Path;
@@ -22,12 +24,14 @@ use crate::error::{Error, Resultado};
 pub use avisos::Aviso;
 pub use calendario::{Calendario, EventoCalendario};
 pub use cambios_excel::CambioExcel;
+pub use cobros::{Deuda, Suscripcion};
 pub use correos::Correo;
 pub use cuentas::{COLORES_CUENTA, Cuenta};
 pub use deseos::{Deseo, DeseoGuardar};
 pub use eventos::{EventoRevisar, NuevoEvento};
 pub use habitos::{Habito, HabitoGuardar};
 pub use pendientes::{Pendiente, PendienteCorreo, PendienteGuardar};
+pub use presupuesto::{Apartado, Movimiento, Presupuesto};
 pub use vacantes::{Historial, Vacante};
 
 /// Migraciones en orden; la posición + 1 es la versión.
@@ -38,6 +42,7 @@ const MIGRACIONES: &[&str] = &[
     include_str!("sql/004_lista_trabajo.sql"),
     include_str!("sql/005_cuentas_activas.sql"),
     include_str!("sql/006_calendarios.sql"),
+    include_str!("sql/007_presupuesto.sql"),
 ];
 
 pub struct Db {

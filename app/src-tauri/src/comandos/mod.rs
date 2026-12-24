@@ -8,6 +8,7 @@ pub mod correo;
 pub mod pendientes;
 pub mod personal;
 pub mod postulaciones;
+pub mod presupuesto;
 
 use pendientes_core::tiempo::dia_local;
 use tauri::State;

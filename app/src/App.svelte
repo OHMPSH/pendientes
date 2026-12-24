@@ -8,6 +8,7 @@
   import Postulaciones from "./pantallas/Postulaciones.svelte";
   import Deseos from "./pantallas/Deseos.svelte";
   import Rutina from "./pantallas/Rutina.svelte";
+  import Presupuesto from "./pantallas/Presupuesto.svelte";
   import Calendario from "./pantallas/Calendario.svelte";
   import Ajustes from "./pantallas/Ajustes.svelte";
   import Aviso from "./componentes/Aviso.svelte";
@@ -24,6 +25,7 @@
     postulaciones: "resumen",
     deseos: "todos",
     rutina: "hoy",
+    presupuesto: "resumen",
     calendario: "todos",
   });
   let contadores: Record<string, number> = $state({});
@@ -94,6 +96,8 @@
           <Deseos vista={vistas.deseos} alCambiar={actualizar} />
         {:else if actual === "rutina"}
           <Rutina vista={vistas.rutina} alCambiar={actualizar} />
+        {:else if actual === "presupuesto"}
+          <Presupuesto vista={vistas.presupuesto} ir={(v) => (vistas.presupuesto = v)} />
         {:else if actual === "calendario"}
           <Calendario vista={vistas.calendario} />
         {:else}

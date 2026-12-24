@@ -1,7 +1,7 @@
 // Módulos del centro personal y sus vistas (sin router: el riel cambia el estado).
 import type { NombreIcono } from "./iconos";
 
-export type Modulo = "hoy" | "correo" | "pendientes" | "postulaciones" | "deseos" | "rutina" | "calendario" | "ajustes";
+export type Modulo = "hoy" | "correo" | "pendientes" | "postulaciones" | "deseos" | "rutina" | "presupuesto" | "calendario" | "ajustes";
 
 export interface Vista {
   id: string;
@@ -89,6 +89,18 @@ export const MODULOS: DefModulo[] = [
     vistas: [
       { id: "hoy", nombre: "Hoy", icono: "hoy" },
       { id: "habitos", nombre: "Mis hábitos", icono: "rutina" },
+    ],
+  },
+  {
+    id: "presupuesto",
+    nombre: "Presupuesto",
+    icono: "presupuesto",
+    vistas: [
+      { id: "resumen", nombre: "Resumen", icono: "resumen" },
+      { id: "suscripciones", nombre: "Suscripciones", icono: "rutina" },
+      { id: "deudas", nombre: "Deudas", icono: "pago" },
+      { id: "ahorro", nombre: "Ahorro", icono: "meta" },
+      { id: "historial", nombre: "Historial", icono: "todos" },
     ],
   },
   {
