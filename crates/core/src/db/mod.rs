@@ -20,7 +20,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 use crate::error::{Error, Resultado};
 
 pub use avisos::Aviso;
-pub use calendario::EventoCalendario;
+pub use calendario::{Calendario, EventoCalendario};
 pub use cambios_excel::CambioExcel;
 pub use correos::Correo;
 pub use cuentas::{COLORES_CUENTA, Cuenta};
@@ -37,6 +37,7 @@ const MIGRACIONES: &[&str] = &[
     include_str!("sql/003_centro_personal.sql"),
     include_str!("sql/004_lista_trabajo.sql"),
     include_str!("sql/005_cuentas_activas.sql"),
+    include_str!("sql/006_calendarios.sql"),
 ];
 
 pub struct Db {
