@@ -1,6 +1,7 @@
 //! Lógica de Pendientes: configuración, base de datos, reglas, Excel y correo.
 
 pub mod avisos;
+pub mod calendario;
 pub mod config;
 pub mod consultas;
 pub mod correo;

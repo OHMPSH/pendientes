@@ -38,6 +38,13 @@ pub enum Error {
     #[error("no hay sesión de Google guardada; ejecuta `motor login`")]
     SinSesion,
 
+    /// La cuenta se conectó sin marcar la casilla del calendario.
+    #[error("no diste permiso para ver el calendario")]
+    CalendarioSinPermiso,
+
+    #[error("Falta habilitar Google Calendar API en tu proyecto de Google Cloud.")]
+    CalendarioApagado,
+
     #[error("{0}")]
     Revision(String),
 
