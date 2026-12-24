@@ -87,3 +87,8 @@ cargo clippy --all-targets
 
 Estructura: `crates/core` (librería: config, db, reglas, emparejar, excel, correo, corrida)
 y `crates/motor` (binario). Diseño y plan en `docs/superpowers/`.
+
+## Licencia
+
+El código tiene licencia [MIT](LICENSE). La letra Onest (`app/public/fuentes/`) tiene la suya:
+[SIL Open Font License 1.1](app/public/fuentes/OFL.txt).
