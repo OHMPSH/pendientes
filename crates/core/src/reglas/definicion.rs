@@ -6,6 +6,32 @@ use serde::Deserialize;
 pub(super) struct ArchivoReglas {
     #[serde(rename = "regla", default)]
     pub reglas: Vec<ReglaToml>,
+    #[serde(default)]
+    pub calendario: CalendarioToml,
+}
+
+/// Sección `[calendario]`: palabras del título que mandan un evento a Postulaciones.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct CalendarioToml {
+    pub postulaciones: Vec<String>,
+}
+
+impl Default for CalendarioToml {
+    fn default() -> Self {
+        CalendarioToml {
+            postulaciones: [
+                "entrevista",
+                "evaluacion",
+                "psicometric",
+                "reclutador",
+                "reclutadora",
+                "vacante",
+            ]
+            .map(String::from)
+            .to_vec(),
+        }
+    }
 }
 
 #[derive(Debug, Deserialize)]

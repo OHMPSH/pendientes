@@ -3,8 +3,10 @@
 use std::path::Path;
 
 use pendientes_core::avisos::ntfy;
+use pendientes_core::calendario::google::GoogleCalendar;
 use pendientes_core::config::Config;
 use pendientes_core::correo::gmail::Gmail;
+use pendientes_core::correo::google::ClienteGoogle;
 use pendientes_core::corrida::CuentaFuente;
 use pendientes_core::db::Db;
 use pendientes_core::modelo::NivelAviso;
@@ -46,11 +48,12 @@ pub fn run(config: &Path) -> Resultado<()> {
 pub fn reprocesar(config: &Path) -> Resultado<()> {
     let cfg = Config::cargar(config)?;
     let db = cfg.ruta_base_datos();
-    // Las cuentas conectadas pasan a la base nueva (si no, las personales se perderían).
-    let cuentas_previas = if db.exists() {
-        Db::abrir(&db)?.cuentas()?
+    // Las cuentas conectadas y lo elegido en sus calendarios pasan a la base nueva.
+    let (cuentas_previas, calendarios_previos) = if db.exists() {
+        let anterior = Db::abrir(&db)?;
+        (anterior.cuentas()?, anterior.todos_los_calendarios()?)
     } else {
-        Vec::new()
+        Default::default()
     };
     if db.exists() {
         let respaldo = db.with_extension(format!("db.respaldo-{}", tiempo::ahora()));
@@ -63,7 +66,10 @@ pub fn reprocesar(config: &Path) -> Resultado<()> {
             respaldo.display()
         ));
     }
-    Db::abrir(&db)?.copiar_cuentas(&cuentas_previas)?;
+    let nueva = Db::abrir(&db)?;
+    nueva.copiar_cuentas(&cuentas_previas)?;
+    nueva.copiar_calendarios(&calendarios_previos)?;
+    drop(nueva);
     corrida_completa(config, false)
 }
 
@@ -113,10 +119,15 @@ fn corrida_completa(config: &Path, notificar_urgentes: bool) -> Resultado<()> {
     let mut conectadas = Vec::new();
     for c in db.cuentas_activas()? {
         let trabajo = cuentas::es_trabajo(&cfg, &c.correo);
-        let gmail = secretos::leer_token(&c.correo)
-            .and_then(|refresh| Gmail::conectar(&cfg.google, refresh, !trabajo));
-        match gmail {
-            Ok(g) => conectadas.push((c, trabajo, g)),
+        let cliente = secretos::leer_token(&c.correo)
+            .and_then(|refresh| ClienteGoogle::conectar(&cfg.google, refresh));
+        match cliente {
+            Ok(g) => conectadas.push((
+                c,
+                trabajo,
+                Gmail::nuevo(g.clone(), !trabajo),
+                GoogleCalendar::nuevo(g),
+            )),
             Err(Error::SinSesion) => {
                 avisar_sin_sesion(&c.nombre);
                 db.marcar_sin_sesion(&c.correo, true)?;
@@ -137,10 +148,11 @@ fn corrida_completa(config: &Path, notificar_urgentes: bool) -> Resultado<()> {
     }
     let mut lista: Vec<CuentaFuente> = conectadas
         .iter_mut()
-        .map(|(c, trabajo, g)| CuentaFuente {
+        .map(|(c, trabajo, gmail, agenda)| CuentaFuente {
             cuenta: c.clone(),
             trabajo: *trabajo,
-            fuente: g,
+            fuente: gmail,
+            calendario: Some(agenda),
         })
         .collect();
 
@@ -156,12 +168,13 @@ fn corrida_completa(config: &Path, notificar_urgentes: bool) -> Resultado<()> {
         avisar_sin_sesion(nombre);
     }
     registro::info(&format!(
-        "Corrida: {} correos nuevos, {} acciones, {} cierres escritos en el Excel, {} por revisar, {} sin coincidencia{}",
+        "Corrida: {} correos nuevos, {} acciones, {} cierres escritos en el Excel, {} por revisar, {} sin coincidencia, {} eventos de calendario{}",
         r.correos_nuevos,
         r.acciones,
         r.cambios_excel_aplicados,
         r.revisar,
         r.sin_coincidencia,
+        r.eventos_calendario,
         if r.excel_bloqueado {
             "; Excel abierto: cambios en espera"
         } else {

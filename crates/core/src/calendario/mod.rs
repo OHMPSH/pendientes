@@ -1,6 +1,9 @@
 //! Calendario: los eventos que lee el motor y la fuente de donde vienen.
 
 pub mod google;
+mod sincronizar;
+
+pub use sincronizar::sincronizar;
 
 use crate::error::Resultado;
 

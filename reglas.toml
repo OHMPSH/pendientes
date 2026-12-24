@@ -29,6 +29,11 @@
 # El cuerpo incluye al final, tras "[enlaces]", las direcciones de los enlaces decodificadas
 # (algunas plataformas solo dicen el estado ahí, p. ej. "auto_cand_MatchDescartado").
 
+# Calendario: un evento va a Postulaciones si su título tiene una palabra que empiece así
+# (sin acentos ni mayúsculas). Los demás van al grupo de su calendario, que se elige en Ajustes.
+[calendario]
+postulaciones = ["entrevista", "evaluacion", "psicometric", "reclutador", "reclutadora", "vacante"]
+
 # ───────────────────────── Ignorar ─────────────────────────
 [[regla]]
 id = "ignorar-alertas"

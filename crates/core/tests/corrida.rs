@@ -4,6 +4,7 @@ mod comun;
 
 use std::path::{Path, PathBuf};
 
+use pendientes_core::calendario::{CalendarioRemoto, EventoRemoto, FuenteCalendario};
 use pendientes_core::config::Config;
 use pendientes_core::correo::{CorreoEntrante, FuenteCorreo};
 use pendientes_core::corrida::{CuentaFuente, ResumenCorrida, ejecutar};
@@ -132,6 +133,7 @@ fn correr(e: &Entorno, fuente: &mut FuenteFalsa, ahora: i64) -> Resultado<Resume
             cuenta,
             trabajo: true,
             fuente,
+            calendario: None,
         }],
         Vec::new(),
         ahora,
@@ -157,11 +159,13 @@ fn correr_dos(
                 cuenta: t,
                 trabajo: true,
                 fuente: trabajo,
+                calendario: None,
             },
             CuentaFuente {
                 cuenta: p,
                 trabajo: false,
                 fuente: personal,
+                calendario: None,
             },
         ],
         errores_previos,
@@ -524,4 +528,158 @@ fn corrida_exitosa_limpia_la_marca_de_sesion_caducada() {
     let (mut t, mut p) = (falsa(Vec::new()), falsa(Vec::new()));
     correr_dos(&e, &mut t, &mut p, Vec::new(), AHORA).unwrap();
     assert!(!e.db.sin_sesion("personal@x.com").unwrap());
+}
+
+// ---- Calendario ----
+
+/// Un solo calendario "Mío" con un evento, o el error indicado.
+struct AgendaFalsa {
+    titulo: &'static str,
+    error: Option<fn() -> Error>,
+    consultas: usize,
+}
+
+fn agenda(titulo: &'static str) -> AgendaFalsa {
+    AgendaFalsa {
+        titulo,
+        error: None,
+        consultas: 0,
+    }
+}
+
+impl FuenteCalendario for AgendaFalsa {
+    fn calendarios(&mut self) -> Resultado<Vec<CalendarioRemoto>> {
+        self.consultas += 1;
+        Ok(vec![CalendarioRemoto {
+            google_id: "mio".into(),
+            nombre: "Mío".into(),
+            elegido: true,
+        }])
+    }
+    fn eventos(&mut self, _: &str, _: i64, _: i64) -> Resultado<Vec<EventoRemoto>> {
+        if let Some(e) = self.error {
+            return Err(e());
+        }
+        Ok(vec![EventoRemoto {
+            uid: self.titulo.into(),
+            titulo: self.titulo.into(),
+            inicio: "2026-12-20T10:00:00".into(),
+            fin: "2026-12-20T11:00:00".into(),
+            todo_el_dia: false,
+            ubicacion: String::new(),
+            enlace: String::new(),
+        }])
+    }
+}
+
+/// Corrida con las dos cuentas y sus calendarios.
+fn correr_agendas(
+    e: &Entorno,
+    correo_personal: &mut FuenteFalsa,
+    trabajo: &mut AgendaFalsa,
+    personal: &mut AgendaFalsa,
+) -> ResumenCorrida {
+    let t = cuenta(e, "Trabajo", "yo@gmail.com");
+    let p = cuenta(e, "Personal", "personal@x.com");
+    ejecutar(
+        &e.cfg,
+        &e.db,
+        &e.reglas,
+        &mut [
+            CuentaFuente {
+                cuenta: p,
+                trabajo: false,
+                fuente: correo_personal,
+                calendario: Some(personal),
+            },
+            CuentaFuente {
+                cuenta: t,
+                trabajo: true,
+                fuente: &mut falsa(Vec::new()),
+                calendario: Some(trabajo),
+            },
+        ],
+        Vec::new(),
+        AHORA,
+    )
+    .unwrap()
+}
+
+fn titulos(e: &Entorno) -> Vec<String> {
+    let l = e.db.eventos_calendario().unwrap();
+    l.into_iter().map(|x| x.titulo).collect()
+}
+
+#[test]
+fn falla_calendario_conserva_eventos_y_correo() {
+    let e = entorno();
+    let (mut t, mut p) = (agenda("Junta"), agenda("Cena"));
+    let r = correr_agendas(&e, &mut falsa(Vec::new()), &mut t, &mut p);
+    assert_eq!((r.eventos_calendario, r.errores.len()), (2, 0));
+
+    p.error = Some(|| Error::Google("sin red".into()));
+    t.titulo = "Junta movida";
+    let mut correos = falsa(vec![correo("c1", "banco@x.com", "Hola")]);
+    let r = correr_agendas(&e, &mut correos, &mut t, &mut p);
+    assert_eq!(r.errores, ["Calendario de Personal: Google: sin red"]);
+    assert_eq!(r.correos_nuevos, 1);
+    assert_eq!(titulos(&e), ["Cena", "Junta movida"]);
+    assert_eq!(
+        e.db.meta_leer("ultima_corrida_ok:personal@x.com").unwrap(),
+        Some(AHORA.to_string())
+    );
+    assert_eq!(e.db.ultima_ejecucion().unwrap().unwrap().1, "parcial");
+}
+
+#[test]
+fn sin_permiso_no_marca_sin_sesion() {
+    let e = entorno();
+    let (mut t, mut p) = (agenda("Junta"), agenda("Cena"));
+    p.error = Some(|| Error::CalendarioSinPermiso);
+    let r = correr_agendas(&e, &mut falsa(Vec::new()), &mut t, &mut p);
+    assert_eq!(
+        r.errores,
+        [
+            "No diste permiso para ver el calendario de Personal. Conéctala de nuevo y marca esa casilla."
+        ]
+    );
+    assert!(r.sin_sesion.is_empty());
+    assert!(!e.db.sin_sesion("personal@x.com").unwrap());
+}
+
+#[test]
+fn api_apagada_se_dice_una_vez() {
+    let e = entorno();
+    let (mut t, mut p) = (agenda("Junta"), agenda("Cena"));
+    t.error = Some(|| Error::CalendarioApagado);
+    p.error = Some(|| Error::CalendarioApagado);
+    let r = correr_agendas(&e, &mut falsa(Vec::new()), &mut t, &mut p);
+    assert_eq!(
+        r.errores,
+        ["Falta habilitar Google Calendar API en tu proyecto de Google Cloud."]
+    );
+}
+
+#[test]
+fn sesion_caducada_en_calendario_marca_sin_sesion() {
+    let e = entorno();
+    let (mut t, mut p) = (agenda("Junta"), agenda("Cena"));
+    p.error = Some(|| Error::SinSesion);
+    let r = correr_agendas(&e, &mut falsa(Vec::new()), &mut t, &mut p);
+    assert_eq!(r.sin_sesion, ["Personal"]);
+    assert!(e.db.sin_sesion("personal@x.com").unwrap());
+}
+
+#[test]
+fn correo_sin_sesion_no_intenta_calendario() {
+    let e = entorno();
+    let (mut t, mut p) = (agenda("Junta"), agenda("Cena"));
+    let mut caducada = FuenteFalsa {
+        sin_sesion: true,
+        ..Default::default()
+    };
+    let r = correr_agendas(&e, &mut caducada, &mut t, &mut p);
+    assert_eq!(p.consultas, 0);
+    assert_eq!(r.sin_sesion, ["Personal"]);
+    assert_eq!(titulos(&e), ["Junta"]);
 }

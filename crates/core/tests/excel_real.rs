@@ -80,6 +80,7 @@ fn cierra_una_vacante_en_copia_del_excel_real() {
             cuenta,
             trabajo: true,
             fuente: &mut fuente,
+            calendario: None,
         }],
         Vec::new(),
         pendientes_core::tiempo::ahora(),

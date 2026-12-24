@@ -65,6 +65,8 @@ struct Regla {
 
 pub struct MotorReglas {
     reglas: Vec<Regla>,
+    /// Palabras (normalizadas) que mandan un evento del calendario a Postulaciones.
+    calendario_postulaciones: Vec<String>,
 }
 
 impl MotorReglas {
@@ -77,7 +79,24 @@ impl MotorReglas {
             .into_iter()
             .map(compilar)
             .collect::<Resultado<Vec<_>>>()?;
-        Ok(MotorReglas { reglas })
+        let calendario_postulaciones = archivo
+            .calendario
+            .postulaciones
+            .iter()
+            .map(|p| normalizar(p))
+            .collect();
+        Ok(MotorReglas {
+            reglas,
+            calendario_postulaciones,
+        })
+    }
+
+    /// ¿El título de un evento del calendario habla de una postulación?
+    pub fn es_postulacion_en_calendario(&self, titulo: &str) -> bool {
+        let titulo = normalizar(titulo);
+        self.calendario_postulaciones
+            .iter()
+            .any(|p| contiene_palabra(&titulo, p))
     }
 
     /// Estado y plataforma de la primera regla con estado entre `ids` ("a,b,c" como se

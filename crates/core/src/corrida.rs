@@ -3,6 +3,7 @@
 
 use std::collections::HashMap;
 
+use crate::calendario::{FuenteCalendario, sincronizar};
 use crate::config::Config;
 use crate::correo::{CorreoEntrante, FuenteCorreo};
 use crate::db::{Cuenta, Db, NuevoEvento, PendienteCorreo, Vacante};
@@ -35,6 +36,7 @@ pub struct ResumenCorrida {
     pub errores: Vec<String>,
     /// Cuentas cuya sesión caducó durante la corrida.
     pub sin_sesion: Vec<String>,
+    pub eventos_calendario: usize,
 }
 
 /// Una cuenta de Gmail con su fuente de correo, lista para revisarse.
@@ -43,6 +45,7 @@ pub struct CuentaFuente<'a> {
     /// La de `[google].correo` en config.toml.
     pub trabajo: bool,
     pub fuente: &'a mut dyn FuenteCorreo,
+    pub calendario: Option<&'a mut dyn FuenteCalendario>,
 }
 
 /// Clave en `meta` con el punto de partida de una cuenta.
@@ -121,6 +124,16 @@ fn correr(
                     db.marcar_sin_sesion(&cf.cuenta.correo, true)?;
                 }
                 resumen.errores.push(format!("{}: {e}", cf.cuenta.nombre));
+                if matches!(e, Error::SinSesion) {
+                    continue;
+                }
+            }
+        }
+        // Su calendario. Un fallo aquí no afecta al correo, que ya quedó guardado.
+        if let Some(fuente) = cf.calendario.as_deref_mut() {
+            match sincronizar(db, reglas, &cf.cuenta, cf.trabajo, fuente, ahora) {
+                Ok(n) => resumen.eventos_calendario += n,
+                Err(e) => anotar_error_calendario(db, &cf.cuenta, e, resumen)?,
             }
         }
     }
@@ -136,6 +149,32 @@ fn correr(
         resumen,
     )?;
 
+    Ok(())
+}
+
+fn anotar_error_calendario(
+    db: &Db,
+    cuenta: &Cuenta,
+    e: Error,
+    resumen: &mut ResumenCorrida,
+) -> Resultado<()> {
+    let nombre = &cuenta.nombre;
+    let mensaje = match e {
+        Error::SinSesion => {
+            resumen.sin_sesion.push(nombre.clone());
+            db.marcar_sin_sesion(&cuenta.correo, true)?;
+            format!("{nombre}: {e}")
+        }
+        Error::CalendarioSinPermiso => format!(
+            "No diste permiso para ver el calendario de {nombre}. Conéctala de nuevo y marca esa casilla."
+        ),
+        Error::CalendarioApagado => e.to_string(),
+        _ => format!("Calendario de {nombre}: {e}"),
+    };
+    // La API apagada falla igual en todas las cuentas: se dice una vez.
+    if !resumen.errores.contains(&mensaje) {
+        resumen.errores.push(mensaje);
+    }
     Ok(())
 }
 
