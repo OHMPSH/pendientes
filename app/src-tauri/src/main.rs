@@ -55,6 +55,7 @@ fn main() {
             correo::correos,
             correo::atender_correo,
             correo::leer_correo,
+            correo::abrir_correo,
             correo::pendiente_de_correo,
             personal::deseos,
             personal::guardar_deseo,

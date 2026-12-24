@@ -16,6 +16,8 @@ pub struct Config {
     pub rutas: ConfigRutas,
     #[serde(default)]
     pub avisos: ConfigAvisos,
+    #[serde(default)]
+    pub enlaces: ConfigEnlaces,
     /// Carpeta donde está config.toml (se llena al cargar).
     #[serde(skip)]
     pub carpeta: PathBuf,
@@ -82,6 +84,13 @@ impl Default for ConfigAvisos {
 
 fn ntfy_por_defecto() -> String {
     "https://ntfy.sh".into()
+}
+
+/// Con qué se abren los correos.
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct ConfigEnlaces {
+    /// Ruta del navegador; sin ella se usa el predeterminado.
+    pub navegador: Option<PathBuf>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]

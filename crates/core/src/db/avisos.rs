@@ -12,6 +12,8 @@ pub struct Aviso {
     pub id: i64,
     pub titulo: String,
     pub cuerpo: String,
+    /// Correo que lo provocó.
+    pub evento_id: Option<i64>,
 }
 
 impl Db {
@@ -41,13 +43,14 @@ impl Db {
 
     pub fn avisos_sin_notificar(&self, nivel: NivelAviso) -> Resultado<Vec<Aviso>> {
         let mut st = self.conn.prepare(
-            "SELECT id, titulo, cuerpo FROM avisos WHERE nivel = ?1 AND notificado = 0 ORDER BY id",
+            "SELECT id, titulo, cuerpo, evento_id FROM avisos WHERE nivel = ?1 AND notificado = 0 ORDER BY id",
         )?;
         let filas = st.query_map([nivel.como_texto()], |f| {
             Ok(Aviso {
                 id: f.get(0)?,
                 titulo: f.get(1)?,
                 cuerpo: f.get(2)?,
+                evento_id: f.get(3)?,
             })
         })?;
         Ok(filas.collect::<Result<_, _>>()?)

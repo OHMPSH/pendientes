@@ -5,6 +5,13 @@ export function normalizar(t: string): string {
   return t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 }
 
+/** Separa «Google <aviso@google.com>» en nombre y dirección. */
+export function separarRemitente(t: string): { nombre: string; direccion: string } {
+  const m = t.match(/^\s*"?(.*?)"?\s*<([^<>]+)>\s*$/);
+  if (!m) return { nombre: t.trim(), direccion: "" };
+  return m[1] ? { nombre: m[1], direccion: m[2] } : { nombre: m[2], direccion: "" };
+}
+
 const fechaCorta = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short" });
 const fechaLarga = new Intl.DateTimeFormat("es-MX", { weekday: "long", day: "numeric", month: "long" });
 const hora = new Intl.DateTimeFormat("es-MX", { hour: "numeric", minute: "2-digit" });

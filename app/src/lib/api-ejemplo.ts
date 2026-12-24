@@ -230,6 +230,7 @@ export async function eventos(): Promise<Evento[]> {
   return per.eventos;
 }
 
+export async function abrirCorreo(_id: number): Promise<void> {}
 export async function abrirEvento(_enlace: string): Promise<void> {}
 
 export async function calendarios(): Promise<CalendarioCuenta[]> {

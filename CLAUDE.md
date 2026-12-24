@@ -30,11 +30,15 @@ Centro personal de seguimiento de postulaciones. Motor en Rust; app Tauri en la 
 - `despliegue/windows/crear-instalador.ps1` — instalador (app + motor) en `target/release/bundle/nsis/`.
 - `motor login [--nombre X]` · `motor cuentas` · `motor logout [correo]` · `motor sin-regla [días]`
   · `motor run` · `motor estado` · `motor excel` · `motor reprocesar` · `motor revisar`
-  · `motor asignar <#> <fila>` · `motor descartar <#>` · `motor probar-aviso`.
+  · `motor asignar <#> <fila>` · `motor descartar <#>` · `motor probar-aviso` · `motor mcp`.
 - Varias cuentas de Gmail: la de `[google].correo` es la de trabajo (postulaciones y Excel);
   las demás son personales (pagos, paquetes, citas, seguridad). Un token por cuenta en keyring.
 - Calendario: `motor run` lee Google Calendar (solo lectura) de cada cuenta después de su correo.
   El grupo y la visibilidad se eligen en Ajustes; ninguna corrida los cambia.
+
+- Claude: `motor mcp` es un servidor MCP por stdin/stdout, solo lectura (`crates/core/src/mcp.rs`).
+  No decide ni escribe nada; oculta los correos con códigos de acceso.
+- Los correos se abren en Gmail con el navegador de `[enlaces].navegador` o el predeterminado.
 
 ## Documentos
 - Diseño: `docs/superpowers/specs/` · Planes: `docs/superpowers/plans/`.

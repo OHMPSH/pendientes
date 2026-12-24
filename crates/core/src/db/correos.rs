@@ -1,6 +1,6 @@
 //! Correo para la app: lista de correos procesados con su categoría y lo extraído.
 
-use rusqlite::params;
+use rusqlite::{OptionalExtension, ToSql, params};
 
 use super::Db;
 use crate::error::{Error, Resultado};
@@ -9,7 +9,7 @@ use crate::error::{Error, Resultado};
 pub struct Correo {
     pub id: i64,
     pub cuenta_id: Option<i64>,
-    /// pago | paquete | cita | seguridad | postulacion
+    /// pago | paquete | cita | seguridad | postulacion (sin_clasificar si no tiene regla)
     pub categoria: String,
     pub remitente: String,
     pub asunto: String,
@@ -29,18 +29,45 @@ pub struct Correo {
 /// Resultados que no se muestran en Correo (no coincidió ninguna regla o se ignoró).
 const OCULTOS: &str = "('sin_regla', 'ignorado')";
 
+/// Codifica un texto para usarlo como valor en una dirección.
+fn para_url(texto: &str) -> String {
+    texto
+        .bytes()
+        .map(|b| match b {
+            b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'.' | b'-' | b'_' => {
+                char::from(b).to_string()
+            }
+            _ => format!("%{b:02X}"),
+        })
+        .collect()
+}
+
 impl Db {
     /// Correos para el módulo Correo, del más reciente al más antiguo.
     pub fn correos(&self) -> Resultado<Vec<Correo>> {
+        self.leer_correos(&format!("resultado NOT IN {OCULTOS}"), params![])
+    }
+
+    /// Correos desde `desde` (ISO), también los que no tienen regla; sin los ignorados.
+    pub fn correos_recientes(&self, desde: &str, limite: usize) -> Resultado<Vec<Correo>> {
+        let mut lista =
+            self.leer_correos("resultado <> 'ignorado' AND fecha >= ?1", params![desde])?;
+        lista.truncate(limite);
+        Ok(lista)
+    }
+
+    fn leer_correos(&self, donde: &str, valores: &[&dyn ToSql]) -> Resultado<Vec<Correo>> {
         let sql = format!(
-            "SELECT id, cuenta_id, categoria, remitente, asunto, fecha, extracto, datos, limite,
+            "SELECT id, cuenta_id,
+                    CASE resultado WHEN 'sin_regla' THEN 'sin_clasificar' ELSE categoria END,
+                    remitente, asunto, fecha, extracto, datos, limite,
                     importante, leido, atendido,
                     EXISTS (SELECT 1 FROM pendientes p WHERE p.evento_id = eventos_correo.id)
-             FROM eventos_correo WHERE resultado NOT IN {OCULTOS}
+             FROM eventos_correo WHERE {donde}
              ORDER BY fecha DESC, id DESC"
         );
         let mut st = self.conn.prepare(&sql)?;
-        let filas = st.query_map([], |f| {
+        let filas = st.query_map(valores, |f| {
             Ok(Correo {
                 id: f.get(0)?,
                 cuenta_id: f.get(1)?,
@@ -60,7 +87,29 @@ impl Db {
         Ok(filas.collect::<Result<_, _>>()?)
     }
 
-    fn cambiar_correo(&self, sql: &str, id: i64, valor: impl rusqlite::ToSql) -> Resultado<()> {
+    /// Dirección del correo en Gmail, en la cuenta a la que llegó.
+    pub fn enlace_gmail(&self, id: i64) -> Resultado<String> {
+        let (gmail_id, cuenta): (String, Option<String>) = self
+            .conn
+            .query_row(
+                "SELECT e.gmail_id, c.correo FROM eventos_correo e
+                 LEFT JOIN cuentas c ON c.id = e.cuenta_id WHERE e.id = ?1",
+                [id],
+                |f| Ok((f.get(0)?, f.get(1)?)),
+            )
+            .optional()?
+            .ok_or_else(|| Error::NoExiste(format!("no existe el correo #{id}")))?;
+        if gmail_id.is_empty() || !gmail_id.bytes().all(|b| b.is_ascii_alphanumeric()) {
+            return Err(Error::Google("ese correo no tiene enlace".into()));
+        }
+        // authuser elige la cuenta cuando el navegador tiene varias sesiones de Google.
+        let cuenta = cuenta.map_or(String::new(), |c| format!("?authuser={}", para_url(&c)));
+        Ok(format!(
+            "https://mail.google.com/mail/{cuenta}#all/{gmail_id}"
+        ))
+    }
+
+    fn cambiar_correo(&self, sql: &str, id: i64, valor: impl ToSql) -> Resultado<()> {
         if self.conn.execute(sql, params![id, valor])? == 0 {
             return Err(Error::NoExiste(format!("no existe el correo #{id}")));
         }

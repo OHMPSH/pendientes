@@ -439,3 +439,29 @@ fn eliminar_quita_solo_lo_pedido() {
     assert!(db.deseos().unwrap().is_empty());
     assert!(matches!(db.eliminar_deseo(d), Err(Error::NoExiste(_))));
 }
+
+#[test]
+fn enlace_de_gmail_en_la_cuenta_correcta() {
+    let db = Db::en_memoria().unwrap();
+    let cuenta = db
+        .asegurar_cuenta("Personal", "yo+a@ejemplo.mx", "#fff")
+        .unwrap();
+    let ev = db
+        .insertar_evento(&evento("18f3a0bc12", "Hola"), AHORA)
+        .unwrap();
+    assert_eq!(
+        db.enlace_gmail(ev).unwrap(),
+        "https://mail.google.com/mail/#all/18f3a0bc12"
+    );
+    db.asignar_cuenta_correo(ev, cuenta).unwrap();
+    assert_eq!(
+        db.enlace_gmail(ev).unwrap(),
+        "https://mail.google.com/mail/?authuser=yo%2Ba%40ejemplo.mx#all/18f3a0bc12"
+    );
+    // Un id que no es de Gmail nunca llega al navegador.
+    let raro = db
+        .insertar_evento(&evento("x\" --malo", "Raro"), AHORA)
+        .unwrap();
+    assert!(db.enlace_gmail(raro).is_err());
+    assert!(matches!(db.enlace_gmail(999), Err(Error::NoExiste(_))));
+}

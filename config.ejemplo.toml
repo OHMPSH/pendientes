@@ -28,6 +28,10 @@ respaldos = 5
 # ntfy_tema = "pendientes-cambia-esto-por-algo-aleatorio"
 # ntfy_servidor = "https://ntfy.sh"
 
+# Opcional: navegador para abrir los correos en Gmail. Sin esto se usa el predeterminado.
+# [enlaces]
+# navegador = 'C:\Program Files\Opera\opera.exe'
+
 # Opcional: rutas propias. Si se omiten se usan %LOCALAPPDATA%\Pendientes\ y
 # la carpeta de este archivo para reglas.toml.
 # [rutas]

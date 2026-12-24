@@ -1,7 +1,8 @@
 <script lang="ts">
   import ChipEstado from "./ChipEstado.svelte";
   import Boton from "./Boton.svelte";
-  import { relativa } from "../lib/texto";
+  import * as api from "../lib/api";
+  import { relativa, separarRemitente } from "../lib/texto";
   import type { Revision, Sugerencia } from "../lib/tipos";
 
   let {
@@ -54,10 +55,10 @@
 
 <article>
   <header>
-    <span class="remitente">{r.remitente}</span>
+    <span class="remitente">{separarRemitente(r.remitente).nombre}</span>
     <span class="fecha">{relativa(r.fecha)}</span>
   </header>
-  <h3>{r.asunto}</h3>
+  <h3><button class="asunto" title="Abrir en Gmail" onclick={() => api.abrirCorreo(r.id).catch(() => {})}>{r.asunto}</button></h3>
   <p class="efecto">
     {#if r.estado}Este correo indica <ChipEstado estado={r.estado} />{:else}Este correo solo informa, no cambia el estado.{/if}
     <span class="motivo">
@@ -115,6 +116,18 @@
     justify-content: space-between;
     color: var(--texto-3);
     font-size: var(--t-s);
+  }
+  .asunto {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+  .asunto:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
   .remitente {
     font-weight: 600;

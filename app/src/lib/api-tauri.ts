@@ -51,6 +51,7 @@ export const marcarHabito = (id: number, dia: string) => invoke<Habito>("marcar_
 export const guardarHabito = (h: HabitoNuevo | Habito) => invoke<Habito>("guardar_habito", { h });
 export const eliminarHabito = (id: number) => invoke<void>("eliminar_habito", { id });
 export const eventos = () => invoke<Evento[]>("eventos");
+export const abrirCorreo = (id: number) => invoke<void>("abrir_correo", { id });
 export const abrirEvento = (enlace: string) => invoke<void>("abrir_evento", { enlace });
 export const calendarios = () => invoke<CalendarioCuenta[]>("calendarios");
 export const configurarCalendario = (id: number, grupo: Calendario, visible: boolean) =>

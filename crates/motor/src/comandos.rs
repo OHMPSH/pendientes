@@ -11,7 +11,7 @@ use pendientes_core::corrida::CuentaFuente;
 use pendientes_core::db::Db;
 use pendientes_core::modelo::NivelAviso;
 use pendientes_core::reglas::MotorReglas;
-use pendientes_core::{Error, Resultado, corrida, secretos, tiempo};
+use pendientes_core::{Error, Resultado, corrida, navegador, secretos, tiempo};
 
 use crate::{cuentas, notificar, registro};
 
@@ -192,18 +192,31 @@ fn corrida_completa(config: &Path, notificar_urgentes: bool) -> Resultado<()> {
     }
     let pares = avisos
         .iter()
-        .map(|a| (a.titulo.clone(), a.cuerpo.clone()))
+        .map(|a| notificar::Aviso {
+            titulo: a.titulo.clone(),
+            cuerpo: a.cuerpo.clone(),
+            enlace: a
+                .evento_id
+                .and_then(|id| db.enlace_gmail(id).ok())
+                .unwrap_or_default(),
+        })
         .collect::<Vec<_>>();
-    notificar::urgentes(&pares);
+    let en_pantalla = notificar::urgentes(&pares);
     // Al celular: un fallo de red solo se registra, la corrida sigue.
     if let Some(tema) = &cfg.avisos.ntfy_tema {
-        for (titulo, cuerpo) in &pares {
-            if let Err(e) = ntfy::enviar(&cfg.avisos.ntfy_servidor, tema, titulo, cuerpo) {
+        for a in &pares {
+            if let Err(e) = ntfy::enviar(&cfg.avisos.ntfy_servidor, tema, &a.titulo, &a.cuerpo) {
                 registro::error(&format!("{e}"));
             }
         }
     }
     db.marcar_avisos_notificados(&avisos.iter().map(|a| a.id).collect::<Vec<_>>())?;
+    // Al final, para no retrasar nada: el clic en una notificación abre su correo.
+    en_pantalla.atender_clics(|url| {
+        if let Err(e) = navegador::abrir(url, cfg.enlaces.navegador.as_deref()) {
+            registro::error(&format!("no se pudo abrir el correo: {e}"));
+        }
+    });
     Ok(())
 }
 
@@ -253,12 +266,7 @@ fn avisar_sin_sesion(nombre: &str) {
 
 /// Abre una URL o un archivo con el programa predeterminado.
 pub fn abrir_navegador(url: &str) {
-    #[cfg(windows)]
-    let r = std::process::Command::new("rundll32")
-        .args(["url.dll,FileProtocolHandler", url])
-        .spawn();
-    #[cfg(not(windows))]
-    let r = std::process::Command::new("xdg-open").arg(url).spawn();
+    let r = navegador::abrir(url, None);
     if let Err(e) = r {
         registro::error(&format!("no se pudo abrir el navegador: {e}"));
     }

@@ -55,6 +55,7 @@ export const marcarHabito = de("marcarHabito");
 export const guardarHabito = de("guardarHabito");
 export const eliminarHabito = de("eliminarHabito");
 export const eventos = de("eventos");
+export const abrirCorreo = de("abrirCorreo");
 export const abrirEvento = de("abrirEvento");
 export const calendarios = de("calendarios");
 export const configurarCalendario = de("configurarCalendario");

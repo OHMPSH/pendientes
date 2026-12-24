@@ -12,6 +12,7 @@
 //!   motor revisar  correos por revisar con filas sugeridas del Excel
 //!   motor asignar <#> <fila>  aplica el estado del correo a esa fila (cierres → Excel)
 //!   motor descartar <#>       marca el correo como revisado sin cambios
+//!   motor mcp      conexión con Claude (solo lectura; lo abre Claude, no se usa a mano)
 //! Opción: --config RUTA (por defecto %APPDATA%\Pendientes\config.toml).
 
 // Sin ventana de consola al correr desde el Programador de tareas.
@@ -20,6 +21,7 @@
 mod comandos;
 mod consola;
 mod cuentas;
+mod mcp;
 mod notificar;
 mod registro;
 mod revision;
@@ -76,6 +78,7 @@ fn main() -> ExitCode {
         Some("revisar") => revision::revisar(&config),
         Some("asignar") => revision::asignar(&config, &extra),
         Some("descartar") => revision::descartar(&config, &extra),
+        Some("mcp") => mcp::atender(&config),
         Some("reprocesar") => comandos::reprocesar(&config),
         _ => {
             eprintln!("{AYUDA}");

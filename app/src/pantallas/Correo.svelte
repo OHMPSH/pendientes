@@ -7,7 +7,7 @@
   import { mostrarAviso } from "../lib/avisos.svelte";
   import { Carga } from "../lib/carga.svelte";
   import { CATEGORIA, modulo } from "../lib/navegacion";
-  import { cuandoVence, cuantos, relativa, valorLegible } from "../lib/texto";
+  import { cuandoVence, cuantos, relativa, valorLegible, separarRemitente } from "../lib/texto";
   import type { Correo, Cuenta } from "../lib/tipos";
 
   let {
@@ -62,6 +62,14 @@
 
   const cambiar = (id: number, datos: Partial<Correo>) => (todos = todos.map((x) => (x.id === id ? { ...x, ...datos } : x)));
 
+  /** Deja el correo a la vista aquí y lo abre en Gmail. */
+  async function abrir(id: number) {
+    elegidoId = id;
+    await api.abrirCorreo(id);
+    cambiar(id, { leido: true });
+    alCambiar();
+  }
+
   async function leer(id: number) {
     await api.leerCorreo(id);
     cambiar(id, { leido: true });
@@ -101,11 +109,11 @@
         {#each lista as c (c.id)}
           {@const cat = CATEGORIA[c.categoria]}
           <li>
-            <button class="fila" class:activa={elegido?.id === c.id} class:atendido={c.atendido} onclick={() => (elegidoId = c.id)}>
+            <button class="fila" class:activa={elegido?.id === c.id} class:atendido={c.atendido} title="Abrir en Gmail" onclick={() => abrir(c.id).catch(() => {})}>
               <IconoModulo icono={cat.icono} tam={38} />
               <div class="cuerpo">
                 <div class="linea">
-                  <span class="remitente">{c.remitente}</span>
+                  <span class="remitente">{separarRemitente(c.remitente).nombre}</span>
                   <span class="fecha">{relativa(c.fecha)}</span>
                 </div>
                 <span class="asunto">{c.asunto}</span>
@@ -126,10 +134,12 @@
     {#if elegido}
       {@const cat = CATEGORIA[elegido.categoria]}
       {@const cu = cuenta(elegido.cuenta)}
+      {@const de = separarRemitente(elegido.remitente)}
       <header>
         <IconoModulo icono={cat.icono} tam={48} />
         <div>
-          <span class="remitente">{elegido.remitente}</span>
+          <span class="remitente">{de.nombre}</span>
+          {#if de.direccion}<span class="meta">{de.direccion}</span>{/if}
           <span class="meta">
             {relativa(elegido.fecha)}, en
             <span class="cuenta" style:--c={cu?.color}>{cu?.nombre}</span>
@@ -157,6 +167,7 @@
             {creando ? "Creando…" : "Crear pendiente"}
           </Boton>
         {/if}
+        <Boton icono="abrir" onclick={() => abrir(elegido!.id).catch(() => {})}>Abrir en Gmail</Boton>
         <Boton icono="check" onclick={() => atender(elegido!)}>{elegido.atendido ? "Marcar como sin atender" : "Marcar como atendido"}</Boton>
       </div>
     {:else if carga.estado === "lista" && lista.length}
@@ -290,6 +301,7 @@
     font-size: var(--t-2xl);
     font-weight: 600;
     letter-spacing: -0.02em;
+    overflow-wrap: anywhere;
   }
   .datos {
     display: grid;

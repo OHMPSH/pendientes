@@ -10,7 +10,7 @@
   import { colorEstado, ETAPAS } from "../lib/estados";
   import { delDia, horario } from "../lib/calendario";
   import { racha, tocaEn } from "../lib/rutina";
-  import { cuandoVence, cuantos, diaLocal, dinero, horaDe, larga, saludo } from "../lib/texto";
+  import { cuandoVence, cuantos, diaLocal, dinero, horaDe, larga, saludo, separarRemitente } from "../lib/texto";
   import type { Correo, Deseo, Evento, EstadoApp, Habito, Pendiente, Resumen } from "../lib/tipos";
 
   let { ir, alCambiar }: { ir: (m: Modulo, vista?: string, correo?: number) => void; alCambiar: () => void } = $props();
@@ -218,7 +218,7 @@
                 <button class="fila" onclick={() => ir("correo", "importante", c.id)}>
                   <IconoModulo icono={cat.icono} tam={30} />
                   <div class="cuerpo">
-                    <span class="titulo">{c.remitente}</span>
+                    <span class="titulo">{separarRemitente(c.remitente).nombre}</span>
                     <span class="detalle">{c.asunto}</span>
                   </div>
                   <div class="dato">

@@ -21,6 +21,7 @@ notepad $env:APPDATA\Pendientes\config.toml   # datos de Google y ruta del Excel
 .\target\release\motor.exe estado
 .\target\release\motor.exe excel     # abre el Excel
 .\target\release\motor.exe probar-aviso  # prueba los avisos al celular (sección [avisos], ntfy)
+.\target\release\motor.exe mcp       # servidor MCP de solo lectura para conectar Claude (stdin/stdout)
 .\target\release\motor.exe revisar   # correos por revisar, con filas sugeridas del Excel
 .\target\release\motor.exe asignar 12 45  # el correo #12 es de la fila 45 (si es cierre, se escribe en el Excel)
 .\target\release\motor.exe descartar 12   # revisado, sin cambios
@@ -39,7 +40,7 @@ powershell -ExecutionPolicy Bypass -File despliegue\windows\instalar-tarea.ps1
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File despliegue\windows\crear-instalador.ps1   # app + motor
-.\target\release\bundle\nsis\Pendientes_0.3.0_x64-setup.exe
+.\target\release\bundle\nsis\Pendientes_0.4.0_x64-setup.exe
 # Después de instalar, la revisión de cada hora debe usar el motor instalado:
 powershell -ExecutionPolicy Bypass -File despliegue\windows\instalar-tarea.ps1 -Motor "$env:LOCALAPPDATA\Programs\Pendientes\motor.exe"
 ```

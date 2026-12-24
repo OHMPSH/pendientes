@@ -15,7 +15,7 @@ mod vacantes;
 
 use std::path::Path;
 
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{Connection, OpenFlags, OptionalExtension, params};
 
 use crate::error::{Error, Resultado};
 
@@ -51,6 +51,14 @@ impl Db {
             std::fs::create_dir_all(carpeta).map_err(|e| Error::archivo(carpeta, e))?;
         }
         Db::preparar(Connection::open(ruta)?)
+    }
+
+    /// Abre la base solo para leer: no la crea, no la migra y no puede modificarla.
+    pub fn abrir_lectura(ruta: &Path) -> Resultado<Db> {
+        let conn = Connection::open_with_flags(ruta, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        conn.execute_batch("PRAGMA cache_size = -512;")?;
+        conn.busy_timeout(std::time::Duration::from_secs(3))?;
+        Ok(Db { conn })
     }
 
     /// Base temporal en memoria (pruebas).
