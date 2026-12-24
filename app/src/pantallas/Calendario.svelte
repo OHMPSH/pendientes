@@ -2,13 +2,21 @@
   import Boton from "../componentes/Boton.svelte";
   import * as api from "../lib/api";
   import { COLOR_CALENDARIO } from "../lib/navegacion";
-  import { diaLocal, horaDe, relativa } from "../lib/texto";
+  import { cuando, delDia, horario } from "../lib/calendario";
+  import { diaLocal } from "../lib/texto";
   import type { Evento } from "../lib/tipos";
 
   let { vista }: { vista: string } = $props();
 
   let eventos: Evento[] = $state([]);
-  api.eventos().then((e) => (eventos = [...e].sort((a, b) => a.inicio.localeCompare(b.inicio))));
+  let cargado = $state(false);
+  api
+    .eventos()
+    .then((e) => {
+      eventos = [...e].sort((a, b) => a.inicio.localeCompare(b.inicio));
+      cargado = true;
+    })
+    .catch(() => {}); // El error ya se muestra en la franja de aviso.
 
   const hoy = diaLocal();
   let mes = $state(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
@@ -32,12 +40,13 @@
         dia,
         numero: d.getDate(),
         delMes: d.getMonth() === mes.getMonth(),
-        eventos: visibles.filter((e) => diaLocal(new Date(e.inicio)) === dia),
+        eventos: delDia(visibles, dia),
       };
     });
   });
-  const delDia = $derived(visibles.filter((e) => diaLocal(new Date(e.inicio)) === elegido));
-  const proximos = $derived(visibles.filter((e) => diaLocal(new Date(e.inicio)) >= hoy).slice(0, 6));
+  const delElegido = $derived(delDia(visibles, elegido));
+  const ahora = Date.now();
+  const proximos = $derived(visibles.filter((e) => new Date(e.fin).getTime() > ahora).slice(0, 6));
   const nombreDia = $derived(
     new Intl.DateTimeFormat("es-MX", { weekday: "long", day: "numeric", month: "long" })
       .format(new Date(`${elegido}T12:00:00`))
@@ -89,14 +98,17 @@
 
   <aside>
     <h2>{nombreDia}</h2>
-    {#if delDia.length === 0}
+    {#if delElegido.length === 0}
       <p class="vacio">Día libre.</p>
     {:else}
       <ul>
-        {#each delDia as e (e.id)}
+        {#each delElegido as e (e.id)}
           <li class="tarjeta" style:--c={COLOR_CALENDARIO[e.calendario]}>
             <span class="titulo">{e.titulo}</span>
-            <span class="detalle">{horaDe(e.inicio)} a {horaDe(e.fin)}{e.lugar ? `, ${e.lugar}` : ""}</span>
+            <span class="detalle">{horario(e, elegido)}{e.lugar ? `, ${e.lugar}` : ""}</span>
+            {#if e.enlace}
+              <button class="enlace" onclick={() => api.abrirEvento(e.enlace).catch(() => {})}>Ver en Google Calendar</button>
+            {/if}
           </li>
         {/each}
       </ul>
@@ -107,11 +119,15 @@
       {#each proximos as e (e.id)}
         <li style:--c={COLOR_CALENDARIO[e.calendario]}>
           <span class="titulo">{e.titulo}</span>
-          <span class="detalle">{relativa(e.inicio)}</span>
+          <span class="detalle">{cuando(e)}</span>
         </li>
       {/each}
     </ul>
-    <p class="nota">Los eventos reales llegarán desde tus calendarios en la Fase 4.</p>
+    {#if cargado && eventos.length === 0}
+      <p class="vacio">Aún no hay eventos. Se leen de Google Calendar en cada revisión.</p>
+    {:else if cargado && proximos.length === 0}
+      <p class="vacio">Nada próximo.</p>
+    {/if}
   </aside>
 </div>
 
@@ -228,7 +244,7 @@
     padding: var(--esp-6) var(--esp-5);
     overflow-y: auto;
     border-left: 1px solid var(--borde);
-    background: rgba(12, 14, 28, 0.35);
+    background: var(--superficie);
   }
   h2 {
     margin-bottom: var(--esp-3);
@@ -274,18 +290,57 @@
     color: var(--texto-2);
     font-size: var(--t-s);
   }
-  .vacio,
-  .nota {
+  .vacio {
     color: var(--texto-2);
   }
-  .nota {
-    margin-top: var(--esp-5);
-    color: var(--texto-3);
-    font-size: var(--t-xs);
+  .enlace {
+    align-self: flex-start;
+    margin-top: var(--esp-1);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--acento-claro);
+    font-size: var(--t-s);
   }
+  .enlace:hover {
+    text-decoration: underline;
+  }
+  /* Ventana angosta: el día elegido y los próximos van debajo del mes. */
   @media (max-width: 1150px) {
+    .contenedor {
+      flex-direction: column;
+      overflow-y: auto;
+    }
+    .mes {
+      flex: none;
+    }
+    /* Mes compacto, solo con puntos, para que el día elegido se vea sin desplazarse. */
+    .rejilla {
+      grid-template-rows: auto repeat(6, 54px);
+      min-height: 0;
+    }
+    .dia {
+      flex-flow: row wrap;
+      align-content: flex-start;
+      align-items: center;
+    }
+    .evento {
+      padding: 0;
+      background: none;
+      font-size: 0;
+    }
+    .evento::before {
+      margin: 0;
+    }
+    .mas {
+      padding: 0;
+    }
     aside {
-      display: none;
+      width: auto;
+      padding: var(--esp-5);
+      overflow: visible;
+      border-top: 1px solid var(--borde);
+      border-left: 0;
     }
     .mes {
       padding: var(--esp-5);

@@ -7,6 +7,7 @@
   import * as api from "../lib/api";
   import { modulo, CATEGORIA, COLOR_CALENDARIO, type Modulo } from "../lib/navegacion";
   import { colorEstado, ETAPAS } from "../lib/estados";
+  import { delDia, horario } from "../lib/calendario";
   import { racha, tocaEn } from "../lib/rutina";
   import { cuandoVence, diaLocal, dinero, horaDe, larga, saludo } from "../lib/texto";
   import type { Correo, Deseo, Evento, EstadoApp, Habito, Pendiente, Resumen } from "../lib/tipos";
@@ -22,6 +23,8 @@
   let resumen: Resumen | null = $state(null);
 
   let proximos: Pendiente[] = $state([]);
+  /** Todos los pendientes abiertos, tengan fecha o no. */
+  let abiertos = $state(0);
   let estado: EstadoApp | null = $state(null);
 
   // Sin config.toml o sin base no hay nada que pedir: se muestra el aviso.
@@ -32,11 +35,12 @@
 
   function cargar() {
     api.pendientes().then((p) => {
-      const abiertos = p.filter((x) => !x.hecho && x.limite).sort((a, b) => a.limite!.localeCompare(b.limite!));
-      pendientes = abiertos.filter((x) => x.limite! <= hoy);
-      proximos = abiertos.filter((x) => x.limite! > hoy).slice(0, 5);
+      abiertos = p.filter((x) => !x.hecho).length;
+      const conFecha = p.filter((x) => !x.hecho && x.limite).sort((a, b) => a.limite!.localeCompare(b.limite!));
+      pendientes = conFecha.filter((x) => x.limite! <= hoy);
+      proximos = conFecha.filter((x) => x.limite! > hoy).slice(0, 5);
     });
-    api.eventos().then((e) => (eventos = e.filter((x) => diaLocal(new Date(x.inicio)) === hoy).sort((a, b) => a.inicio.localeCompare(b.inicio))));
+    api.eventos().then((e) => (eventos = delDia(e, hoy)));
     api.habitos().then((h) => (habitos = h.filter((x) => tocaEn(x, new Date()))));
     api.correos().then((c) => (correos = c.filter((x) => x.importante && !x.atendido && x.categoria !== "postulacion").slice(0, 4)));
     api.deseos().then((d) => (deseos = d.filter((x) => !x.cumplido).sort((a, b) => b.prioridad - a.prioridad).slice(0, 6)));
@@ -47,7 +51,7 @@
   const pagos = $derived(correos.filter((c) => c.categoria === "pago").length);
   const ahora = Date.now();
   // El evento en curso o el siguiente, para destacarlo.
-  const siguiente = $derived(eventos.find((e) => new Date(e.fin).getTime() > ahora)?.id);
+  const siguiente = $derived(eventos.find((e) => !e.todoElDia && new Date(e.fin).getTime() > ahora)?.id);
 
   const frase = $derived.by(() => {
     const partes = [`${pendientes.length} pendientes para hoy`];
@@ -60,6 +64,7 @@
     await api.guardarPendiente({ ...p, hecho: true });
     pendientes = pendientes.filter((x) => x.id !== p.id);
     proximos = proximos.filter((x) => x.id !== p.id);
+    abiertos -= 1;
     alCambiar();
   }
   async function marcar(h: Habito) {
@@ -94,7 +99,13 @@
   <div class="rejilla">
       <Mosaico def={modulo("pendientes")} titulo="Para hoy" abrir={() => ir("pendientes", "hoy")} clase="pend">
         {#if pendientes.length === 0}
-          <p class="vacio">Terminaste todo lo de hoy.</p>
+          <p class="vacio">
+            {#if abiertos === 0}
+              Terminaste todo lo de hoy.
+            {:else}
+              Nada con fecha para hoy. Tienes {abiertos} {abiertos === 1 ? "pendiente abierto" : "pendientes abiertos"}.
+            {/if}
+          </p>
         {:else}
           <ul class="filas">
             {#each pendientes as p (p.id)}
@@ -133,11 +144,14 @@
         {:else}
           <ol class="agenda-lista">
             {#each eventos as e (e.id)}
+              {@const viene = !e.todoElDia && e.inicio.slice(0, 10) < hoy}
               <li class:siguiente={e.id === siguiente} style:--c={COLOR_CALENDARIO[e.calendario]}>
-                <span class="hora">{horaDe(e.inicio)}</span>
+                <span class="hora">{e.todoElDia ? "Todo el día" : viene ? "En curso" : horaDe(e.inicio)}</span>
                 <div class="cuerpo">
                   <span class="titulo">{e.titulo}</span>
-                  {#if e.lugar}<span class="detalle">{e.lugar}</span>{/if}
+                  {#if viene || e.lugar}
+                    <span class="detalle">{[viene ? horario(e, hoy) : "", e.lugar].filter(Boolean).join(", ")}</span>
+                  {/if}
                 </div>
               </li>
             {/each}
