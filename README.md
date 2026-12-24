@@ -28,6 +28,20 @@ notepad $env:APPDATA\Pendientes\config.toml   # datos de Google y ruta del Excel
 powershell -ExecutionPolicy Bypass -File despliegue\windows\instalar-tarea.ps1
 ```
 
+## Instalar la app
+
+```powershell
+powershell -ExecutionPolicy Bypass -File despliegue\windows\crear-instalador.ps1   # app + motor
+.\target\release\bundle\nsis\Pendientes_0.1.0_x64-setup.exe
+# Después de instalar, la revisión de cada hora debe usar el motor instalado:
+powershell -ExecutionPolicy Bypass -File despliegue\windows\instalar-tarea.ps1 -Motor "$env:LOCALAPPDATA\Programs\Pendientes\motor.exe"
+```
+
+- El programa queda en `%LOCALAPPDATA%\Programs\Pendientes`; tus datos siguen en
+  `%LOCALAPPDATA%\Pendientes` y desinstalar no los toca.
+- No tiene firma digital: Windows puede avisar que el editor es desconocido.
+- Antes de desinstalar, quita la revisión de cada hora con `instalar-tarea.ps1 -Quitar`.
+
 ## Varias cuentas
 
 - La cuenta de `[google].correo` en `config.toml` es la de trabajo: postulaciones y Excel.
