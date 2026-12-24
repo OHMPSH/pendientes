@@ -4,6 +4,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
   Ajustes,
+  Calendario,
+  CalendarioCuenta,
   Cambio,
   Correo,
   Deseo,
@@ -45,6 +47,10 @@ export const habitos = () => invoke<Habito[]>("habitos");
 export const marcarHabito = (id: number, dia: string) => invoke<Habito>("marcar_habito", { id, dia });
 export const guardarHabito = (h: HabitoNuevo | Habito) => invoke<Habito>("guardar_habito", { h });
 export const eventos = () => invoke<Evento[]>("eventos");
+export const abrirEvento = (enlace: string) => invoke<void>("abrir_evento", { enlace });
+export const calendarios = () => invoke<CalendarioCuenta[]>("calendarios");
+export const configurarCalendario = (id: number, grupo: Calendario, visible: boolean) =>
+  invoke<void>("configurar_calendario", { id, grupo, visible });
 export const contadores = () => invoke<Record<string, number>>("contadores");
 export const contadoresVista = (modulo: string) =>
   invoke<Record<string, number>>("contadores_vista", { modulo });

@@ -199,6 +199,18 @@ export interface Evento {
   titulo: string;
   inicio: string;
   fin: string;
+  todoElDia: boolean;
   calendario: Calendario;
   lugar: string;
+  /** Página en Google Calendar, o vacío. */
+  enlace: string;
+}
+
+/** Un calendario de una cuenta conectada. */
+export interface CalendarioCuenta {
+  id: number;
+  nombre: string;
+  cuenta: string;
+  grupo: Calendario;
+  visible: boolean;
 }

@@ -9,6 +9,8 @@ import type {
   Correo,
   Deseo,
   DeseoNuevo,
+  Calendario,
+  CalendarioCuenta,
   Evento,
   Habito,
   HabitoNuevo,
@@ -207,6 +209,16 @@ export async function guardarHabito(h: HabitoNuevo | Habito): Promise<Habito> {
 
 export async function eventos(): Promise<Evento[]> {
   return per.eventos;
+}
+
+export async function abrirEvento(_enlace: string): Promise<void> {}
+
+export async function calendarios(): Promise<CalendarioCuenta[]> {
+  return per.calendarios.map((c) => ({ ...c }));
+}
+
+export async function configurarCalendario(id: number, grupo: Calendario, visible: boolean): Promise<void> {
+  Object.assign(per.calendarios.find((c) => c.id === id)!, { grupo, visible });
 }
 
 /** Contadores del riel: correo importante sin atender, pendientes vencidos o de hoy, correos por revisar. */

@@ -170,6 +170,15 @@ impl Db {
         Ok(())
     }
 
+    /// ¿Es la página de un evento guardado? La app solo abre direcciones que vengan de la base.
+    pub fn es_enlace_de_evento(&self, enlace: &str) -> Resultado<bool> {
+        Ok(self.conn.query_row(
+            "SELECT ?1 <> '' AND EXISTS (SELECT 1 FROM calendario WHERE enlace = ?1)",
+            [enlace],
+            |f| f.get(0),
+        )?)
+    }
+
     /// Eventos de los calendarios visibles de cuentas activas, en orden de inicio. Una misma
     /// invitación en dos calendarios sale una vez; gana la del grupo de trabajo.
     pub fn eventos_calendario(&self) -> Resultado<Vec<EventoCalendario>> {

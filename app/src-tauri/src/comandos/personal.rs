@@ -1,9 +1,9 @@
-//! Deseos, rutina y calendario.
+//! Deseos y rutina.
 
 use pendientes_core::{Error, tiempo};
 use tauri::State;
 
-use crate::dto::{Deseo, DeseoEntrada, Evento, Habito, HabitoEntrada};
+use crate::dto::{Deseo, DeseoEntrada, Habito, HabitoEntrada};
 use crate::estado::Estado;
 
 #[tauri::command(async)]
@@ -58,16 +58,5 @@ pub fn guardar_habito(st: State<'_, Estado>, h: HabitoEntrada) -> Result<Habito,
     st.con(|d| {
         let id = d.db.guardar_habito(&h.into(), tiempo::ahora())?;
         habito(&d.db, id)
-    })
-}
-
-#[tauri::command(async)]
-pub fn eventos(st: State<'_, Estado>) -> Result<Vec<Evento>, String> {
-    st.con(|d| {
-        Ok(d.db
-            .eventos_calendario()?
-            .into_iter()
-            .map(Into::into)
-            .collect())
     })
 }

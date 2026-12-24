@@ -403,9 +403,12 @@ pub struct Evento {
     pub titulo: String,
     pub inicio: String,
     pub fin: String,
-    /// Hasta la Fase 4 todos los eventos van al calendario personal.
+    pub todo_el_dia: bool,
+    /// Grupo: personal, trabajo o postulaciones.
     pub calendario: String,
     pub lugar: String,
+    /// Página en Google Calendar, o vacío.
+    pub enlace: String,
 }
 
 impl From<db::EventoCalendario> for Evento {
@@ -415,8 +418,33 @@ impl From<db::EventoCalendario> for Evento {
             titulo: e.titulo,
             inicio: e.inicio,
             fin: e.fin,
-            calendario: "personal".into(),
+            todo_el_dia: e.todo_el_dia,
+            calendario: e.grupo,
             lugar: e.ubicacion,
+            enlace: e.enlace,
+        }
+    }
+}
+
+/// Un calendario de una cuenta, para elegir su grupo en Ajustes.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CalendarioCuenta {
+    pub id: i64,
+    pub nombre: String,
+    pub cuenta: String,
+    pub grupo: String,
+    pub visible: bool,
+}
+
+impl From<db::Calendario> for CalendarioCuenta {
+    fn from(c: db::Calendario) -> Self {
+        CalendarioCuenta {
+            id: c.id,
+            nombre: c.nombre,
+            cuenta: c.cuenta,
+            grupo: c.grupo,
+            visible: c.visible,
         }
     }
 }
@@ -455,6 +483,25 @@ mod pruebas {
         let dto = Cuenta::de(c, "A@x.com", false);
         assert!(dto.trabajo);
         assert!(!dto.sesion);
+    }
+
+    #[test]
+    fn evento_dto_lleva_grupo_todo_el_dia_y_enlace() {
+        let json = serde_json::to_value(Evento::from(db::EventoCalendario {
+            id: 3,
+            titulo: "Entrevista".into(),
+            inicio: "2026-12-25T00:00:00".into(),
+            fin: "2026-12-25T23:59:59".into(),
+            todo_el_dia: true,
+            ubicacion: "En línea".into(),
+            enlace: "https://calendar.google.com/x".into(),
+            grupo: "postulaciones".into(),
+        }))
+        .unwrap();
+        assert_eq!(json["calendario"], "postulaciones");
+        assert_eq!(json["todoElDia"], true);
+        assert_eq!(json["enlace"], "https://calendar.google.com/x");
+        assert_eq!(json["lugar"], "En línea");
     }
 
     fn pendiente(origen: &str, vacante: Option<i64>) -> db::Pendiente {

@@ -3,6 +3,7 @@
 //! (`async` en el atributo) para no frenar la ventana; el código es síncrono.
 
 pub mod ajustes;
+pub mod calendario;
 pub mod correo;
 pub mod pendientes;
 pub mod personal;

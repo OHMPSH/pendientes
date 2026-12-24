@@ -210,3 +210,17 @@ fn copiar_calendarios_con_otros_ids() {
     // También los de una cuenta quitada, por si se vuelve a conectar.
     assert!(l.iter().any(|c| c.correo == "p@x.com"));
 }
+
+#[test]
+fn solo_reconoce_enlaces_guardados() {
+    let (db, ct, _) = base();
+    let (mut e, _) = evento("a", "Junta", "2026-12-20");
+    e.enlace = "https://calendar.google.com/a".into();
+    db.reemplazar_eventos(ct, &[(e, false)], AHORA).unwrap();
+    assert!(
+        db.es_enlace_de_evento("https://calendar.google.com/a")
+            .unwrap()
+    );
+    assert!(!db.es_enlace_de_evento("https://malo.example").unwrap());
+    assert!(!db.es_enlace_de_evento("").unwrap());
+}

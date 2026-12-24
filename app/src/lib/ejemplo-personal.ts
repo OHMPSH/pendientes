@@ -3,7 +3,7 @@
 
 import { azar, enDias, haceDias, HOY } from "./ejemplo";
 import { diaLocal } from "./texto";
-import type { Correo, Deseo, Evento, Habito } from "./tipos";
+import type { CalendarioCuenta, Correo, Deseo, Evento, Habito } from "./tipos";
 
 const r = azar(24122026);
 const dia = diaLocal;
@@ -125,28 +125,45 @@ export const habitos: Habito[] = [
   { id: 6, nombre: "Dormir antes de las 12", dias: TODOS, hora: "23:30", color: "#ffc35a", hechos: historialHabito(TODOS, 0.45) },
 ];
 
-/** Fecha y hora ISO a d días de hoy. */
-function a(d: number, h: number, m = 0): string {
+/** Hora local ISO sin zona, como la guarda el motor, a d días de hoy. */
+function a(d: number, h: number, m = 0, s = 0): string {
   const x = new Date(HOY);
   x.setDate(x.getDate() + d);
-  x.setHours(h, m, 0, 0);
-  return x.toISOString();
+  const dos = (n: number) => String(n).padStart(2, "0");
+  return `${x.getFullYear()}-${dos(x.getMonth() + 1)}-${dos(x.getDate())}T${dos(h)}:${dos(m)}:${dos(s)}`;
 }
 
+let siguiente = 1;
+function ev(titulo: string, inicio: string, fin: string, calendario: Evento["calendario"], lugar = "", enlace = ""): Evento {
+  return { id: siguiente++, titulo, inicio, fin, todoElDia: false, calendario, lugar, enlace };
+}
+/** De todo el día, del día d al día `hasta`. */
+function todoElDia(titulo: string, d: number, hasta = d, calendario: Evento["calendario"] = "personal"): Evento {
+  return { ...ev(titulo, a(d, 0), a(hasta, 23, 59, 59), calendario), todoElDia: true };
+}
+const ENLACE = "https://calendar.google.com/calendar/event?eid=ejemplo";
+
 export const eventos: Evento[] = [
-  { id: 1, titulo: "Gimnasio", inicio: a(0, 7), fin: a(0, 8), calendario: "personal", lugar: "" },
-  { id: 2, titulo: "Llamada con reclutadora de Faro Ingeniería", inicio: a(0, 11, 30), fin: a(0, 12), calendario: "postulaciones", lugar: "Teléfono" },
-  { id: 3, titulo: "Clase de inglés", inicio: a(0, 19), fin: a(0, 20), calendario: "personal", lugar: "En línea" },
-  { id: 4, titulo: "Limpieza dental", inicio: a(1, 10), fin: a(1, 11), calendario: "personal", lugar: "Clínica Dental Sonrisa" },
-  { id: 5, titulo: "Entrevista técnica: Analista NOC", inicio: a(2, 11, 30), fin: a(2, 12, 30), calendario: "postulaciones", lugar: "Videollamada" },
-  { id: 6, titulo: "Revisión de proyecto de antenas", inicio: a(3, 16), fin: a(3, 17), calendario: "trabajo", lugar: "" },
-  { id: 7, titulo: "Cumpleaños de Ana", inicio: a(6, 0), fin: a(6, 23, 59), calendario: "personal", lugar: "" },
-  { id: 8, titulo: "Cena de Navidad", inicio: a(6, 20), fin: a(6, 23), calendario: "personal", lugar: "Casa" },
-  { id: 9, titulo: "Evaluación psicométrica", inicio: a(1, 9), fin: a(1, 10), calendario: "postulaciones", lugar: "En línea" },
-  { id: 10, titulo: "Entrega de reporte semanal", inicio: a(-3, 12), fin: a(-3, 13), calendario: "trabajo", lugar: "" },
-  { id: 11, titulo: "Taller de fibra óptica", inicio: a(-8, 10), fin: a(-8, 14), calendario: "trabajo", lugar: "Laboratorio" },
-  { id: 12, titulo: "Pago de tarjeta", inicio: a(2, 9), fin: a(2, 9, 30), calendario: "personal", lugar: "" },
-  { id: 13, titulo: "Año nuevo con la familia", inicio: a(13, 20), fin: a(13, 23, 59), calendario: "personal", lugar: "" },
-  { id: 14, titulo: "Segunda entrevista: Sistemas Lumen", inicio: a(5, 13), fin: a(5, 14), calendario: "postulaciones", lugar: "Oficinas Polanco" },
-  { id: 15, titulo: "Junta con el equipo de campo", inicio: a(-1, 9), fin: a(-1, 10), calendario: "trabajo", lugar: "" },
+  ev("Gimnasio", a(0, 7), a(0, 8), "personal"),
+  ev("Llamada con reclutadora de Faro Ingeniería", a(0, 11, 30), a(0, 12), "postulaciones", "Teléfono", ENLACE),
+  ev("Clase de inglés", a(0, 19), a(0, 20), "personal", "En línea"),
+  ev("Limpieza dental", a(1, 10), a(1, 11), "personal", "Clínica Dental Sonrisa", ENLACE),
+  ev("Entrevista técnica: Analista NOC", a(2, 11, 30), a(2, 12, 30), "postulaciones", "Videollamada", ENLACE),
+  ev("Revisión de proyecto de antenas", a(3, 16), a(3, 17), "trabajo"),
+  ev("Evaluación psicométrica", a(1, 9), a(1, 10), "postulaciones", "En línea"),
+  ev("Entrega de reporte semanal", a(-3, 12), a(-3, 13), "trabajo"),
+  ev("Taller de fibra óptica", a(-8, 10), a(-8, 14), "trabajo", "Laboratorio"),
+  ev("Segunda entrevista: Sistemas Lumen", a(5, 13), a(5, 14), "postulaciones", "Oficinas Polanco"),
+  // Casos límite: un día, tres días en curso, fin a medianoche y cruce de medianoche.
+  todoElDia("Cumpleaños de Ana", 6),
+  todoElDia("Curso de redes", -1, 1, "trabajo"),
+  ev("Cena con la familia", a(6, 20), a(7, 0), "personal", "Casa"),
+  ev("Mantenimiento de enlace", a(3, 22), a(4, 2), "trabajo"),
+];
+
+export const calendarios: CalendarioCuenta[] = [
+  { id: 1, nombre: "tu.trabajo@ejemplo.mx", cuenta: "Trabajo", grupo: "trabajo", visible: true },
+  { id: 2, nombre: "Entrevistas", cuenta: "Trabajo", grupo: "postulaciones", visible: true },
+  { id: 3, nombre: "Familia", cuenta: "Personal", grupo: "personal", visible: true },
+  { id: 4, nombre: "Días festivos en México", cuenta: "Personal", grupo: "personal", visible: false },
 ];

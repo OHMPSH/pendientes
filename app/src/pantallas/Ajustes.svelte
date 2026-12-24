@@ -1,6 +1,8 @@
 <script lang="ts">
   import Encabezado from "../componentes/Encabezado.svelte";
   import Boton from "../componentes/Boton.svelte";
+  import CalendariosAjustes from "../componentes/CalendariosAjustes.svelte";
+  import Interruptor from "../componentes/Interruptor.svelte";
   import * as api from "../lib/api";
   import type { Ajustes } from "../lib/tipos";
 
@@ -102,6 +104,9 @@
       <p class="mensaje" role="status">{mensajeCuenta}</p>
     </section>
 
+    <!-- Al conectar o quitar una cuenta cambian sus calendarios: se vuelve a leer la lista. -->
+    {#key a.cuentas}<CalendariosAjustes />{/key}
+
     <section>
       <h2>Revisión</h2>
       <div class="grupo tarjeta">
@@ -144,7 +149,7 @@
       <div class="grupo tarjeta">
         <label class="fila">
           <div><span class="nombre">Abrir Pendientes al iniciar Windows</span><span class="ayuda">Arranca en la bandeja, sin abrir la ventana.</span></div>
-          <input class="interruptor" type="checkbox" role="switch" bind:checked={a.arranqueWindows} onchange={guardar} />
+          <Interruptor bind:activo={a.arranqueWindows} onchange={guardar} />
         </label>
       </div>
     </section>
@@ -240,36 +245,6 @@
     border: 1px solid var(--borde);
     border-radius: var(--radio-control);
     background: rgba(0, 0, 0, 0.22);
-  }
-  .interruptor {
-    appearance: none;
-    position: relative;
-    flex: none;
-    width: 42px;
-    height: 24px;
-    margin: 0;
-    border-radius: 12px;
-    background: var(--borde);
-    cursor: pointer;
-    transition: background var(--medio) var(--curva);
-  }
-  .interruptor::after {
-    content: "";
-    position: absolute;
-    top: 3px;
-    left: 3px;
-    width: 18px;
-    height: 18px;
-    border-radius: 50%;
-    background: #fff;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
-    transition: transform var(--medio) var(--curva);
-  }
-  .interruptor:checked {
-    background: var(--exito);
-  }
-  .interruptor:checked::after {
-    transform: translateX(18px);
   }
   .mensaje {
     min-height: 1.45em;
