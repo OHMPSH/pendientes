@@ -213,10 +213,7 @@ fn ignora_publicidad_de_plataformas() {
             "jobs-listings@linkedin.com",
             "Podrías encajar bien en estos empleos",
         ),
-        (
-            "info@occ.com.mx",
-            "Alex, seleccionamos para ti vacantes",
-        ),
+        ("info@occ.com.mx", "Alex, seleccionamos para ti vacantes"),
         (CT, "💬 Alex, ¿La empresa Acme se comunicó contigo?"),
     ] {
         let c = primera(rem, asunto);
@@ -262,10 +259,7 @@ fn evaluaciones_crean_pendiente_urgente() {
     );
     assert_eq!(c.estado, Some(Estado::TestPendiente));
     assert_eq!(c.aviso, Some(NivelAviso::Urgente));
-    assert_eq!(
-        c.puesto.as_deref(),
-        Some("soporte ti y equipos moviles")
-    );
+    assert_eq!(c.puesto.as_deref(), Some("soporte ti y equipos moviles"));
     assert!(c.pendiente.as_deref().unwrap().contains("Completa el test"));
 }
 

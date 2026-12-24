@@ -97,8 +97,7 @@ fn asignar_rechazo_cierra_la_fila_y_escribe_excel() {
     assert!(!f3.activa);
     assert_eq!(f3.estado, "Rechazado");
     assert!(
-        f3.notas
-            .contains("Computrabajo: Alex, tienes novedades"),
+        f3.notas.contains("Computrabajo: Alex, tienes novedades"),
         "{}",
         f3.notas
     );
