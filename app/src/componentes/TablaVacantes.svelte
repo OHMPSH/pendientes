@@ -10,7 +10,11 @@
     alElegir,
   }: { filas: Vacante[]; elegida: number | null; alElegir: (v: Vacante) => void } = $props();
 
-  const ALTO = 44;
+  // Sin espacio para todas las columnas (p. ej. con el detalle abierto), cada fila usa dos
+  // líneas: puesto arriba y empresa abajo, para que el puesto se lea completo.
+  let ancho = $state(1000);
+  const compacta = $derived(ancho < 760);
+  const ALTO = $derived(compacta ? 60 : 44);
   const EXTRA = 8;
   let arriba = $state(0);
   let alto = $state(600);
@@ -20,13 +24,15 @@
   const visibles = $derived(filas.slice(desde, hasta));
 </script>
 
-<div class="tabla" role="table" aria-label="Postulaciones" aria-rowcount={filas.length}>
+<div class="tabla" class:compacta bind:clientWidth={ancho} role="table" aria-label="Postulaciones" aria-rowcount={filas.length}>
   <div class="fila cabecera" role="row">
-    <span role="columnheader">Puesto</span>
-    <span role="columnheader">Empresa</span>
-    <span role="columnheader">Plataforma</span>
+    <span role="columnheader">{compacta ? "Puesto y empresa" : "Puesto"}</span>
+    {#if !compacta}
+      <span role="columnheader">Empresa</span>
+      <span role="columnheader">Plataforma</span>
+    {/if}
     <span role="columnheader">Estado</span>
-    <span role="columnheader" class="fecha">Actualizado</span>
+    {#if !compacta}<span role="columnheader" class="fecha">Actualizado</span>{/if}
   </div>
   <div class="cuerpo" bind:clientHeight={alto} onscroll={(e) => (arriba = e.currentTarget.scrollTop)}>
     <div style:height="{filas.length * ALTO}px" style:position="relative">
@@ -38,13 +44,19 @@
           role="row"
           aria-rowindex={desde + i + 1}
           style:top="{(desde + i) * ALTO}px"
+          style:height="{ALTO}px"
           onclick={() => alElegir(v)}
         >
-          <span class="puesto" role="cell" title={v.puesto}>{v.puesto}</span>
-          <span role="cell" title={v.empresa}>{v.empresa}</span>
-          <span role="cell" class="plataforma">{v.plataforma}</span>
+          <span role="cell" title={v.puesto}>
+            <span class="puesto">{v.puesto}</span>
+            {#if compacta}<span class="empresa">{v.empresa}</span>{/if}
+          </span>
+          {#if !compacta}
+            <span role="cell" title={v.empresa}>{v.empresa}</span>
+            <span role="cell" class="plataforma">{v.plataforma}</span>
+          {/if}
           <span role="cell"><ChipEstado estado={v.estado} /></span>
-          <span role="cell" class="fecha">{corta(v.actualizado)}</span>
+          {#if !compacta}<span role="cell" class="fecha">{corta(v.actualizado)}</span>{/if}
         </button>
       {/each}
     </div>
@@ -61,7 +73,6 @@
     border-radius: var(--radio-panel);
     background: var(--superficie);
     overflow: hidden;
-    container-type: inline-size;
   }
   .fila {
     display: grid;
@@ -83,6 +94,8 @@
   }
   .cabecera {
     flex: none;
+    /* La barra de desplazamiento mide 10 px: sin esto las columnas no coinciden. */
+    padding-right: calc(var(--esp-5) + 10px);
     color: var(--texto-3);
     font-size: var(--t-xs);
     font-weight: 600;
@@ -91,7 +104,7 @@
   }
   .cuerpo {
     flex: 1;
-    overflow-y: auto;
+    overflow-y: scroll;
   }
   .cuerpo .fila {
     position: absolute;
@@ -106,8 +119,26 @@
   .fila:focus-visible {
     outline-offset: -2px;
   }
+  .puesto,
+  .empresa {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
   .puesto {
     font-weight: 500;
+  }
+  .compacta .puesto,
+  .compacta .empresa {
+    display: block;
+  }
+  .empresa {
+    color: var(--texto-2);
+    font-size: var(--t-s);
+  }
+  .compacta .fila {
+    grid-template-columns: minmax(0, 1fr) 132px;
+    gap: var(--esp-3);
+    padding-left: var(--esp-4);
   }
   .plataforma,
   .fecha {
@@ -119,17 +150,5 @@
   }
   .cerrada .puesto {
     color: var(--texto-2);
-  }
-  /* Según el ancho de la tabla (cambia al abrir el detalle), no de la ventana. */
-  @container (max-width: 860px) {
-    .fila {
-      grid-template-columns: minmax(0, 2fr) minmax(0, 1.2fr) 140px 84px;
-      gap: var(--esp-3);
-      padding: 0 var(--esp-4);
-    }
-    .plataforma,
-    .cabecera span:nth-child(3) {
-      display: none;
-    }
   }
 </style>

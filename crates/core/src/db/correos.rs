@@ -22,6 +22,8 @@ pub struct Correo {
     pub importante: bool,
     pub leido: bool,
     pub atendido: bool,
+    /// Ya se convirtió en un pendiente.
+    pub con_pendiente: bool,
 }
 
 /// Resultados que no se muestran en Correo (no coincidió ninguna regla o se ignoró).
@@ -32,7 +34,8 @@ impl Db {
     pub fn correos(&self) -> Resultado<Vec<Correo>> {
         let sql = format!(
             "SELECT id, cuenta_id, categoria, remitente, asunto, fecha, extracto, datos, limite,
-                    importante, leido, atendido
+                    importante, leido, atendido,
+                    EXISTS (SELECT 1 FROM pendientes p WHERE p.evento_id = eventos_correo.id)
              FROM eventos_correo WHERE resultado NOT IN {OCULTOS}
              ORDER BY fecha DESC, id DESC"
         );
@@ -51,6 +54,7 @@ impl Db {
                 importante: f.get(9)?,
                 leido: f.get(10)?,
                 atendido: f.get(11)?,
+                con_pendiente: f.get(12)?,
             })
         })?;
         Ok(filas.collect::<Result<_, _>>()?)

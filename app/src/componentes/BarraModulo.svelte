@@ -72,7 +72,7 @@
   h2 {
     font-family: var(--letra-display);
     font-size: var(--t-xl);
-    font-weight: 700;
+    font-weight: 600;
     letter-spacing: -0.01em;
   }
   h3 {

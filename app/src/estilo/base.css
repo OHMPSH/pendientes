@@ -110,6 +110,25 @@ select option {
   box-shadow: var(--sombra);
 }
 
+strong {
+  font-weight: 600;
+}
+
+/* Etiqueta siempre visible arriba de su campo; se enciende con el campo activo. */
+.etiqueta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-1);
+  min-width: 0;
+}
+.etiqueta > span {
+  color: var(--texto-2);
+  font-size: var(--t-s);
+}
+.etiqueta:focus-within > span {
+  color: var(--acento-claro);
+}
+
 /* Campos de texto y listas desplegables comunes. */
 .campo {
   height: 38px;

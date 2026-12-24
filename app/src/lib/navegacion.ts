@@ -20,12 +20,13 @@ export interface DefModulo {
   vistas: Vista[];
 }
 
-// Tres tonos apagados para distinguir listas y calendarios sin competir con el acento.
+// Tonos apagados para distinguir listas y calendarios sin competir con el acento.
+// Trabajo y Personal se ven igual en todos los módulos.
 export const COLOR_LISTA: Record<string, string> = { Personal: "#c9a9b4", Casa: "#9fb4c7", Trabajo: "#b7a6d9" };
 export const COLOR_CALENDARIO: Record<string, string> = {
   personal: "#c9a9b4",
-  trabajo: "#9fb4c7",
-  postulaciones: "#b7a6d9",
+  trabajo: "#b7a6d9",
+  postulaciones: "#d8c3a5",
 };
 
 export const MODULOS: DefModulo[] = [

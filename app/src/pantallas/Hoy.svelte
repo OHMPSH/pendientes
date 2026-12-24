@@ -2,20 +2,22 @@
   import Mosaico from "../componentes/Mosaico.svelte";
   import Marca from "../componentes/Marca.svelte";
   import IconoModulo from "../componentes/IconoModulo.svelte";
-  import Portada from "../componentes/Portada.svelte";
+  import Cargando from "../componentes/Cargando.svelte";
   import Icono from "../componentes/Icono.svelte";
   import * as api from "../lib/api";
+  import { Carga } from "../lib/carga.svelte";
   import { modulo, CATEGORIA, COLOR_CALENDARIO, type Modulo } from "../lib/navegacion";
   import { colorEstado, ETAPAS } from "../lib/estados";
   import { delDia, horario } from "../lib/calendario";
   import { racha, tocaEn } from "../lib/rutina";
-  import { cuandoVence, diaLocal, dinero, horaDe, larga, saludo } from "../lib/texto";
+  import { cuandoVence, cuantos, diaLocal, dinero, horaDe, larga, saludo } from "../lib/texto";
   import type { Correo, Deseo, Evento, EstadoApp, Habito, Pendiente, Resumen } from "../lib/tipos";
 
-  let { ir, alCambiar }: { ir: (m: Modulo, vista?: string) => void; alCambiar: () => void } = $props();
+  let { ir, alCambiar }: { ir: (m: Modulo, vista?: string, correo?: number) => void; alCambiar: () => void } = $props();
 
   const hoy = diaLocal();
-  let pendientes: Pendiente[] = $state([]);
+  let vencidos: Pendiente[] = $state([]);
+  let deHoy: Pendiente[] = $state([]);
   let eventos: Evento[] = $state([]);
   let habitos: Habito[] = $state([]);
   let correos: Correo[] = $state([]);
@@ -27,25 +29,48 @@
   let abiertos = $state(0);
   let estado: EstadoApp | null = $state(null);
 
-  // Sin config.toml o sin base no hay nada que pedir: se muestra el aviso.
-  api.estadoApp().then((e) => {
-    estado = e;
-    if (e.listo) cargar();
-  });
-
-  function cargar() {
-    api.pendientes().then((p) => {
-      abiertos = p.filter((x) => !x.hecho).length;
-      const conFecha = p.filter((x) => !x.hecho && x.limite).sort((a, b) => a.limite!.localeCompare(b.limite!));
-      pendientes = conFecha.filter((x) => x.limite! <= hoy);
-      proximos = conFecha.filter((x) => x.limite! > hoy).slice(0, 5);
-    });
-    api.eventos().then((e) => (eventos = delDia(e, hoy)));
-    api.habitos().then((h) => (habitos = h.filter((x) => tocaEn(x, new Date()))));
-    api.correos().then((c) => (correos = c.filter((x) => x.importante && !x.atendido && x.categoria !== "postulacion").slice(0, 4)));
-    api.deseos().then((d) => (deseos = d.filter((x) => !x.cumplido).sort((a, b) => b.prioridad - a.prioridad).slice(0, 6)));
-    api.resumen().then((r) => (resumen = r));
+  // Sin config.toml o sin base no hay nada que pedir: se muestra el aviso. Mientras se
+  // sabe, cada tarjeta espera en su propia carga.
+  let lectura: Promise<boolean> | null = null;
+  function listo() {
+    lectura ??= api.estadoApp().then(
+      (e) => {
+        estado = e;
+        return e.listo;
+      },
+      (error) => {
+        // Si falla no se guarda: «Reintentar» vuelve a preguntar.
+        lectura = null;
+        throw error;
+      },
+    );
+    return lectura;
   }
+  /** Una carga por tarjeta: cada una aparece en cuanto está lista y falla por separado. */
+  const cargar = <T,>(leer: () => Promise<T>, usar: (datos: T) => void) =>
+    new Carga(async () => {
+      if (await listo()) usar(await leer());
+    });
+
+  const cPendientes = cargar(api.pendientes, (p) => {
+    abiertos = p.filter((x) => !x.hecho).length;
+    const conFecha = p.filter((x) => !x.hecho && x.limite).sort((a, b) => a.limite!.localeCompare(b.limite!));
+    vencidos = conFecha.filter((x) => x.limite! < hoy);
+    deHoy = conFecha.filter((x) => x.limite === hoy);
+    proximos = conFecha.filter((x) => x.limite! > hoy).slice(0, 5);
+  });
+  const cEventos = cargar(api.eventos, (e) => (eventos = delDia(e, hoy)));
+  const cHabitos = cargar(api.habitos, (h) => (habitos = h.filter((x) => tocaEn(x, new Date()))));
+  const cCorreos = cargar(api.correos, (c) => {
+    correos = c.filter((x) => x.importante && !x.atendido && x.categoria !== "postulacion").slice(0, 4);
+  });
+  const cDeseos = cargar(api.deseos, (d) => {
+    deseos = d
+      .filter((x) => !x.cumplido)
+      .sort((a, b) => b.prioridad - a.prioridad)
+      .slice(0, 6);
+  });
+  const cResumen = cargar(api.resumen, (r) => (resumen = r));
 
   const hechos = $derived(habitos.filter((h) => h.hechos.includes(hoy)).length);
   const pagos = $derived(correos.filter((c) => c.categoria === "pago").length);
@@ -54,15 +79,19 @@
   const siguiente = $derived(eventos.find((e) => !e.todoElDia && new Date(e.fin).getTime() > ahora)?.id);
 
   const frase = $derived.by(() => {
-    const partes = [`${pendientes.length} pendientes para hoy`];
-    if (pagos) partes.push(`${pagos} ${pagos === 1 ? "pago" : "pagos"} por vencer`);
-    partes.push(`${eventos.length} ${eventos.length === 1 ? "evento" : "eventos"} en tu agenda`);
+    if ([cPendientes, cCorreos, cEventos].some((c) => c.estado !== "lista")) return "";
+    const partes = [];
+    if (vencidos.length) partes.push(cuantos(vencidos.length, "pendiente vencido", "pendientes vencidos"));
+    partes.push(`${cuantos(deHoy.length, "pendiente", "pendientes")} para hoy`);
+    if (pagos) partes.push(`${cuantos(pagos, "pago", "pagos")} por vencer`);
+    partes.push(`${cuantos(eventos.length, "evento", "eventos")} en tu agenda`);
     return `Tienes ${partes.slice(0, -1).join(", ")} y ${partes.at(-1)}.`;
   });
 
   async function completar(p: Pendiente) {
     await api.guardarPendiente({ ...p, hecho: true });
-    pendientes = pendientes.filter((x) => x.id !== p.id);
+    vencidos = vencidos.filter((x) => x.id !== p.id);
+    deHoy = deHoy.filter((x) => x.id !== p.id);
     proximos = proximos.filter((x) => x.id !== p.id);
     abiertos -= 1;
     alCambiar();
@@ -75,12 +104,30 @@
     ETAPAS.map((e) => ({
       nombre: e.nombre,
       total: e.estados.reduce((s, x) => s + (resumen?.porEstado[x] ?? 0), 0),
-      color: colorEstado(e.estados[0]),
     })),
   );
   const maximo = $derived(Math.max(1, ...etapas.map((e) => e.total)));
   const principal = (c: Correo) => c.datos[0]?.valor ?? "";
 </script>
+
+{#snippet grupo(nombre: string, lista: Pendiente[])}
+  {#if lista.length}
+    <h3 class:tarde={nombre === "Vencidos"}>{nombre}</h3>
+    <ul class="filas">
+      {#each lista as p (p.id)}
+        {@const v = cuandoVence(p.limite!)}
+        <li>
+          <Marca hecho={false} etiqueta="Marcar «{p.titulo}» como hecho" alCambiar={() => completar(p)} />
+          <div class="cuerpo">
+            <span class="titulo">{p.titulo}</span>
+            {#if p.detalle}<span class="detalle">{p.detalle}</span>{/if}
+          </div>
+          {#if nombre !== "Hoy"}<span class="cuando" class:tarde={v.tarde}>{v.texto}</span>{/if}
+        </li>
+      {/each}
+    </ul>
+  {/if}
+{/snippet}
 
 <div class="pagina">
   <header class="saludo">
@@ -97,48 +144,25 @@
     </section>
   {:else}
   <div class="rejilla">
-      <Mosaico def={modulo("pendientes")} titulo="Para hoy" abrir={() => ir("pendientes", "hoy")} clase="pend">
-        {#if pendientes.length === 0}
+    <Mosaico def={modulo("pendientes")} titulo="Pendientes" abrir={() => ir("pendientes", "hoy")} clase="pend">
+      <Cargando carga={cPendientes} filas={6} alto={46}>
+        {#if vencidos.length + deHoy.length === 0}
           <p class="vacio">
             {#if abiertos === 0}
               Terminaste todo lo de hoy.
             {:else}
-              Nada con fecha para hoy. Tienes {abiertos} {abiertos === 1 ? "pendiente abierto" : "pendientes abiertos"}.
+              Nada con fecha para hoy. Tienes {cuantos(abiertos, "pendiente abierto", "pendientes abiertos")}.
             {/if}
           </p>
-        {:else}
-          <ul class="filas">
-            {#each pendientes as p (p.id)}
-              {@const c = cuandoVence(p.limite!)}
-              <li>
-                <Marca hecho={false} etiqueta="Marcar «{p.titulo}» como hecho" alCambiar={() => completar(p)} />
-                <div class="cuerpo">
-                  <span class="titulo">{p.titulo}</span>
-                  {#if p.detalle}<span class="detalle">{p.detalle}</span>{/if}
-                </div>
-                <span class="cuando" class:tarde={c.tarde && c.texto !== "Hoy"}>{c.texto}</span>
-              </li>
-            {/each}
-          </ul>
         {/if}
-        {#if proximos.length}
-          <h3>En los próximos días</h3>
-          <ul class="filas">
-            {#each proximos as p (p.id)}
-              <li>
-                <Marca hecho={false} etiqueta="Marcar «{p.titulo}» como hecho" alCambiar={() => completar(p)} />
-                <div class="cuerpo">
-                  <span class="titulo">{p.titulo}</span>
-                  {#if p.detalle}<span class="detalle">{p.detalle}</span>{/if}
-                </div>
-                <span class="cuando">{cuandoVence(p.limite!).texto}</span>
-              </li>
-            {/each}
-          </ul>
-        {/if}
-      </Mosaico>
-  
-      <Mosaico def={modulo("calendario")} titulo="Agenda" abrir={() => ir("calendario")} clase="agenda">
+        {@render grupo("Vencidos", vencidos)}
+        {@render grupo("Hoy", deHoy)}
+        {@render grupo("En los próximos días", proximos)}
+      </Cargando>
+    </Mosaico>
+
+    <Mosaico def={modulo("calendario")} titulo="Agenda" abrir={() => ir("calendario")} clase="agenda">
+      <Cargando carga={cEventos} filas={3} alto={38}>
         {#if eventos.length === 0}
           <p class="vacio">Sin eventos hoy.</p>
         {:else}
@@ -157,25 +181,33 @@
             {/each}
           </ol>
         {/if}
-      </Mosaico>
-  
-      <Mosaico def={modulo("rutina")} titulo="Rutina" abrir={() => ir("rutina")} clase="rutina">
-        <p class="avance"><strong>{hechos}</strong> de {habitos.length} hábitos de hoy</p>
-        <ul class="habitos">
-          {#each habitos as h (h.id)}
-            {@const listo = h.hechos.includes(hoy)}
-            <li>
-              <Marca hecho={listo} etiqueta="{h.nombre}: {listo ? 'desmarcar' : 'marcar como hecho'}" tam={24} alCambiar={() => marcar(h)} />
-              <span class="titulo" class:listo>{h.nombre}</span>
-              <span class="racha" title="Racha de días">
-                <Icono nombre="llama" tam={14} />{racha(h)}
-              </span>
-            </li>
-          {/each}
-        </ul>
-      </Mosaico>
-  
-      <Mosaico def={modulo("correo")} titulo="Correo importante" abrir={() => ir("correo", "importante")} clase="correo">
+      </Cargando>
+    </Mosaico>
+
+    <Mosaico def={modulo("rutina")} titulo="Rutina" abrir={() => ir("rutina")} clase="rutina">
+      <Cargando carga={cHabitos} filas={3} alto={36}>
+        {#if habitos.length === 0}
+          <p class="vacio">Hoy no toca ningún hábito.</p>
+        {:else}
+          <p class="avance"><strong>{hechos}</strong> de {cuantos(habitos.length, "hábito", "hábitos")} de hoy</p>
+          <ul class="habitos">
+            {#each habitos as h (h.id)}
+              {@const listo = h.hechos.includes(hoy)}
+              <li>
+                <Marca hecho={listo} etiqueta="{h.nombre}: {listo ? 'desmarcar' : 'marcar como hecho'}" tam={24} alCambiar={() => marcar(h)} />
+                <span class="titulo" class:listo>{h.nombre}</span>
+                <span class="racha" title="Racha de días">
+                  <Icono nombre="llama" tam={14} />{racha(h)}
+                </span>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+      </Cargando>
+    </Mosaico>
+
+    <Mosaico def={modulo("correo")} titulo="Correo importante" abrir={() => ir("correo", "importante")} clase="correo">
+      <Cargando carga={cCorreos} filas={4} alto={46}>
         {#if correos.length === 0}
           <p class="vacio">Nada importante por atender.</p>
         {:else}
@@ -183,25 +215,29 @@
             {#each correos as c (c.id)}
               {@const cat = CATEGORIA[c.categoria]}
               <li>
-                <IconoModulo icono={cat.icono} tam={30} />
-                <div class="cuerpo">
-                  <span class="titulo">{c.remitente}</span>
-                  <span class="detalle">{c.asunto}</span>
-                </div>
-                <div class="dato">
-                  <span class="valor">{principal(c)}</span>
-                  {#if c.limite}{@const v = cuandoVence(c.limite)}<span class="cuando" class:tarde={v.tarde}>{v.texto}</span>{/if}
-                </div>
+                <button class="fila" onclick={() => ir("correo", "importante", c.id)}>
+                  <IconoModulo icono={cat.icono} tam={30} />
+                  <div class="cuerpo">
+                    <span class="titulo">{c.remitente}</span>
+                    <span class="detalle">{c.asunto}</span>
+                  </div>
+                  <div class="dato">
+                    <span class="valor">{principal(c)}</span>
+                    {#if c.limite}{@const v = cuandoVence(c.limite)}<span class="cuando" class:tarde={v.tarde}>{v.texto}</span>{/if}
+                  </div>
+                </button>
               </li>
             {/each}
           </ul>
         {/if}
-      </Mosaico>
-  
-      <Mosaico def={modulo("postulaciones")} titulo="Postulaciones" abrir={() => ir("postulaciones", "resumen")} clase="post">
+      </Cargando>
+    </Mosaico>
+
+    <Mosaico def={modulo("postulaciones")} titulo="Postulaciones" abrir={() => ir("postulaciones", "resumen")} clase="post">
+      <Cargando carga={cResumen} filas={4} alto={44}>
         <ol class="etapas">
           {#each etapas as e (e.nombre)}
-            <li style:--c={e.color}>
+            <li>
               <span class="numero">{e.total}</span>
               <span class="detalle">{e.nombre}</span>
               <span class="barra" style:--p={e.total / maximo}></span>
@@ -221,22 +257,32 @@
         {#if resumen?.porRevisar}
           <button class="aviso" onclick={() => ir("postulaciones", "revisar")}>
             <Icono nombre="revisar" tam={18} />
-            {resumen.porRevisar} correos de postulaciones esperan que elijas su vacante
+            {resumen.porRevisar === 1
+              ? "1 correo de postulaciones espera que elijas su vacante"
+              : `${resumen.porRevisar} correos de postulaciones esperan que elijas su vacante`}
           </button>
         {/if}
-      </Mosaico>
-  
-      <Mosaico def={modulo("deseos")} titulo="Lo que quieres" abrir={() => ir("deseos")} clase="deseos">
-        <ul class="portadas">
-          {#each deseos as d (d.id)}
-            <li>
-              <Portada titulo={d.nombre} icono={d.tipo === "comprar" ? "pago" : d.tipo} />
-              <span class="detalle">{d.precio ? dinero(d.precio) : "Sin precio"}</span>
-            </li>
-          {/each}
-        </ul>
-      </Mosaico>
-    </div>
+      </Cargando>
+    </Mosaico>
+
+    <Mosaico def={modulo("deseos")} titulo="Deseos" abrir={() => ir("deseos")} clase="deseos">
+      <Cargando carga={cDeseos} filas={3} alto={36} columnas="repeat(3, 1fr)">
+        {#if deseos.length === 0}
+          <p class="vacio">Todavía no hay deseos en tu lista.</p>
+        {:else}
+          <ul class="deseos-lista">
+            {#each deseos as d (d.id)}
+              <li>
+                <span class="tipo"><Icono nombre={d.tipo === "comprar" ? "pago" : d.tipo} tam={18} /></span>
+                <span class="titulo" title={d.nombre}>{d.nombre}</span>
+                <span class="precio">{d.precio ? dinero(d.precio) : "Sin precio"}</span>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+      </Cargando>
+    </Mosaico>
+  </div>
   {/if}
 </div>
 
@@ -278,12 +324,13 @@
     margin: var(--esp-1) 0 var(--esp-2);
     font-family: var(--letra-display);
     font-size: var(--t-3xl);
-    font-weight: 700;
+    font-weight: 600;
     letter-spacing: -0.025em;
   }
   .frase {
     max-width: 72ch;
     color: var(--texto-2);
+    min-height: 1.45em;
     font-size: var(--t-l);
   }
   .rejilla {
@@ -318,6 +365,26 @@
     gap: var(--esp-3);
     min-height: 54px;
     border-top: 1px solid var(--borde);
+  }
+  .filas li:has(.fila) {
+    border-top: 0;
+  }
+  /* Todo el renglón abre el correo; el fondo sobresale para que el texto siga alineado. */
+  .fila {
+    display: flex;
+    align-items: center;
+    gap: var(--esp-3);
+    width: calc(100% + 2 * var(--esp-2));
+    min-height: 54px;
+    margin: 0 calc(-1 * var(--esp-2));
+    padding: 0 var(--esp-2);
+    border: 0;
+    border-radius: var(--radio-control);
+    background: none;
+    text-align: left;
+  }
+  .fila:hover {
+    background: var(--superficie-2);
   }
   .filas li:first-child {
     border-top: 0;
@@ -355,6 +422,12 @@
     color: var(--texto-3);
     font-size: var(--t-s);
     font-weight: 600;
+  }
+  h3:first-child {
+    margin-top: 0;
+  }
+  h3.tarde {
+    color: var(--peligro);
   }
   .vacio {
     padding: var(--esp-3) 0;
@@ -438,7 +511,7 @@
     gap: 2px;
     color: var(--texto-2);
     font-size: var(--t-xs);
-    font-weight: 700;
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
   }
   .etapas {
@@ -456,7 +529,7 @@
     letter-spacing: -0.03em;
     font-family: var(--letra-display);
     font-size: var(--t-2xl);
-    font-weight: 700;
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
     line-height: 1.1;
   }
@@ -499,15 +572,27 @@
     border-color: var(--acento-borde);
     background: var(--acento-fondo);
   }
-  .portadas {
+  .deseos-lista {
     display: grid;
-    grid-template-columns: repeat(6, 1fr);
-    gap: var(--esp-4);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--esp-2) var(--esp-6);
   }
-  .portadas li {
+  .deseos-lista li {
     display: flex;
-    flex-direction: column;
-    gap: var(--esp-2);
+    align-items: center;
+    gap: var(--esp-3);
+    min-height: 36px;
+  }
+  .deseos-lista .titulo {
+    flex: 1;
+  }
+  .tipo {
+    display: inline-flex;
+    color: var(--texto-2);
+  }
+  .precio {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
   }
   @media (max-width: 1200px) {
     .rejilla :global(.pend),
@@ -523,11 +608,8 @@
     .rejilla :global(.correo) {
       grid-column: span 12;
     }
-    .portadas {
-      grid-template-columns: repeat(4, 1fr);
-    }
-    .portadas li:nth-child(n + 5) {
-      display: none;
+    .deseos-lista {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
   @media (max-width: 900px) {

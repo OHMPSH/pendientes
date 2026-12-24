@@ -41,7 +41,7 @@ export function constancia(h: Habito, semanas = 12, hoy = new Date()): number {
   return celdas.length ? Math.round((celdas.filter((c) => c.hecho).length / celdas.length) * 100) : 0;
 }
 
-export const DIAS_CORTOS = ["D", "L", "M", "M", "J", "V", "S"];
+export const DIAS_CORTOS = ["Do", "Lu", "Ma", "Mi", "Ju", "Vi", "Sá"];
 export const DIAS_LARGOS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
 
 /** "Diario", "Lunes a viernes" o "lun, mié, vie". */

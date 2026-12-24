@@ -373,3 +373,69 @@ fn copiar_cuentas_conserva_nombre_color_y_estado() {
     );
     assert!(!c[2].activa);
 }
+
+#[test]
+fn pendiente_de_correo_no_se_duplica() {
+    let db = Db::en_memoria().unwrap();
+    let ev = db
+        .insertar_evento(&evento("g9", "Tu recibo de luz"), AHORA)
+        .unwrap();
+    assert!(!db.correos().unwrap()[0].con_pendiente);
+
+    let uno = db.pendiente_de_correo(ev, AHORA).unwrap();
+    assert_eq!(db.pendiente_de_correo(ev, AHORA).unwrap(), uno);
+    assert_eq!(db.pendientes().unwrap().len(), 1);
+    assert!(db.correos().unwrap()[0].con_pendiente);
+
+    // Al eliminarlo, el correo se puede volver a convertir.
+    db.eliminar_pendiente(uno).unwrap();
+    assert!(!db.correos().unwrap()[0].con_pendiente);
+}
+
+#[test]
+fn eliminar_quita_solo_lo_pedido() {
+    let db = Db::en_memoria().unwrap();
+    let a = db.guardar_pendiente(&pendiente("a"), AHORA).unwrap();
+    db.guardar_pendiente(&pendiente("b"), AHORA).unwrap();
+    db.eliminar_pendiente(a).unwrap();
+    let quedan = db.pendientes().unwrap();
+    assert_eq!(quedan.len(), 1);
+    assert_eq!(quedan[0].titulo, "b");
+    assert!(matches!(db.eliminar_pendiente(a), Err(Error::NoExiste(_))));
+
+    let habito = |nombre: &str| HabitoGuardar {
+        id: None,
+        nombre: nombre.into(),
+        dias: vec![1],
+        hora: None,
+        color: String::new(),
+    };
+    let h = db.guardar_habito(&habito("Leer"), AHORA).unwrap();
+    let otro = db.guardar_habito(&habito("Correr"), AHORA).unwrap();
+    db.marcar_habito(h, "2026-12-21").unwrap();
+    db.marcar_habito(otro, "2026-12-21").unwrap();
+    db.eliminar_habito(h).unwrap();
+    let quedan = db.habitos().unwrap();
+    assert_eq!(quedan.len(), 1);
+    assert_eq!(quedan[0].hechos, ["2026-12-21"]);
+    assert!(matches!(db.eliminar_habito(h), Err(Error::NoExiste(_))));
+
+    let d = db
+        .guardar_deseo(
+            &DeseoGuardar {
+                id: None,
+                nombre: "Cámara".into(),
+                tipo: "comprar".into(),
+                precio: None,
+                enlace: String::new(),
+                prioridad: 2,
+                nota: String::new(),
+                cumplido: false,
+            },
+            AHORA,
+        )
+        .unwrap();
+    db.eliminar_deseo(d).unwrap();
+    assert!(db.deseos().unwrap().is_empty());
+    assert!(matches!(db.eliminar_deseo(d), Err(Error::NoExiste(_))));
+}

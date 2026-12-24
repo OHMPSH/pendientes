@@ -1,22 +1,19 @@
 <script lang="ts">
   import Boton from "../componentes/Boton.svelte";
+  import Cargando from "../componentes/Cargando.svelte";
+  import { Carga } from "../lib/carga.svelte";
   import * as api from "../lib/api";
   import { COLOR_CALENDARIO } from "../lib/navegacion";
   import { cuando, delDia, horario } from "../lib/calendario";
-  import { diaLocal } from "../lib/texto";
+  import { cuantos, diaLocal } from "../lib/texto";
   import type { Evento } from "../lib/tipos";
 
   let { vista }: { vista: string } = $props();
 
   let eventos: Evento[] = $state([]);
-  let cargado = $state(false);
-  api
-    .eventos()
-    .then((e) => {
-      eventos = [...e].sort((a, b) => a.inicio.localeCompare(b.inicio));
-      cargado = true;
-    })
-    .catch(() => {}); // El error ya se muestra en la franja de aviso.
+  const carga = new Carga(async () => {
+    eventos = [...(await api.eventos())].sort((a, b) => a.inicio.localeCompare(b.inicio));
+  });
 
   const hoy = diaLocal();
   let mes = $state(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
@@ -83,7 +80,7 @@
           class:elegido={d.dia === elegido}
           role="gridcell"
           aria-selected={d.dia === elegido}
-          aria-label="{d.numero}, {d.eventos.length} eventos"
+          aria-label="{d.numero}, {cuantos(d.eventos.length, 'evento', 'eventos')}"
           onclick={() => (elegido = d.dia)}
         >
           <span class="numero">{d.numero}</span>
@@ -98,6 +95,7 @@
 
   <aside>
     <h2>{nombreDia}</h2>
+    <Cargando {carga} filas={4} alto={58}>
     {#if delElegido.length === 0}
       <p class="vacio">Día libre.</p>
     {:else}
@@ -123,11 +121,12 @@
         </li>
       {/each}
     </ul>
-    {#if cargado && eventos.length === 0}
+    {#if eventos.length === 0}
       <p class="vacio">Aún no hay eventos. Se leen de Google Calendar en cada revisión.</p>
-    {:else if cargado && proximos.length === 0}
+    {:else if proximos.length === 0}
       <p class="vacio">Nada próximo.</p>
     {/if}
+    </Cargando>
   </aside>
 </div>
 
@@ -152,7 +151,7 @@
   h1 {
     font-family: var(--letra-display);
     font-size: var(--t-2xl);
-    font-weight: 700;
+    font-weight: 600;
     letter-spacing: -0.02em;
   }
   .nav {
@@ -197,7 +196,7 @@
   }
   .fuera .numero {
     color: var(--texto-3);
-    opacity: 0.6;
+    font-weight: 400;
   }
   .numero {
     display: grid;

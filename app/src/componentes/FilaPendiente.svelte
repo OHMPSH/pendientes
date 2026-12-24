@@ -1,11 +1,19 @@
 <script lang="ts">
   import Marca from "./Marca.svelte";
+  import EditarPendiente from "./EditarPendiente.svelte";
+  import MenuMas from "./MenuMas.svelte";
   import Icono from "./Icono.svelte";
   import { cuandoVence } from "../lib/texto";
   import { COLOR_LISTA } from "../lib/navegacion";
   import type { Pendiente, Prioridad } from "../lib/tipos";
 
-  let { p, guardar }: { p: Pendiente; guardar: (p: Pendiente) => void } = $props();
+  let {
+    p,
+    guardar,
+    eliminar,
+  }: { p: Pendiente; guardar: (p: Pendiente) => void; eliminar: (p: Pendiente) => void } = $props();
+
+  let editando = $state(false);
 
   const PRIORIDAD: Record<Prioridad, string> = { 1: "Baja", 2: "Media", 3: "Alta" };
   const ORIGEN = { correo: "Desde correo", postulacion: "Postulación", manual: "" };
@@ -13,6 +21,16 @@
 </script>
 
 <li class:hecho={p.hecho}>
+  {#if editando}
+    <EditarPendiente
+      {p}
+      guardar={(x) => {
+        editando = false;
+        guardar(x);
+      }}
+      cancelar={() => (editando = false)}
+    />
+  {:else}
   <Marca
     hecho={p.hecho}
     etiqueta={p.hecho ? `Marcar «${p.titulo}» como pendiente` : `Marcar «${p.titulo}» como hecho`}
@@ -29,7 +47,7 @@
       {#if p.detalle}<span class="texto">{p.detalle}</span>{/if}
     </span>
   </div>
-  <label class="fecha" class:tarde={vence.tarde && !p.hecho}>
+  <label class="fecha" class:tarde={vence.tarde && !p.hecho} class:hoy={vence.texto === "Hoy" && !p.hecho}>
     <span class="oculto-visual">Fecha límite</span>
     <span aria-hidden="true">{vence.texto}</span>
     <input type="date" value={p.limite ?? ""} onchange={(e) => guardar({ ...p, limite: e.currentTarget.value || null })} />
@@ -40,6 +58,8 @@
       {#each [3, 2, 1] as n (n)}<option value={n}>{PRIORIDAD[n as Prioridad]}</option>{/each}
     </select>
   </label>
+  <MenuMas de={p.titulo} editar={() => (editando = true)} eliminar={() => eliminar(p)} />
+  {/if}
 </li>
 
 <style>
@@ -69,7 +89,7 @@
   }
   .alta {
     display: inline-flex;
-    color: #ff7d93;
+    color: var(--texto);
   }
   .alta :global(svg) {
     stroke-width: 3;
@@ -113,6 +133,10 @@
   }
   .fecha.tarde {
     color: var(--peligro);
+    font-weight: 600;
+  }
+  .fecha.hoy {
+    color: var(--texto);
     font-weight: 600;
   }
   /* El selector de fecha nativo queda encima, invisible: clic en el texto lo abre. */

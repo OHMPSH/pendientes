@@ -30,3 +30,8 @@ pub fn guardar_pendiente(st: State<'_, Estado>, p: PendienteEntrada) -> Result<P
         leer(&d.db, id)
     })
 }
+
+#[tauri::command(async)]
+pub fn eliminar_pendiente(st: State<'_, Estado>, id: i64) -> Result<(), String> {
+    st.con(|d| d.db.eliminar_pendiente(id))
+}

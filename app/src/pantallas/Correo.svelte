@@ -2,18 +2,29 @@
   import Encabezado from "../componentes/Encabezado.svelte";
   import IconoModulo from "../componentes/IconoModulo.svelte";
   import Boton from "../componentes/Boton.svelte";
+  import Cargando from "../componentes/Cargando.svelte";
   import * as api from "../lib/api";
+  import { mostrarAviso } from "../lib/avisos.svelte";
+  import { Carga } from "../lib/carga.svelte";
   import { CATEGORIA, modulo } from "../lib/navegacion";
-  import { cuandoVence, relativa, valorLegible } from "../lib/texto";
+  import { cuandoVence, cuantos, relativa, valorLegible } from "../lib/texto";
   import type { Correo, Cuenta } from "../lib/tipos";
 
-  let { vista, cuentas, alCambiar }: { vista: string; cuentas: Cuenta[]; alCambiar: () => void } = $props();
+  let {
+    vista,
+    cuentas,
+    inicial = null,
+    alCambiar,
+  }: { vista: string; cuentas: Cuenta[]; inicial?: number | null; alCambiar: () => void } = $props();
 
   let todos: Correo[] = $state([]);
-  let elegido: Correo | null = $state(null);
+  let elegidoId: number | null = $state(null);
   let verAtendidos = $state(false);
-  let aviso = $state("");
-  api.correos().then((c) => (todos = [...c]));
+  let creando = $state(false);
+  const carga = new Carga(async () => {
+    todos = [...(await api.correos())];
+    elegidoId ??= inicial;
+  });
 
   const nombreVista = $derived(
     vista.startsWith("cuenta-")
@@ -29,44 +40,60 @@
             ? `cuenta-${c.cuenta}` === vista
             : c.categoria === vista,
       )
-      .filter((c) => verAtendidos || !c.atendido)
+      // El que está abierto no desaparece al atenderlo: se queda hasta abrir otro.
+      .filter((c) => verAtendidos || !c.atendido || c.id === elegidoId)
       .sort((a, b) => b.fecha.localeCompare(a.fecha)),
   );
+  const sinAtender = $derived(lista.filter((c) => !c.atendido).length);
+  const elegido = $derived(lista.find((c) => c.id === elegidoId) ?? null);
   // Al cambiar de vista se abre el primero de la lista.
   $effect(() => {
-    if (!elegido || !lista.some((c) => c.id === elegido!.id)) elegido = lista[0] ?? null;
+    if (!elegido) elegidoId = lista[0]?.id ?? null;
+  });
+  // Lo que está abierto un momento cuenta como leído, también el que se abre solo.
+  $effect(() => {
+    if (!elegido || elegido.leido) return;
+    const id = elegido.id;
+    const t = setTimeout(() => leer(id), 800);
+    return () => clearTimeout(t);
   });
 
   const cuenta = (id: number) => cuentas.find((c) => c.id === id);
 
-  async function abrir(c: Correo) {
-    elegido = c;
-    aviso = "";
-    if (!c.leido) {
-      await api.leerCorreo(c.id);
-      todos = todos.map((x) => (x.id === c.id ? { ...x, leido: true } : x));
-    }
+  const cambiar = (id: number, datos: Partial<Correo>) => (todos = todos.map((x) => (x.id === id ? { ...x, ...datos } : x)));
+
+  async function leer(id: number) {
+    await api.leerCorreo(id);
+    cambiar(id, { leido: true });
+    alCambiar();
   }
   async function atender(c: Correo) {
     await api.atenderCorreo(c.id, !c.atendido);
-    todos = todos.map((x) => (x.id === c.id ? { ...x, atendido: !c.atendido } : x));
-    aviso = c.atendido ? "Volvió a tu lista." : "Marcado como atendido.";
+    cambiar(c.id, { atendido: !c.atendido, leido: true });
+    mostrarAviso(c.atendido ? "El correo volvió a tu lista." : "Correo marcado como atendido.");
     alCambiar();
   }
   async function crearPendiente(c: Correo) {
-    const p = await api.pendienteDeCorreo(c.id);
-    aviso = `Pendiente creado en ${p.lista}${p.limite ? `, para ${cuandoVence(p.limite).texto.toLowerCase()}` : ""}.`;
-    alCambiar();
+    creando = true;
+    try {
+      const p = await api.pendienteDeCorreo(c.id);
+      cambiar(c.id, { conPendiente: true, atendido: true, leido: true });
+      mostrarAviso(`Pendiente creado en ${p.lista}${p.limite ? `, para ${cuandoVence(p.limite).texto.toLowerCase()}` : ""}.`);
+      alCambiar();
+    } finally {
+      creando = false;
+    }
   }
 </script>
 
 <div class="contenedor">
   <section class="lista">
-    <Encabezado titulo={nombreVista} subtitulo="{lista.length} {verAtendidos ? 'correos' : 'sin atender'}" />
+    <Encabezado titulo={nombreVista} subtitulo={carga.estado !== "lista" ? "" : verAtendidos ? cuantos(lista.length, "correo", "correos") : `${sinAtender} sin atender`} />
     <label class="casilla">
       <input type="checkbox" bind:checked={verAtendidos} />
       Mostrar atendidos
     </label>
+    <Cargando {carga} filas={7} alto={76}>
     {#if lista.length === 0}
       <p class="vacio">No hay correos aquí. Cuando llegue algo que reconozcan tus reglas aparecerá en esta lista.</p>
     {:else}
@@ -74,7 +101,7 @@
         {#each lista as c (c.id)}
           {@const cat = CATEGORIA[c.categoria]}
           <li>
-            <button class="fila" class:activa={elegido?.id === c.id} class:atendido={c.atendido} onclick={() => abrir(c)}>
+            <button class="fila" class:activa={elegido?.id === c.id} class:atendido={c.atendido} onclick={() => (elegidoId = c.id)}>
               <IconoModulo icono={cat.icono} tam={38} />
               <div class="cuerpo">
                 <div class="linea">
@@ -92,6 +119,7 @@
         {/each}
       </ul>
     {/if}
+    </Cargando>
   </section>
 
   <article class="detalle">
@@ -122,11 +150,16 @@
       <p class="extracto">{elegido.extracto}</p>
 
       <div class="acciones">
-        <Boton tipo="principal" icono="pendientes" onclick={() => crearPendiente(elegido!)}>Crear pendiente</Boton>
+        {#if elegido.conPendiente}
+          <Boton icono="check" deshabilitado>Pendiente creado</Boton>
+        {:else}
+          <Boton tipo="principal" icono="pendientes" deshabilitado={creando} onclick={() => crearPendiente(elegido!)}>
+            {creando ? "Creando…" : "Crear pendiente"}
+          </Boton>
+        {/if}
         <Boton icono="check" onclick={() => atender(elegido!)}>{elegido.atendido ? "Marcar como sin atender" : "Marcar como atendido"}</Boton>
       </div>
-      <p class="aviso" role="status">{aviso}</p>
-    {:else}
+    {:else if carga.estado === "lista" && lista.length}
       <p class="vacio">Elige un correo para ver lo que encontró el motor.</p>
     {/if}
   </article>
@@ -183,8 +216,10 @@
     border-color: var(--borde);
     background: var(--superficie-2);
   }
-  .fila.atendido {
-    opacity: 0.55;
+  /* Lo atendido baja de peso sin perder contraste. */
+  .fila.atendido .cuerpo * {
+    color: var(--texto-2);
+    font-weight: 400;
   }
   .cuerpo {
     display: flex;
@@ -200,7 +235,7 @@
     gap: var(--esp-2);
   }
   .remitente {
-    font-weight: 650;
+    font-weight: 600;
   }
   .fecha {
     flex: none;
@@ -253,7 +288,7 @@
     margin: var(--esp-5) 0;
     font-family: var(--letra-display);
     font-size: var(--t-2xl);
-    font-weight: 700;
+    font-weight: 600;
     letter-spacing: -0.02em;
   }
   .datos {
@@ -272,7 +307,7 @@
   dd {
     margin: 2px 0 0;
     font-size: var(--t-l);
-    font-weight: 650;
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
   }
   .extracto {
@@ -285,12 +320,6 @@
     flex-wrap: wrap;
     gap: var(--esp-2);
     margin-top: var(--esp-5);
-  }
-  .aviso {
-    min-height: 1.45em;
-    margin-top: var(--esp-3);
-    color: var(--exito);
-    font-size: var(--t-s);
   }
   .vacio {
     color: var(--texto-2);

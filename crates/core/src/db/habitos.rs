@@ -118,4 +118,15 @@ impl Db {
         )?;
         Ok(true)
     }
+
+    /// Elimina un hábito y sus días cumplidos.
+    pub fn eliminar_habito(&self, id: i64) -> Resultado<()> {
+        let n = self
+            .conn
+            .execute("DELETE FROM habitos WHERE id = ?1", [id])?;
+        if n == 0 {
+            return Err(Error::NoExiste(format!("no existe el hábito #{id}")));
+        }
+        Ok(())
+    }
 }

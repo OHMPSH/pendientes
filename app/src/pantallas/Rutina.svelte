@@ -1,17 +1,24 @@
 <script lang="ts">
   import Encabezado from "../componentes/Encabezado.svelte";
   import MapaConstancia from "../componentes/MapaConstancia.svelte";
-  import Boton from "../componentes/Boton.svelte";
+  import Cargando from "../componentes/Cargando.svelte";
+  import FormHabito from "../componentes/FormHabito.svelte";
+  import MenuMas from "../componentes/MenuMas.svelte";
   import Icono from "../componentes/Icono.svelte";
   import * as api from "../lib/api";
-  import { constancia, DIAS_CORTOS, DIAS_LARGOS, racha, textoDias, tocaEn } from "../lib/rutina";
-  import { diaLocal, horaDe } from "../lib/texto";
-  import type { Habito } from "../lib/tipos";
+  import { mostrarAviso } from "../lib/avisos.svelte";
+  import { Carga } from "../lib/carga.svelte";
+  import { confirmar } from "../lib/confirmar.svelte";
+  import { constancia, racha, textoDias, tocaEn } from "../lib/rutina";
+  import { cuantos, diaLocal, horaDe } from "../lib/texto";
+  import type { Habito, HabitoNuevo } from "../lib/tipos";
 
-  let { vista }: { vista: string } = $props();
+  let { vista, alCambiar }: { vista: string; alCambiar: () => void } = $props();
 
   let habitos: Habito[] = $state([]);
-  api.habitos().then((h) => (habitos = [...h]));
+  const carga = new Carga(async () => {
+    habitos = [...(await api.habitos())];
+  });
 
   const hoy = diaLocal();
   const deHoy = $derived(habitos.filter((h) => tocaEn(h, new Date())));
@@ -21,22 +28,32 @@
   async function marcar(h: Habito) {
     const nuevo = await api.marcarHabito(h.id, hoy);
     habitos = habitos.map((x) => (x.id === h.id ? nuevo : x));
+    alCambiar();
   }
 
-  // Hábito nuevo.
-  let nombre = $state("");
-  let dias: number[] = $state([1, 2, 3, 4, 5]);
-  let horaNueva = $state("");
-  function alternarDia(d: number) {
-    dias = dias.includes(d) ? dias.filter((x) => x !== d) : [...dias, d];
+  async function crear(n: HabitoNuevo) {
+    habitos = [...habitos, await api.guardarHabito(n)];
+    alCambiar();
   }
-  async function crear(e: SubmitEvent) {
-    e.preventDefault();
-    if (!nombre.trim() || dias.length === 0) return;
-    const h = await api.guardarHabito({ nombre: nombre.trim(), dias, hora: horaNueva || null, color: "" });
-    habitos = [...habitos, h];
-    nombre = "";
-    horaNueva = "";
+  let editando: number | null = $state(null);
+  async function guardar(h: Habito, n: HabitoNuevo) {
+    const nuevo = { ...h, ...n };
+    await api.guardarHabito(nuevo);
+    habitos = habitos.map((x) => (x.id === h.id ? nuevo : x));
+    editando = null;
+    alCambiar();
+  }
+  async function eliminar(h: Habito) {
+    const si = await confirmar({
+      titulo: "¿Eliminar hábito?",
+      texto: `Se eliminará «${h.nombre}»${h.hechos.length ? ` con ${cuantos(h.hechos.length, "día cumplido", "días cumplidos")}` : ""}. No se puede deshacer.`,
+      boton: "Eliminar",
+    });
+    if (!si) return;
+    await api.eliminarHabito(h.id);
+    habitos = habitos.filter((x) => x.id !== h.id);
+    mostrarAviso("Hábito eliminado.");
+    alCambiar();
   }
   async function cambiarHora(h: Habito, valor: string) {
     const nuevo = { ...h, hora: valor || null };
@@ -47,8 +64,12 @@
 
 <div class="pagina">
   {#if vista === "hoy"}
-    <Encabezado titulo="Hoy" subtitulo="{hechos} de {deHoy.length} hábitos cumplidos. Toca uno para marcarlo." />
+    <Encabezado titulo="Hoy" subtitulo={carga.estado === "lista" && deHoy.length ? `${hechos} de ${cuantos(deHoy.length, "hábito cumplido", "hábitos cumplidos")}. Pulsa uno para marcarlo.` : ""} />
 
+    <Cargando {carga} filas={4} alto={124} columnas="repeat(4, 1fr)">
+    {#if deHoy.length === 0}
+      <p class="vacio">{habitos.length ? "Hoy no toca ningún hábito." : "Aún no tienes hábitos. Agrega el primero en «Mis hábitos»."}</p>
+    {/if}
     <ul class="tarjetas">
       {#each deHoy as h (h.id)}
         {@const listo = h.hechos.includes(hoy)}
@@ -57,7 +78,7 @@
             <span class="anillo"><Icono nombre="check" tam={22} /></span>
             <span class="nombre">{h.nombre}</span>
             <span class="pie">
-              <span class="racha"><Icono nombre="llama" tam={15} />{racha(h)} {racha(h) === 1 ? "día" : "días"}</span>
+              <span class="racha"><Icono nombre="llama" tam={15} />{cuantos(racha(h), "día", "días")}</span>
               {#if h.hora}<span>{hora(h)}</span>{/if}
             </span>
           </button>
@@ -65,6 +86,7 @@
       {/each}
     </ul>
 
+    {#if habitos.length}
     <h2>Constancia de las últimas 12 semanas</h2>
     <ul class="constancia tarjeta">
       {#each habitos as h (h.id)}
@@ -81,23 +103,21 @@
         </li>
       {/each}
     </ul>
+    {/if}
+    </Cargando>
   {:else}
     <Encabezado titulo="Mis hábitos" subtitulo="Elige los días de cada hábito y, si quieres, una hora para que te avise ntfy." />
 
-    <form class="nuevo tarjeta" onsubmit={crear}>
-      <input class="campo nombre-campo" placeholder="Nuevo hábito, por ejemplo «Estirar 10 minutos»" bind:value={nombre} aria-label="Nombre del hábito" />
-      <div class="dias" role="group" aria-label="Días">
-        {#each DIAS_CORTOS as d, i (i)}
-          <button type="button" class:activo={dias.includes(i)} aria-pressed={dias.includes(i)} aria-label={DIAS_LARGOS[i]} onclick={() => alternarDia(i)}>{d}</button>
-        {/each}
-      </div>
-      <input class="campo" type="time" bind:value={horaNueva} aria-label="Hora del recordatorio" />
-      <Boton tipo="principal" icono="mas" deshabilitado={!nombre.trim() || dias.length === 0}>Agregar</Boton>
-    </form>
+    <div class="nuevo tarjeta"><FormHabito guardar={crear} /></div>
 
+    <Cargando {carga} filas={5}>
+    {#if habitos.length === 0}<p class="vacio">Aún no tienes hábitos. Agrega el primero arriba.</p>{:else}
     <ul class="lista tarjeta">
       {#each habitos as h (h.id)}
         <li>
+          {#if editando === h.id}
+            <FormHabito habito={h} guardar={(n) => guardar(h, n)} cancelar={() => (editando = null)} />
+          {:else}
           <span class="punto"></span>
           <div class="info-lista">
             <span class="nombre-fila">{h.nombre}</span>
@@ -108,10 +128,14 @@
             <span class="oculto-visual">Recordatorio de {h.nombre}</span>
             <input type="time" value={h.hora ?? ""} onchange={(e) => cambiarHora(h, e.currentTarget.value)} />
           </label>
-          <span class="racha"><Icono nombre="llama" tam={15} />{racha(h)}</span>
+          <span class="racha" title="Racha de días"><Icono nombre="llama" tam={15} />{racha(h)}</span>
+          <MenuMas de={h.nombre} editar={() => (editando = h.id)} eliminar={() => eliminar(h)} />
+          {/if}
         </li>
       {/each}
     </ul>
+    {/if}
+    </Cargando>
   {/if}
 </div>
 
@@ -187,7 +211,7 @@
     align-items: center;
     gap: 3px;
     color: var(--texto-2);
-    font-weight: 700;
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
   }
   h2 {
@@ -238,46 +262,28 @@
     color: var(--texto);
     font-family: var(--letra-display);
     font-size: var(--t-xl);
-    font-weight: 700;
+    font-weight: 600;
     text-align: right;
     font-variant-numeric: tabular-nums;
   }
   .nuevo {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--esp-3);
     margin-bottom: var(--esp-5);
-    padding: var(--esp-3);
+    padding: var(--esp-4);
   }
-  .nombre-campo {
-    flex: 1 1 260px;
+  /* Sobre el relleno cobre el gris no alcanza el contraste mínimo. */
+  .listo .pie,
+  .listo .racha {
+    color: var(--texto);
   }
-  .dias {
-    display: flex;
-    gap: 4px;
-  }
-  .dias button {
-    width: 32px;
-    height: 32px;
-    border: 1px solid var(--borde);
-    border-radius: 50%;
-    background: transparent;
+  .vacio {
     color: var(--texto-2);
-    font-size: var(--t-s);
-    font-weight: 600;
-  }
-  .dias button.activo {
-    border-color: transparent;
-    background: var(--acento);
-    color: var(--sobre-acento);
   }
   .lista li {
     display: flex;
     align-items: center;
     gap: var(--esp-3);
     min-height: 60px;
-    padding: 0 var(--esp-4);
+    padding: var(--esp-2) var(--esp-4);
     border-top: 1px solid var(--borde);
   }
   .lista li:first-child {

@@ -10,7 +10,8 @@
   import Rutina from "./pantallas/Rutina.svelte";
   import Calendario from "./pantallas/Calendario.svelte";
   import Ajustes from "./pantallas/Ajustes.svelte";
-  import AvisoError from "./componentes/AvisoError.svelte";
+  import Aviso from "./componentes/Aviso.svelte";
+  import Confirmar from "./componentes/Confirmar.svelte";
   import * as api from "./lib/api";
   import { modulo, type Modulo, type Vista } from "./lib/navegacion";
   import type { Cuenta } from "./lib/tipos";
@@ -55,8 +56,12 @@
     if (listo) api.ajustes().then((a) => (cuentas = a.cuentas));
   });
 
-  function ir(m: Modulo, vista?: string) {
+  // Correo que se pulsó en Hoy, para abrir ese y no el primero de la lista.
+  let correoInicial: number | null = $state(null);
+
+  function ir(m: Modulo, vista?: string, correo: number | null = null) {
     actual = m;
+    correoInicial = correo;
     if (vista) vistas[m] = vista;
   }
 
@@ -80,15 +85,15 @@
         {#if actual === "hoy"}
           <Hoy {ir} alCambiar={actualizar} />
         {:else if actual === "correo"}
-          <Correo vista={vistas.correo} {cuentas} alCambiar={actualizar} />
+          <Correo vista={vistas.correo} {cuentas} inicial={correoInicial} alCambiar={actualizar} />
         {:else if actual === "pendientes"}
           <Pendientes vista={vistas.pendientes} alCambiar={actualizar} />
         {:else if actual === "postulaciones"}
           <Postulaciones vista={vistas.postulaciones} ir={(v) => (vistas.postulaciones = v)} alCambiar={actualizar} />
         {:else if actual === "deseos"}
-          <Deseos vista={vistas.deseos} />
+          <Deseos vista={vistas.deseos} alCambiar={actualizar} />
         {:else if actual === "rutina"}
-          <Rutina vista={vistas.rutina} />
+          <Rutina vista={vistas.rutina} alCambiar={actualizar} />
         {:else if actual === "calendario"}
           <Calendario vista={vistas.calendario} />
         {:else}
@@ -98,7 +103,8 @@
     {/key}
   </main>
 </div>
-<AvisoError />
+<Aviso />
+<Confirmar />
 
 <style>
   .marco {

@@ -20,6 +20,18 @@
   let ocupado = $state(false);
   let error = $state("");
 
+  async function quitar() {
+    ocupado = true;
+    try {
+      await descartar();
+    } catch {
+      // El error ya se muestra en la franja de aviso.
+    } finally {
+      // Con «Deshacer» inmediato, la misma tarjeta vuelve antes de terminar de irse.
+      ocupado = false;
+    }
+  }
+
   const nota = $derived(
     `[${new Date(r.fecha).toLocaleDateString("es-MX", { day: "numeric", month: "short" }).replace(".", "")}] ${r.remitente}: ${r.asunto}`,
   );
@@ -86,7 +98,7 @@
   {#if error}<p class="error" role="alert">{error}</p>{/if}
 
   <footer>
-    <Boton tipo="sutil" deshabilitado={ocupado} onclick={descartar}>Descartar</Boton>
+    <Boton tipo="sutil" deshabilitado={ocupado} onclick={quitar}>Descartar</Boton>
   </footer>
 </article>
 

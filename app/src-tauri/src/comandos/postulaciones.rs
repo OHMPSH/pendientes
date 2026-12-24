@@ -85,3 +85,8 @@ pub fn asignar(st: State<'_, Estado>, evento: i64, fila: u32) -> Result<Resultad
 pub fn descartar(st: State<'_, Estado>, evento: i64) -> Result<(), String> {
     st.con(|d| revision::descartar(&d.db, evento))
 }
+
+#[tauri::command(async)]
+pub fn recuperar(st: State<'_, Estado>, evento: i64, motivo: String) -> Result<(), String> {
+    st.con(|d| revision::recuperar(&d.db, evento, &motivo))
+}

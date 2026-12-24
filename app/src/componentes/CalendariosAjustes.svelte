@@ -1,12 +1,15 @@
 <script lang="ts">
+  import Cargando from "./Cargando.svelte";
   import * as api from "../lib/api";
+  import { Carga } from "../lib/carga.svelte";
   import type { CalendarioCuenta } from "../lib/tipos";
   import Interruptor from "./Interruptor.svelte";
 
-  let lista: CalendarioCuenta[] | null = $state(null);
+  let lista: CalendarioCuenta[] = $state([]);
   let mensaje = $state("");
-  const leer = () => api.calendarios().then((l) => (lista = l));
-  leer().catch(() => {});
+  const carga = new Carga(async () => {
+    lista = await api.calendarios();
+  });
 
   async function guardar(c: CalendarioCuenta, mostrado = false) {
     mensaje = "";
@@ -15,14 +18,14 @@
       if (mostrado && c.visible) mensaje = "Sus eventos aparecerán en la siguiente revisión.";
     } catch {
       // El error ya se muestra en la franja de aviso; se vuelve a lo guardado.
-      await leer().catch(() => {});
+      await carga.leer();
     }
   }
 </script>
 
-{#if lista}
-  <section>
+<section>
     <h2>Calendarios</h2>
+    <Cargando {carga} filas={3}>
     <div class="tarjeta">
       {#each lista as c (c.id)}
         <div class="fila">
@@ -41,9 +44,9 @@
         <p class="fila ayuda">Aparecerán después de la próxima revisión.</p>
       {/each}
     </div>
+    </Cargando>
     <p class="mensaje" role="status">{mensaje}</p>
-  </section>
-{/if}
+</section>
 
 <style>
   section {

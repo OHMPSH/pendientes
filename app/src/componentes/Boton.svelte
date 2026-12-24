@@ -7,6 +7,7 @@
     tipo = "normal",
     icono,
     deshabilitado = false,
+    enviar = false,
     titulo,
     onclick,
     children,
@@ -14,13 +15,15 @@
     tipo?: "principal" | "normal" | "sutil" | "peligro";
     icono?: NombreIcono;
     deshabilitado?: boolean;
+    /** Envía el formulario donde está. */
+    enviar?: boolean;
     titulo?: string;
     onclick?: (e: MouseEvent) => void;
     children?: Snippet;
   } = $props();
 </script>
 
-<button class={tipo} disabled={deshabilitado} title={titulo} aria-label={children ? undefined : titulo} {onclick}>
+<button type={enviar ? "submit" : "button"} class={tipo} disabled={deshabilitado} title={titulo} aria-label={children ? undefined : titulo} {onclick}>
   {#if icono}<Icono nombre={icono} tam={18} />{/if}
   {#if children}<span>{@render children()}</span>{/if}
 </button>
@@ -54,7 +57,7 @@
     opacity: 0.45;
     cursor: default;
   }
-  /* Botón principal: naranja sólido, el único color fuerte de la pantalla. */
+  /* Botón principal: cobre sólido, el único color fuerte de la pantalla. */
   .principal {
     border-color: transparent;
     background: var(--acento);

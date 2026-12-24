@@ -10,7 +10,7 @@ use pendientes_core::emparejar::sugerencias;
 use pendientes_core::excel::leer_hoja;
 use pendientes_core::modelo::{Estado, Plataforma};
 use pendientes_core::reglas::MotorReglas;
-use pendientes_core::revision::{asignar, descartar, lista};
+use pendientes_core::revision::{asignar, descartar, lista, recuperar};
 
 const AHORA: i64 = 1_797_000_000;
 
@@ -249,4 +249,21 @@ fn sugerencias_ordena_exactas_primero() {
         )
         .is_empty()
     );
+}
+
+#[test]
+fn recuperar_devuelve_el_descartado_con_su_motivo() {
+    let e = entorno();
+    for motivo in ["revisar", "sin_coincidencia"] {
+        let id = evento(&e.db, "occ-terminado", motivo, "", motivo);
+        assert!(
+            recuperar(&e.db, id, motivo).is_err(),
+            "no estaba descartado"
+        );
+        descartar(&e.db, id).unwrap();
+        assert!(recuperar(&e.db, id, "ok").is_err(), "motivo inválido");
+        recuperar(&e.db, id, motivo).unwrap();
+        assert_eq!(e.db.evento(id).unwrap().unwrap().resultado, motivo);
+    }
+    assert_eq!(lista(&e.db, &e.reglas).unwrap().len(), 2);
 }

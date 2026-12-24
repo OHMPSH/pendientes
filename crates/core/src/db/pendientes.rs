@@ -151,8 +151,20 @@ impl Db {
         }
     }
 
-    /// Convierte un correo en pendiente: título = asunto, límite del correo.
+    /// Convierte un correo en pendiente: título = asunto, límite del correo. Si ya tiene
+    /// uno, devuelve ese en vez de duplicarlo.
     pub fn pendiente_de_correo(&self, evento_id: i64, ahora: i64) -> Resultado<i64> {
+        let previo = self
+            .conn
+            .query_row(
+                "SELECT id FROM pendientes WHERE evento_id = ?1 ORDER BY id LIMIT 1",
+                [evento_id],
+                |f| f.get(0),
+            )
+            .optional()?;
+        if let Some(id) = previo {
+            return Ok(id);
+        }
         let (asunto, limite, categoria, vacante): (String, Option<String>, String, Option<i64>) = self
             .conn
             .query_row(
@@ -174,5 +186,16 @@ impl Db {
             params![asunto, limite, lista, vacante, evento_id, iso(ahora)],
         )?;
         Ok(self.conn.last_insert_rowid())
+    }
+
+    /// Elimina un pendiente.
+    pub fn eliminar_pendiente(&self, id: i64) -> Resultado<()> {
+        let n = self
+            .conn
+            .execute("DELETE FROM pendientes WHERE id = ?1", [id])?;
+        if n == 0 {
+            return Err(Error::NoExiste(format!("no existe el pendiente #{id}")));
+        }
+        Ok(())
     }
 }

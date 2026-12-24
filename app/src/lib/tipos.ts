@@ -160,6 +160,8 @@ export interface Correo {
   importante: boolean;
   leido: boolean;
   atendido: boolean;
+  /** Ya se convirtió en un pendiente. */
+  conPendiente: boolean;
 }
 
 export type TipoDeseo = "comprar" | "viaje" | "aprender" | "meta";

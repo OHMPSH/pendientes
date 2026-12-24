@@ -82,8 +82,25 @@ export async function asignar(evento: number, fila: number): Promise<ResultadoAs
 
 export async function descartar(evento: number): Promise<void> {
   const i = ej.revisiones.findIndex((r) => r.id === evento);
-  if (i >= 0) ej.revisiones.splice(i, 1);
+  if (i >= 0) descartadas.push({ i, r: ej.revisiones.splice(i, 1)[0] });
 }
+
+const descartadas: { i: number; r: Revision }[] = [];
+export async function recuperar(evento: number, motivo: Revision["motivo"]): Promise<void> {
+  const i = descartadas.findIndex((d) => d.r.id === evento);
+  if (i < 0) throw new Error("Ese correo no se puede recuperar.");
+  const [d] = descartadas.splice(i, 1);
+  ej.revisiones.splice(d.i, 0, { ...d.r, motivo });
+}
+
+function quitarDe(lista: { id: number }[], id: number) {
+  const i = lista.findIndex((x) => x.id === id);
+  if (i < 0) throw new Error("Eso ya no existe.");
+  lista.splice(i, 1);
+}
+export const eliminarPendiente = async (id: number): Promise<void> => quitarDe(ej.pendientes, id);
+export const eliminarDeseo = async (id: number): Promise<void> => quitarDe(per.deseos, id);
+export const eliminarHabito = async (id: number): Promise<void> => quitarDe(per.habitos, id);
 
 export async function resumen(): Promise<Resumen> {
   const porEstado: Partial<Record<Estado, number>> = {};
@@ -165,6 +182,8 @@ export async function pendienteDeCorreo(id: number): Promise<Pendiente> {
     lista: c.categoria === "postulacion" ? "Trabajo" : "Casa",
   });
   nuevo.origen = "correo";
+  c.conPendiente = true;
+  c.atendido = true;
   return nuevo;
 }
 

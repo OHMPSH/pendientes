@@ -25,7 +25,8 @@
   --foco: #e9a593;
   /* Alias histórico: algunos componentes usan --tinte para el color de acción. */
   --tinte: var(--acento);
-  --peligro: var(--acento);
+  /* Rojo suave: solo vencido, errores y eliminar. */
+  --peligro: #ff7085;
   /* Confirmaciones: blanco Apple, sin verdes. */
   --exito: #f5f5f7;
   --sombra: 0 14px 28px -18px rgba(0, 0, 0, 0.9);

@@ -3,6 +3,8 @@
   import Boton from "../componentes/Boton.svelte";
   import CalendariosAjustes from "../componentes/CalendariosAjustes.svelte";
   import Interruptor from "../componentes/Interruptor.svelte";
+  import Cargando from "../componentes/Cargando.svelte";
+  import { Carga } from "../lib/carga.svelte";
   import * as api from "../lib/api";
   import type { Ajustes } from "../lib/tipos";
 
@@ -13,7 +15,9 @@
   let conectando = $state(false);
   // Correo de la cuenta que pide confirmar antes de quitarse.
   let porQuitar = $state<string | null>(null);
-  api.ajustes().then((x) => (a = { ...x }));
+  const carga = new Carga(async () => {
+    a = { ...(await api.ajustes()) };
+  });
 
   async function recargarCuentas() {
     const x = await api.ajustes();
@@ -62,9 +66,10 @@
   }
 </script>
 
-{#if a}
-  <div class="pagina">
-    <Encabezado titulo="Ajustes" />
+<div class="pagina">
+  <Encabezado titulo="Ajustes" />
+  <Cargando {carga} filas={4} alto={120}>
+  {#if a}
 
     <section>
       <h2>Cuentas de correo</h2>
@@ -153,8 +158,9 @@
         </label>
       </div>
     </section>
-  </div>
-{/if}
+  {/if}
+  </Cargando>
+</div>
 
 <style>
   .pagina {
@@ -188,7 +194,7 @@
     height: 34px;
     border-radius: 50%;
     color: var(--sobre-acento);
-    font-weight: 700;
+    font-weight: 600;
   }
   .conectada {
     color: var(--texto-2);
@@ -204,10 +210,9 @@
   }
   .sin-sesion {
     padding: 2px var(--esp-2);
-    border: 1px solid var(--acento-borde);
+    border: 1px solid color-mix(in srgb, var(--peligro) 40%, transparent);
     border-radius: 999px;
-    background: var(--acento-fondo);
-    color: var(--acento-claro);
+    color: var(--peligro);
     font-size: var(--t-s);
   }
   .fila {

@@ -25,6 +25,7 @@
 
 <style>
   .marca {
+    position: relative;
     display: grid;
     place-items: center;
     flex: none;
@@ -35,6 +36,16 @@
     transition:
       background var(--medio) var(--curva),
       transform var(--rapido) var(--curva);
+  }
+  /* Zona de clic de 44 px alrededor del círculo, sin cambiar el dibujo. */
+  .marca::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 44px;
+    height: 44px;
+    transform: translate(-50%, -50%);
   }
   .marca:hover:not(.hecho) {
     border-color: var(--c);

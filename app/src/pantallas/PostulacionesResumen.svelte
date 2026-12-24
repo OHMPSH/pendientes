@@ -3,27 +3,33 @@
   import Embudo from "../componentes/Embudo.svelte";
   import ChipEstado from "../componentes/ChipEstado.svelte";
   import Boton from "../componentes/Boton.svelte";
+  import Cargando from "../componentes/Cargando.svelte";
+  import { Carga } from "../lib/carga.svelte";
   import * as api from "../lib/api";
-  import { relativa } from "../lib/texto";
+  import { cuantos, relativa } from "../lib/texto";
   import type { Resumen } from "../lib/tipos";
 
-  let { ir }: { ir: (vista: string) => void } = $props();
+  let { ir, verEtapa }: { ir: (vista: string) => void; verEtapa: (etapa: string) => void } = $props();
 
   let resumen: Resumen | null = $state(null);
-  api.resumen().then((r) => (resumen = r));
+  const carga = new Carga(async () => {
+    resumen = await api.resumen();
+  });
 </script>
 
-{#if resumen}
-  <div class="pagina">
-    <Encabezado titulo="Resumen" subtitulo="{resumen.activas} postulaciones activas. Revisé tu correo por última vez {relativa(resumen.ultimaRevision)}">
+<div class="pagina">
+  {#if !resumen}<Encabezado titulo="Resumen" />{/if}
+  <Cargando {carga} filas={2} alto={180}>
+  {#if resumen}
+    <Encabezado titulo="Resumen" subtitulo="{cuantos(resumen.activas, 'postulación activa', 'postulaciones activas')}. Revisé tu correo por última vez {relativa(resumen.ultimaRevision)}">
       {#snippet acciones()}
         {#if resumen?.porRevisar}
-          <Boton tipo="principal" icono="revisar" onclick={() => ir("revisar")}>Revisar {resumen.porRevisar} correos</Boton>
+          <Boton tipo="principal" icono="revisar" onclick={() => ir("revisar")}>Revisar {cuantos(resumen.porRevisar, "correo", "correos")}</Boton>
         {/if}
       {/snippet}
     </Encabezado>
 
-    <Embudo porEstado={resumen.porEstado} cerradas={resumen.cerradas} alElegir={() => ir("activas")} />
+    <Embudo porEstado={resumen.porEstado} cerradas={resumen.cerradas} alElegir={verEtapa} />
 
     <section class="tarjeta recientes">
       <h2>Cambios recientes</h2>
@@ -46,8 +52,9 @@
         {/each}
       </ul>
     </section>
-  </div>
-{/if}
+  {/if}
+  </Cargando>
+</div>
 
 <style>
   .vacio {
@@ -112,7 +119,8 @@
   }
   .cuando {
     flex: none;
-    width: 110px;
+    width: 150px;
+    white-space: nowrap;
     font-size: var(--t-s);
     text-align: right;
   }

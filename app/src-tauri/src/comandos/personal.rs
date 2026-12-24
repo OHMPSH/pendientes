@@ -60,3 +60,13 @@ pub fn guardar_habito(st: State<'_, Estado>, h: HabitoEntrada) -> Result<Habito,
         habito(&d.db, id)
     })
 }
+
+#[tauri::command(async)]
+pub fn eliminar_deseo(st: State<'_, Estado>, id: i64) -> Result<(), String> {
+    st.con(|d| d.db.eliminar_deseo(id))
+}
+
+#[tauri::command(async)]
+pub fn eliminar_habito(st: State<'_, Estado>, id: i64) -> Result<(), String> {
+    st.con(|d| d.db.eliminar_habito(id))
+}

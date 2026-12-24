@@ -3,15 +3,20 @@
   import TablaVacantes from "../componentes/TablaVacantes.svelte";
   import PanelDetalle from "../componentes/PanelDetalle.svelte";
   import Icono from "../componentes/Icono.svelte";
+  import Cargando from "../componentes/Cargando.svelte";
+  import { Carga } from "../lib/carga.svelte";
+  import { ETAPAS } from "../lib/estados";
   import * as api from "../lib/api";
-  import { normalizar } from "../lib/texto";
+  import { cuantos, normalizar } from "../lib/texto";
   import { ESTADOS, PLATAFORMAS, type Vacante } from "../lib/tipos";
 
   /** Activas oculta las cerradas; Todas permite verlas con la casilla. */
-  let { soloActivas }: { soloActivas: boolean } = $props();
+  let { soloActivas, etapa = $bindable("") }: { soloActivas: boolean; etapa?: string } = $props();
 
   let todas: Vacante[] = $state([]);
-  api.vacantes().then((v) => (todas = v));
+  const carga = new Carga(async () => {
+    todas = await api.vacantes();
+  });
 
   let busqueda = $state("");
   let plataforma = $state("");
@@ -22,12 +27,14 @@
 
   const filas = $derived.by(() => {
     const q = normalizar(busqueda.trim());
+    const deEtapa = ETAPAS.find((e) => e.nombre === etapa)?.estados;
     return todas
       .filter(
         (v) =>
           (verCerradas || v.activa) &&
           (!plataforma || v.plataforma === plataforma) &&
           (!estado || v.estado === estado) &&
+          (!deEtapa || deEtapa.includes(v.estado)) &&
           (!q || normalizar(`${v.puesto} ${v.empresa} ${v.lugar}`).includes(q)),
       )
       .sort((a, b) => Number(b.activa) - Number(a.activa) || b.actualizado.localeCompare(a.actualizado));
@@ -39,6 +46,7 @@
   <div class="pagina">
     <Encabezado titulo={soloActivas ? "Activas" : "Todas"} subtitulo="{activas} activas de {todas.length} en tu Excel." />
 
+    <Cargando {carga} filas={9} alto={44}>
     <div class="filtros">
       <label class="buscar">
         <Icono nombre="buscar" tam={18} />
@@ -54,18 +62,23 @@
       </label>
       <label>
         <span class="oculto-visual">Estado</span>
-        <select bind:value={estado}>
+        <select bind:value={estado} onchange={() => (etapa = "")}>
           <option value="">Todos los estados</option>
           {#each ESTADOS as e (e)}<option>{e}</option>{/each}
         </select>
       </label>
+      {#if etapa}
+        <button class="etapa" onclick={() => (etapa = "")} aria-label="Quitar el filtro de etapa: {etapa}">
+          Etapa: {etapa}<Icono nombre="cerrar" tam={14} />
+        </button>
+      {/if}
       {#if !soloActivas}
         <label class="casilla">
           <input type="checkbox" bind:checked={marcarCerradas} />
           Mostrar cerradas
         </label>
       {/if}
-      <span class="total">{filas.length} resultados</span>
+      <span class="total">{cuantos(filas.length, "resultado", "resultados")}</span>
     </div>
 
     {#if filas.length}
@@ -73,6 +86,7 @@
     {:else}
       <p class="vacio">Ninguna postulación coincide. Prueba con otra palabra o quita los filtros.</p>
     {/if}
+    </Cargando>
   </div>
 
   {#if elegida}
@@ -127,6 +141,18 @@
     border: 1px solid var(--borde);
     border-radius: var(--radio-control);
     background: rgba(0, 0, 0, 0.22);
+  }
+  .etapa {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--esp-2);
+    height: 36px;
+    padding: 0 var(--esp-3);
+    border: 1px solid var(--acento-borde);
+    border-radius: var(--radio-control);
+    background: var(--acento-fondo);
+    color: var(--acento-claro);
+    font-weight: 600;
   }
   .casilla {
     display: flex;

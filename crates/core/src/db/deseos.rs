@@ -89,4 +89,15 @@ impl Db {
             }
         }
     }
+
+    /// Elimina un deseo.
+    pub fn eliminar_deseo(&self, id: i64) -> Resultado<()> {
+        let n = self
+            .conn
+            .execute("DELETE FROM deseos WHERE id = ?1", [id])?;
+        if n == 0 {
+            return Err(Error::NoExiste(format!("no existe el deseo #{id}")));
+        }
+        Ok(())
+    }
 }

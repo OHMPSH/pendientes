@@ -17,10 +17,7 @@
 <section class="tarjeta mosaico {clase}" aria-label={titulo}>
   <header>
     <IconoModulo icono={def.icono} tam={32} />
-    <div>
-      <span class="modulo">{def.nombre}</span>
-      <h2>{titulo}</h2>
-    </div>
+    <h2>{titulo}</h2>
   </header>
   {#if abrir}
     <div class="recorte">
@@ -48,14 +45,6 @@
     min-height: 44px;
     margin-bottom: var(--esp-4);
     padding-right: 64px;
-  }
-  header div {
-    display: flex;
-    flex-direction: column;
-  }
-  .modulo {
-    color: var(--texto-3);
-    font-size: var(--t-xs);
   }
   h2 {
     font-size: var(--t-l);

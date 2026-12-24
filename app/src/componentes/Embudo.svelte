@@ -7,7 +7,7 @@
     porEstado,
     cerradas,
     alElegir,
-  }: { porEstado: Partial<Record<Estado, number>>; cerradas: number; alElegir: () => void } = $props();
+  }: { porEstado: Partial<Record<Estado, number>>; cerradas: number; alElegir: (etapa: string) => void } = $props();
 
   const etapas = $derived(
     ETAPAS.map((e) => ({
@@ -23,7 +23,7 @@
   <ol>
     {#each etapas as e (e.nombre)}
       <li style:--c={e.color}>
-        <button onclick={alElegir} title="Ver postulaciones">
+        <button onclick={() => alElegir(e.nombre)} title="Ver {e.nombre.toLowerCase()}">
           <span class="numero">{e.total}</span>
           <span class="nombre">{e.nombre}</span>
           <span class="barra" style:--p={e.total / maximo}></span>
@@ -79,8 +79,8 @@
   li + li button {
     padding-left: var(--esp-5);
   }
-  button:hover .numero {
-    transform: translateY(-1px);
+  button:hover {
+    background: var(--superficie-2);
   }
   .numero {
     font-family: var(--letra-display);
@@ -90,7 +90,6 @@
     letter-spacing: -0.03em;
     color: var(--texto);
     font-variant-numeric: tabular-nums;
-    transition: transform var(--rapido) var(--curva);
   }
   .nombre {
     color: var(--texto-2);

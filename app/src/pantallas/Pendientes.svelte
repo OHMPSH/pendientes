@@ -2,15 +2,21 @@
   import Encabezado from "../componentes/Encabezado.svelte";
   import FilaPendiente from "../componentes/FilaPendiente.svelte";
   import Boton from "../componentes/Boton.svelte";
+  import Cargando from "../componentes/Cargando.svelte";
+  import { mostrarAviso } from "../lib/avisos.svelte";
+  import { Carga } from "../lib/carga.svelte";
+  import { confirmar } from "../lib/confirmar.svelte";
   import * as api from "../lib/api";
   import { modulo } from "../lib/navegacion";
-  import { diaLocal } from "../lib/texto";
+  import { cuantos, diaLocal } from "../lib/texto";
   import { LISTAS, type Lista, type Pendiente, type Prioridad } from "../lib/tipos";
 
   let { vista, alCambiar }: { vista: string; alCambiar: () => void } = $props();
 
   let lista: Pendiente[] = $state([]);
-  api.pendientes().then((p) => (lista = [...p]));
+  const carga = new Carga(async () => {
+    lista = [...(await api.pendientes())];
+  });
 
   const hoy = diaLocal();
   const esLista = $derived((LISTAS as string[]).includes(vista));
@@ -63,45 +69,59 @@
     lista = lista.map((x) => (x.id === p.id ? p : x));
     alCambiar();
   }
+
+  async function eliminar(p: Pendiente) {
+    const si = await confirmar({
+      titulo: "¿Eliminar pendiente?",
+      texto: `Se eliminará «${p.titulo}». No se puede deshacer.`,
+      boton: "Eliminar",
+    });
+    if (!si) return;
+    await api.eliminarPendiente(p.id);
+    lista = lista.filter((x) => x.id !== p.id);
+    mostrarAviso("Pendiente eliminado.");
+    alCambiar();
+  }
 </script>
 
 <div class="pagina">
-  <Encabezado titulo={nombre} subtitulo={vista === "hechos" ? `${total} terminados` : `${total} por hacer`} />
+  <Encabezado titulo={nombre} subtitulo={carga.estado !== "lista" ? "" : vista === "hechos" ? cuantos(total, "terminado", "terminados") : `${total} por hacer`} />
 
   {#if vista !== "hechos"}
     <form class="nuevo tarjeta" onsubmit={agregar}>
-      <label class="texto">
-        <span class="oculto-visual">Nuevo pendiente</span>
-        <input placeholder="Agrega un pendiente y presiona Enter" bind:value={titulo} />
+      <label class="etiqueta texto">
+        <span>Nuevo pendiente</span>
+        <input class="campo" placeholder="Por ejemplo, renovar la credencial" bind:value={titulo} />
       </label>
-      <label>
-        <span class="oculto-visual">Lista</span>
+      <label class="etiqueta">
+        <span>Lista</span>
         <select class="campo" bind:value={destino}>
           {#each LISTAS as l (l)}<option>{l}</option>{/each}
         </select>
       </label>
-      <label>
-        <span class="oculto-visual">Fecha límite</span>
+      <label class="etiqueta">
+        <span>Fecha límite</span>
         <input class="campo" type="date" bind:value={limite} />
       </label>
-      <label>
-        <span class="oculto-visual">Prioridad</span>
+      <label class="etiqueta">
+        <span>Prioridad</span>
         <select class="campo" bind:value={prioridad}>
           <option value={3}>Alta</option>
           <option value={2}>Media</option>
           <option value={1}>Baja</option>
         </select>
       </label>
-      <Boton tipo="principal" icono="mas" deshabilitado={!titulo.trim()}>Agregar</Boton>
+      <Boton tipo="principal" enviar icono="mas" deshabilitado={!titulo.trim()}>Agregar</Boton>
     </form>
   {/if}
 
+  <Cargando {carga} filas={5}>
   {#each secciones as s (s.nombre)}
     {#if s.items.length}
       <section>
         {#if s.nombre}<h2>{s.nombre} <span>{s.items.length}</span></h2>{/if}
         <ul class="tarjeta">
-          {#each s.items as p (p.id)}<FilaPendiente {p} {guardar} />{/each}
+          {#each s.items as p (p.id)}<FilaPendiente {p} {guardar} {eliminar} />{/each}
         </ul>
       </section>
     {/if}
@@ -112,6 +132,7 @@
       {vista === "hechos" ? "Aún no terminas ningún pendiente." : "Nada por aquí. Agrega uno arriba o deja que lleguen desde tus correos."}
     </p>
   {/if}
+  </Cargando>
 </div>
 
 <style>
@@ -121,22 +142,13 @@
   }
   .nuevo {
     display: flex;
-    align-items: center;
-    gap: var(--esp-2);
+    align-items: flex-end;
+    gap: var(--esp-3);
     margin-bottom: var(--esp-5);
-    padding: var(--esp-2);
+    padding: var(--esp-4);
   }
   .texto {
     flex: 1;
-  }
-  .texto input {
-    width: 100%;
-    height: 38px;
-    padding: 0 var(--esp-3);
-    border: 0;
-    outline: 0;
-    background: none;
-    font-size: var(--t-l);
   }
   section {
     margin-bottom: var(--esp-5);

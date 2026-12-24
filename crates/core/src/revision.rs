@@ -122,3 +122,17 @@ pub fn descartar(db: &Db, evento_id: i64) -> Resultado<()> {
     evento_pendiente(db, evento_id)?;
     db.cerrar_revision(evento_id, "descartado", None)
 }
+
+/// Deshace un descarte: el correo vuelve a la lista con el motivo que tenía
+/// (`revisar` o `sin_coincidencia`).
+pub fn recuperar(db: &Db, evento_id: i64, motivo: &str) -> Resultado<()> {
+    let ev = db
+        .evento(evento_id)?
+        .ok_or_else(|| Error::Revision(format!("no existe el correo #{evento_id}")))?;
+    if ev.resultado != "descartado" || !matches!(motivo, "revisar" | "sin_coincidencia") {
+        return Err(Error::Revision(format!(
+            "el correo #{evento_id} no se puede recuperar"
+        )));
+    }
+    db.actualizar_evento(evento_id, motivo, None)
+}

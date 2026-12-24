@@ -3,7 +3,7 @@
 // datos de ejemplo no ocupan memoria en la app de escritorio.
 
 import type * as Ejemplo from "./api-ejemplo";
-import { mostrarError } from "./errores.svelte";
+import { mostrarError } from "./avisos.svelte";
 
 type Api = typeof Ejemplo;
 
@@ -31,9 +31,11 @@ export const vacantes = de("vacantes");
 export const historial = de("historial");
 export const pendientes = de("pendientes");
 export const guardarPendiente = de("guardarPendiente");
+export const eliminarPendiente = de("eliminarPendiente");
 export const porRevisar = de("porRevisar");
 export const asignar = de("asignar");
 export const descartar = de("descartar");
+export const recuperar = de("recuperar");
 export const resumen = de("resumen");
 export const ajustes = de("ajustes");
 export const guardarAjustes = de("guardarAjustes");
@@ -47,9 +49,11 @@ export const leerCorreo = de("leerCorreo");
 export const pendienteDeCorreo = de("pendienteDeCorreo");
 export const deseos = de("deseos");
 export const guardarDeseo = de("guardarDeseo");
+export const eliminarDeseo = de("eliminarDeseo");
 export const habitos = de("habitos");
 export const marcarHabito = de("marcarHabito");
 export const guardarHabito = de("guardarHabito");
+export const eliminarHabito = de("eliminarHabito");
 export const eventos = de("eventos");
 export const abrirEvento = de("abrirEvento");
 export const calendarios = de("calendarios");

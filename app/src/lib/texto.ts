@@ -57,12 +57,15 @@ export function valorLegible(v: string): string {
   return /^\d{4}-\d{2}-\d{2}$/.test(v) ? corta(`${v}T12:00:00`) : v;
 }
 
-/** "Hoy", "Mañana", "Venció ayer", "En 3 días" para una fecha límite. */
+/** "1 pendiente", "3 pendientes". */
+export const cuantos = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
+
+/** "Hoy", "Mañana", "Venció ayer", "En 3 días" para una fecha límite. `tarde` = ya venció. */
 export function cuandoVence(dia: string): { texto: string; tarde: boolean } {
   const d = diasHasta(dia);
   if (d < -1) return { texto: `Venció hace ${-d} días`, tarde: true };
   if (d === -1) return { texto: "Venció ayer", tarde: true };
-  if (d === 0) return { texto: "Hoy", tarde: true };
+  if (d === 0) return { texto: "Hoy", tarde: false };
   if (d === 1) return { texto: "Mañana", tarde: false };
   if (d < 7) return { texto: `En ${d} días`, tarde: false };
   return { texto: corta(`${dia}T12:00:00`), tarde: false };

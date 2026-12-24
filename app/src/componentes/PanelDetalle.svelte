@@ -66,7 +66,7 @@
 
 <style>
   aside {
-    width: 400px;
+    width: clamp(320px, 32vw, 400px);
     flex: none;
     height: 100%;
     overflow-y: auto;

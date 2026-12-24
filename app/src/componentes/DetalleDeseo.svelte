@@ -1,10 +1,20 @@
 <script lang="ts">
-  import Portada from "./Portada.svelte";
+  import FormDeseo from "./FormDeseo.svelte";
+  import Icono from "./Icono.svelte";
+  import MenuMas from "./MenuMas.svelte";
   import Boton from "./Boton.svelte";
   import { dinero } from "../lib/texto";
   import type { Deseo } from "../lib/tipos";
 
-  let { deseo, guardar, cerrar }: { deseo: Deseo; guardar: (d: Deseo) => void; cerrar: () => void } = $props();
+  let {
+    deseo,
+    guardar,
+    eliminar,
+    cerrar,
+  }: { deseo: Deseo; guardar: (d: Deseo) => Promise<void>; eliminar: (d: Deseo) => void; cerrar: () => void } = $props();
+
+  // Al abrir otro deseo se deja de editar el anterior.
+  let editando: number | null = $state(null);
 
   const TIPO = { comprar: "Comprar", viaje: "Viaje", aprender: "Aprender", meta: "Meta" };
   const PRIORIDAD = { 1: "Baja", 2: "Media", 3: "Alta" };
@@ -19,12 +29,22 @@
 
 <aside aria-label="Detalle de {deseo.nombre}">
   <div class="arriba">
+    <span class="tipo"><Icono nombre={deseo.tipo === "comprar" ? "pago" : deseo.tipo} tam={18} />{TIPO[deseo.tipo]}</span>
+    <MenuMas de={deseo.nombre} editar={() => (editando = deseo.id)} eliminar={() => eliminar(deseo)} />
     <Boton tipo="sutil" icono="cerrar" titulo="Cerrar" onclick={cerrar} />
   </div>
-  <div class="portada"><Portada titulo={deseo.nombre} icono={deseo.tipo === "comprar" ? "pago" : deseo.tipo} /></div>
+  {#if editando === deseo.id}
+    <FormDeseo
+      {deseo}
+      guardar={async (n) => {
+        await guardar({ ...deseo, ...n });
+        editando = null;
+      }}
+      cancelar={() => (editando = null)}
+    />
+  {:else}
   <h2>{deseo.nombre}</h2>
   <dl>
-    <div><dt>Tipo</dt><dd>{TIPO[deseo.tipo]}</dd></div>
     <div><dt>Precio aproximado</dt><dd>{deseo.precio ? dinero(deseo.precio) : "Sin precio"}</dd></div>
     <div><dt>Prioridad</dt><dd>{PRIORIDAD[deseo.prioridad]}</dd></div>
   </dl>
@@ -40,6 +60,7 @@
       <a class="enlace" href={deseo.enlace} target="_blank" rel="noreferrer">Abrir enlace</a>
     {/if}
   </div>
+  {/if}
 </aside>
 
 <style>
@@ -61,18 +82,23 @@
   }
   .arriba {
     display: flex;
-    justify-content: flex-end;
+    align-items: center;
+    gap: var(--esp-1);
+    margin-bottom: var(--esp-3);
   }
-  .portada {
-    width: 70%;
-    margin: 0 auto var(--esp-4);
+  .tipo {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--esp-2);
+    margin-right: auto;
+    color: var(--texto-2);
+    font-size: var(--t-s);
   }
   h2 {
     margin-bottom: var(--esp-4);
     font-family: var(--letra-display);
     font-size: var(--t-xl);
-    font-weight: 700;
-    text-align: center;
+    font-weight: 600;
   }
   dl {
     margin: 0 0 var(--esp-4);

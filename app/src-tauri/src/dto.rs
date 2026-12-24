@@ -263,6 +263,7 @@ pub struct Correo {
     pub importante: bool,
     pub leido: bool,
     pub atendido: bool,
+    pub con_pendiente: bool,
 }
 
 impl From<db::Correo> for Correo {
@@ -281,6 +282,7 @@ impl From<db::Correo> for Correo {
             importante: c.importante,
             leido: c.leido,
             atendido: c.atendido,
+            con_pendiente: c.con_pendiente,
         }
     }
 }
@@ -544,6 +546,7 @@ mod pruebas {
             importante: true,
             leido: false,
             atendido: false,
+            con_pendiente: false,
         };
         let json = serde_json::to_value(Correo::from(c)).unwrap();
         assert_eq!(json["datos"], serde_json::json!([]));
