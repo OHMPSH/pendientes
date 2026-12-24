@@ -39,7 +39,7 @@ powershell -ExecutionPolicy Bypass -File despliegue\windows\instalar-tarea.ps1
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File despliegue\windows\crear-instalador.ps1   # app + motor
-.\target\release\bundle\nsis\Pendientes_0.2.1_x64-setup.exe
+.\target\release\bundle\nsis\Pendientes_0.3.0_x64-setup.exe
 # Después de instalar, la revisión de cada hora debe usar el motor instalado:
 powershell -ExecutionPolicy Bypass -File despliegue\windows\instalar-tarea.ps1 -Motor "$env:LOCALAPPDATA\Programs\Pendientes\motor.exe"
 ```
