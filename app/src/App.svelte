@@ -60,6 +60,29 @@
     if (listo) api.ajustes().then((a) => (cuentas = a.cuentas));
   });
 
+  // Con la Raspberry, la copia de la laptop se actualiza al abrir la ventana y cada 5 minutos.
+  let sola = $state(false);
+  let alDia = false;
+  async function ponerseAlDia() {
+    try {
+      if (!(await api.estadoRaspberry()).configurada) return;
+      await api.ponerseAlDia();
+      ({ sola } = await api.estadoRaspberry());
+      await actualizar();
+    } catch {
+      return; // El motivo ya se muestra en la franja de aviso.
+    }
+    // La primera vez se vuelve a leer la pantalla, si no se está escribiendo en ella.
+    if (!alDia && !document.activeElement?.matches("input, textarea, select")) vuelta += 1;
+    alDia = true;
+  }
+  $effect(() => {
+    if (!listo) return;
+    ponerseAlDia();
+    const cada = setInterval(ponerseAlDia, 5 * 60_000);
+    return () => clearInterval(cada);
+  });
+
   // Cambia para volver a leer la pantalla aunque ya estuviera abierta (un día nuevo).
   let vuelta = $state(0);
 
@@ -87,7 +110,7 @@
     <BarraModulo {def} vistas={listaVistas} actual={vistas[actual]} contadores={deVistas} elegir={(v) => (vistas[actual] = v)} />
   {/if}
   <main>
-    <BarraVentana {prueba} />
+    <BarraVentana {prueba} {sola} />
     {#if listaVistas.length}
       <Pestanas vistas={listaVistas} actual={vistas[actual]} elegir={(v) => (vistas[actual] = v)} />
     {/if}

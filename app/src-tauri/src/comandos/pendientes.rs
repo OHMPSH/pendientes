@@ -25,13 +25,14 @@ pub fn guardar_pendiente(st: State<'_, Estado>, p: PendienteEntrada) -> Result<P
     if p.titulo.trim().is_empty() {
         return Err("Escribe qué tienes pendiente.".into());
     }
-    st.con(|d| {
-        let id = d.db.guardar_pendiente(&p.into(), tiempo::ahora())?;
-        leer(&d.db, id)
+    let p = p.into();
+    st.cambiar(|d| {
+        let id = d.db.guardar_pendiente(&p, tiempo::ahora())?;
+        leer(d.db, id)
     })
 }
 
 #[tauri::command(async)]
 pub fn eliminar_pendiente(st: State<'_, Estado>, id: i64) -> Result<(), String> {
-    st.con(|d| d.db.eliminar_pendiente(id))
+    st.cambiar(|d| d.db.eliminar_pendiente(id))
 }

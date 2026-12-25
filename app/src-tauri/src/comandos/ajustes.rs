@@ -7,7 +7,7 @@ use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_opener::OpenerExt;
 
 use pendientes_core::config::carpeta_de_prueba;
-use pendientes_core::secretos;
+use pendientes_core::{raspberry, secretos};
 
 use crate::dto::{Ajustes, Cuenta};
 use crate::estado::Estado;
@@ -85,10 +85,11 @@ pub fn guardar_ajustes(
         };
         cambio.map_err(|e| format!("no se pudo cambiar el arranque con Windows: {e}"))?;
     }
+    // El arranque es de esta computadora; la hora se comparte.
     st.con(|d| {
-        d.db.fijar_ajuste("hora_resumen", &a.hora_resumen)?;
         d.db.fijar_ajuste("arranque", if a.arranque_windows { "1" } else { "0" })
     })?;
+    st.cambiar(|d| d.db.fijar_ajuste("hora_resumen", &a.hora_resumen))?;
     // El hilo de la apertura programada recalcula con la hora nueva.
     despertador.avisar();
     Ok(())
@@ -120,10 +121,10 @@ pub(super) fn motor(arg: &str) -> Result<Command, String> {
     Ok(cmd)
 }
 
-/// Lanza `motor.exe run` sin esperar a que termine.
+/// Lanza `motor.exe revisar-ahora` sin esperar a que termine.
 #[tauri::command(async)]
 pub fn revisar_ahora() -> Result<(), String> {
-    motor("run")?
+    motor("revisar-ahora")?
         .spawn()
         .map(|_| ())
         .map_err(|e| format!("no se pudo iniciar el motor: {e}"))
@@ -154,10 +155,14 @@ pub fn quitar_cuenta(st: State<'_, Estado>, correo: String) -> Result<(), String
     if correo.eq_ignore_ascii_case(&trabajo) {
         return Err("La cuenta de trabajo se quita con motor logout.".into());
     }
-    st.con(|d| {
-        secretos::borrar_token(&correo)?;
-        d.db.quitar_cuenta(&correo)
-    })
+    secretos::borrar_token(&correo).map_err(|e| e.to_string())?;
+    st.cambiar(|d| d.db.quitar_cuenta(&correo))?;
+    if st.config()?.0.raspberry.is_some() {
+        // La Raspberry se entera ahora o en la siguiente conexión.
+        st.con(|d| raspberry::accesos_por_mandar(d.db))?;
+        super::raspberry::sincronizar()?;
+    }
+    Ok(())
 }
 
 /// Lugar de la cuenta en el navegador, para abrir sus correos sin elegirla cada vez.
@@ -167,7 +172,7 @@ pub fn posicion_gmail(
     correo: String,
     posicion: Option<i64>,
 ) -> Result<(), String> {
-    st.con(|d| d.db.fijar_posicion_gmail(&correo, posicion))
+    st.cambiar(|d| d.db.fijar_posicion_gmail(&correo, posicion))
 }
 
 #[tauri::command(async)]

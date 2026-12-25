@@ -23,8 +23,8 @@ fn nombre(db: &pendientes_core::db::Db) -> pendientes_core::Resultado<String> {
 #[tauri::command(async)]
 pub fn resumen(st: State<'_, Estado>) -> Result<Resumen, String> {
     st.con(|d| {
-        let r = consultas::resumen(&d.db, &super::hoy())?;
-        Ok(Resumen::desde(r, nombre(&d.db)?))
+        let r = consultas::resumen(d.db, &super::hoy())?;
+        Ok(Resumen::desde(r, nombre(d.db)?))
     })
 }
 
@@ -32,7 +32,7 @@ pub fn resumen(st: State<'_, Estado>) -> Result<Resumen, String> {
 #[tauri::command(async)]
 pub fn vacantes(st: State<'_, Estado>) -> Result<Vec<Vacante>, String> {
     st.con(|d| {
-        Ok(trabajo::postulaciones(&d.db)?
+        Ok(trabajo::postulaciones(d.db)?
             .into_iter()
             .map(Into::into)
             .collect())
@@ -79,7 +79,7 @@ pub fn abrir_plataforma(st: State<'_, Estado>, id: i64) -> Result<(), String> {
 #[tauri::command(async)]
 pub fn por_revisar(st: State<'_, Estado>) -> Result<Vec<Revision>, String> {
     st.con(|d| {
-        let lista = revision::lista(&d.db, &d.reglas)?;
+        let lista = revision::lista(d.db, d.reglas)?;
         Ok(lista
             .into_iter()
             .map(|(ev, sug)| Revision {
@@ -110,8 +110,9 @@ pub fn por_revisar(st: State<'_, Estado>) -> Result<Vec<Revision>, String> {
 
 #[tauri::command(async)]
 pub fn asignar(st: State<'_, Estado>, evento: i64, fila: u32) -> Result<ResultadoAsignar, String> {
-    let r =
-        st.con(|d| revision::asignar(&d.cfg, &d.db, &d.reglas, evento, fila, tiempo::ahora()))?;
+    let (cfg, reglas) = st.config()?;
+    let r = revision::asignar_en_base(&cfg, &reglas, evento, fila, tiempo::ahora())
+        .map_err(|e| e.to_string())?;
     // Un cierre que no se pudo escribir por otra razón que el Excel abierto se informa.
     if !r.escrito_en_excel && !r.en_espera && !r.errores.is_empty() {
         return Err(r.errores.join("; "));
@@ -125,16 +126,16 @@ pub fn asignar(st: State<'_, Estado>, evento: i64, fila: u32) -> Result<Resultad
 
 #[tauri::command(async)]
 pub fn descartar(st: State<'_, Estado>, evento: i64) -> Result<(), String> {
-    st.con(|d| revision::descartar(&d.db, evento))
+    st.cambiar(|d| revision::descartar(d.db, evento))
 }
 
 /// Vacía la lista de una vez; devuelve los que cambió, para «Deshacer».
 #[tauri::command(async)]
 pub fn descartar_todos(st: State<'_, Estado>, eventos: Vec<i64>) -> Result<Vec<i64>, String> {
-    st.con(|d| revision::descartar_todos(&d.db, &eventos))
+    st.cambiar(|d| revision::descartar_todos(d.db, &eventos))
 }
 
 #[tauri::command(async)]
 pub fn recuperar(st: State<'_, Estado>, evento: i64, motivo: String) -> Result<(), String> {
-    st.con(|d| revision::recuperar(&d.db, evento, &motivo))
+    st.cambiar(|d| revision::recuperar(d.db, evento, &motivo))
 }

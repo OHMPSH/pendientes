@@ -13,6 +13,7 @@ import type {
   DeseoNuevo,
   EstadoApp,
   EstadoClaude,
+  EstadoRaspberry,
   Evento,
   Habito,
   HabitoNuevo,
@@ -78,6 +79,10 @@ export const actualizarResumen = () => invoke<ResumenDia>("actualizar_resumen");
 export const estadoClaude = () => invoke<EstadoClaude>("estado_claude");
 export const conectarClaude = () => invoke<void>("conectar_claude");
 export const desconectarClaude = () => invoke<void>("desconectar_claude");
+export const estadoRaspberry = () => invoke<EstadoRaspberry>("estado_raspberry");
+export const guardarAutomatico = (activo: boolean) => invoke<void>("guardar_automatico", { activo });
+export const vistoSinJuntar = () => invoke<void>("visto_sin_juntar");
+export const ponerseAlDia = () => invoke<void>("ponerse_al_dia");
 export const eventos = () => invoke<Evento[]>("eventos");
 export const abrirCorreo = (id: number) => invoke<void>("abrir_correo", { id });
 export const abrirEvento = (enlace: string) => invoke<void>("abrir_evento", { enlace });

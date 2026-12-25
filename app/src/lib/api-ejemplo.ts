@@ -20,6 +20,7 @@ import type {
   Estado,
   EstadoApp,
   EstadoClaude,
+  EstadoRaspberry,
   Pendiente,
   PendienteNuevo,
   Resumen,
@@ -297,6 +298,24 @@ export async function actualizarResumen(): Promise<ResumenDia> {
     nota: null,
   };
   return delDia;
+}
+const raspberry: EstadoRaspberry = {
+  configurada: true,
+  sola: false,
+  automatico: true,
+  sinJuntar: [],
+};
+export async function estadoRaspberry(): Promise<EstadoRaspberry> {
+  return raspberry;
+}
+export async function guardarAutomatico(activo: boolean): Promise<void> {
+  raspberry.automatico = activo;
+}
+export async function vistoSinJuntar(): Promise<void> {
+  raspberry.sinJuntar = [];
+}
+export async function ponerseAlDia(): Promise<void> {
+  await new Promise((r) => setTimeout(r, 400));
 }
 export async function estadoClaude(): Promise<EstadoClaude> {
   return claude;

@@ -9,6 +9,7 @@ pub mod pendientes;
 pub mod personal;
 pub mod postulaciones;
 pub mod presupuesto;
+pub mod raspberry;
 pub mod resumen;
 pub mod trabajo;
 
@@ -37,7 +38,7 @@ pub fn estado_app(st: State<'_, Estado>) -> EstadoApp {
 pub fn contadores(
     st: State<'_, Estado>,
 ) -> Result<std::collections::HashMap<&'static str, i64>, String> {
-    st.con(|d| pendientes_core::consultas::contadores(&d.db, &hoy()))
+    st.con(|d| pendientes_core::consultas::contadores(d.db, &hoy()))
 }
 
 #[tauri::command(async)]
@@ -45,5 +46,5 @@ pub fn contadores_vista(
     st: State<'_, Estado>,
     modulo: String,
 ) -> Result<std::collections::HashMap<String, i64>, String> {
-    st.con(|d| pendientes_core::consultas::contadores_vista(&d.db, &modulo, &hoy()))
+    st.con(|d| pendientes_core::consultas::contadores_vista(d.db, &modulo, &hoy()))
 }

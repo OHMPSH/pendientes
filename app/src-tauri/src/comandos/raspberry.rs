@@ -1,0 +1,61 @@
+//! Conexión con la Raspberry: estado, modo automático y ponerse al día.
+
+use pendientes_core::raspberry;
+use serde::Serialize;
+use tauri::State;
+
+use super::ajustes::motor;
+use crate::estado::Estado;
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EstadoRaspberry {
+    /// false: no está en config.toml y todo se hace en esta computadora.
+    configurada: bool,
+    /// La laptop trabaja con su propio motor porque no la encontró.
+    sola: bool,
+    /// «Si no encuentro la Raspberry, trabajar desde la laptop».
+    automatico: bool,
+    /// Cambios hechos sin conexión que no se pudieron juntar.
+    sin_juntar: Vec<String>,
+}
+
+#[tauri::command(async)]
+pub fn estado_raspberry(st: State<'_, Estado>) -> Result<EstadoRaspberry, String> {
+    st.con(|d| {
+        Ok(EstadoRaspberry {
+            configurada: d.cfg.raspberry.is_some(),
+            sola: raspberry::trabaja_sola(d.db)?,
+            automatico: raspberry::automatico(d.db)?,
+            sin_juntar: raspberry::sin_juntar(d.db)?,
+        })
+    })
+}
+
+#[tauri::command(async)]
+pub fn guardar_automatico(st: State<'_, Estado>, activo: bool) -> Result<(), String> {
+    st.con(|d| raspberry::fijar_automatico(d.db, activo))
+}
+
+#[tauri::command(async)]
+pub fn visto_sin_juntar(st: State<'_, Estado>) -> Result<(), String> {
+    st.con(|d| raspberry::visto_sin_juntar(d.db))
+}
+
+/// Corre `motor sincronizar` y espera. Si la Raspberry volvió, aquí se juntan los cambios.
+pub(super) fn sincronizar() -> Result<(), String> {
+    motor("sincronizar")?
+        .status()
+        .map(|_| ())
+        .map_err(|e| format!("no se pudo iniciar el motor: {e}"))
+}
+
+/// Lo llama la ventana al abrirse y cada pocos minutos. Sin conexión no es un error: se sigue
+/// con la copia.
+#[tauri::command(async)]
+pub fn ponerse_al_dia(st: State<'_, Estado>) -> Result<(), String> {
+    if st.config()?.0.raspberry.is_some() {
+        sincronizar()?;
+    }
+    Ok(())
+}

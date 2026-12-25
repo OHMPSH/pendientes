@@ -29,7 +29,7 @@ pub fn configurar_calendario(
     grupo: String,
     visible: bool,
 ) -> Result<(), String> {
-    st.con(|d| d.db.configurar_calendario(id, &grupo, visible))
+    st.cambiar(|d| d.db.configurar_calendario(id, &grupo, visible))
 }
 
 /// Abre la página de un evento en el navegador. Solo direcciones guardadas en la base.

@@ -16,8 +16,9 @@ pub fn guardar_deseo(st: State<'_, Estado>, d: DeseoEntrada) -> Result<Deseo, St
     if d.nombre.trim().is_empty() {
         return Err("Escribe qué deseas.".into());
     }
-    st.con(|x| {
-        let id = x.db.guardar_deseo(&d.into(), tiempo::ahora())?;
+    let d = d.into();
+    st.cambiar(|x| {
+        let id = x.db.guardar_deseo(&d, tiempo::ahora())?;
         x.db.deseos()?
             .into_iter()
             .find(|d| d.id == id)
@@ -44,9 +45,9 @@ pub fn marcar_habito(st: State<'_, Estado>, id: i64, dia: String) -> Result<Habi
     if tiempo::dia_semana(&dia).is_none() {
         return Err(format!("«{dia}» no es una fecha válida"));
     }
-    st.con(|d| {
+    st.cambiar(|d| {
         d.db.marcar_habito(id, &dia)?;
-        habito(&d.db, id)
+        habito(d.db, id)
     })
 }
 
@@ -55,18 +56,19 @@ pub fn guardar_habito(st: State<'_, Estado>, h: HabitoEntrada) -> Result<Habito,
     if h.nombre.trim().is_empty() || h.dias.is_empty() {
         return Err("El hábito necesita un nombre y al menos un día.".into());
     }
-    st.con(|d| {
-        let id = d.db.guardar_habito(&h.into(), tiempo::ahora())?;
-        habito(&d.db, id)
+    let h = h.into();
+    st.cambiar(|d| {
+        let id = d.db.guardar_habito(&h, tiempo::ahora())?;
+        habito(d.db, id)
     })
 }
 
 #[tauri::command(async)]
 pub fn eliminar_deseo(st: State<'_, Estado>, id: i64) -> Result<(), String> {
-    st.con(|d| d.db.eliminar_deseo(id))
+    st.cambiar(|d| d.db.eliminar_deseo(id))
 }
 
 #[tauri::command(async)]
 pub fn eliminar_habito(st: State<'_, Estado>, id: i64) -> Result<(), String> {
-    st.con(|d| d.db.eliminar_habito(id))
+    st.cambiar(|d| d.db.eliminar_habito(id))
 }

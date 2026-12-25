@@ -8,7 +8,7 @@ set -eu
 cd "$(dirname "$0")"
 install -m 755 motor /usr/local/bin/motor
 install -d -m 700 /etc/pendientes
-install -m 644 pendientes-*.service pendientes-*.timer /etc/systemd/system/
+install -m 644 pendientes@.service pendientes-run.timer pendientes-resumen.timer /etc/systemd/system/
 systemctl daemon-reload
 echo "Instalado, sin activar. Para activarlo:"
-echo "  sudo systemctl enable --now pendientes-motor.timer pendientes-resumen.timer"
+echo "  sudo systemctl enable --now pendientes-run.timer pendientes-resumen.timer"

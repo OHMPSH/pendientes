@@ -1,13 +1,15 @@
 [Unit]
-Description=Pendientes: revisar correo y calendario
+Description=Pendientes: motor %i
 Wants=network-online.target
 After=network-online.target time-sync.target
+
+# pendientes@run cada hora, pendientes@resumen en la mañana y pendientes@redactar desde la app.
 
 [Service]
 Type=oneshot
 User=pi
 # Una corrida a la vez: si la otra sigue, espera a que termine.
-ExecStart=/usr/bin/flock -w 600 /run/lock/pendientes.lock /usr/local/bin/motor run
+ExecStart=/usr/bin/flock -w 600 /run/lock/pendientes.lock /usr/local/bin/motor %i
 # Accesos de Google cifrados con la clave de esta Raspberry; systemd los descifra en memoria.
 LoadCredentialEncrypted=google:/etc/pendientes/google.cred
 TimeoutStartSec=20min

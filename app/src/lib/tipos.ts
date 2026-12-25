@@ -143,6 +143,16 @@ export interface EstadoApp {
   prueba: boolean;
 }
 
+/** Conexión con la Raspberry, donde trabaja el motor. */
+export interface EstadoRaspberry {
+  configurada: boolean;
+  /** La laptop trabaja sola porque no la encontró. */
+  sola: boolean;
+  automatico: boolean;
+  /** Cambios hechos sin conexión que no se pudieron juntar. */
+  sinJuntar: string[];
+}
+
 export interface ResultadoAsignar {
   estado: Estado | null;
   escritoEnExcel: boolean;

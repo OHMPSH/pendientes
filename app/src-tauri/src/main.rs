@@ -13,7 +13,8 @@ mod programada;
 mod ventana;
 
 use comandos::{
-    ajustes, calendario, correo, pendientes, personal, postulaciones, presupuesto, resumen, trabajo,
+    ajustes, calendario, correo, pendientes, personal, postulaciones, presupuesto, raspberry,
+    resumen, trabajo,
 };
 use pendientes_core::config::carpeta_de_prueba;
 use tauri::{Manager, RunEvent};
@@ -93,6 +94,10 @@ fn main() {
             resumen::estado_claude,
             resumen::conectar_claude,
             resumen::desconectar_claude,
+            raspberry::estado_raspberry,
+            raspberry::guardar_automatico,
+            raspberry::visto_sin_juntar,
+            raspberry::ponerse_al_dia,
             calendario::eventos,
             calendario::calendarios,
             calendario::configurar_calendario,

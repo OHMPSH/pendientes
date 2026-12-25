@@ -3,6 +3,7 @@ Description=Pendientes: resumen de la mañana
 
 [Timer]
 OnCalendar=*-*-* 07:00:00
+Unit=pendientes@resumen.service
 # Si estaba apagada a esa hora, lo hace al encender.
 Persistent=true
 

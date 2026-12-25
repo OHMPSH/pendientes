@@ -4,6 +4,7 @@
   import CalendariosAjustes from "../componentes/CalendariosAjustes.svelte";
   import EnlacesAjustes from "../componentes/EnlacesAjustes.svelte";
   import ClaudeAjustes from "../componentes/ClaudeAjustes.svelte";
+  import RaspberryAjustes from "../componentes/RaspberryAjustes.svelte";
   import TrabajoAjustes from "../componentes/TrabajoAjustes.svelte";
   import Interruptor from "../componentes/Interruptor.svelte";
   import Cargando from "../componentes/Cargando.svelte";
@@ -130,6 +131,8 @@
       </div>
       <p class="mensaje" role="status">{mensaje}</p>
     </section>
+
+    <RaspberryAjustes />
 
     <section>
       <h2>Excel</h2>
