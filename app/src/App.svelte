@@ -1,6 +1,7 @@
 <script lang="ts">
   import Riel from "./componentes/Riel.svelte";
   import BarraModulo from "./componentes/BarraModulo.svelte";
+  import BarraVentana from "./componentes/BarraVentana.svelte";
   import Pestanas from "./componentes/Pestanas.svelte";
   import Hoy from "./pantallas/Hoy.svelte";
   import Correo from "./pantallas/Correo.svelte";
@@ -85,6 +86,7 @@
     <BarraModulo {def} vistas={listaVistas} actual={vistas[actual]} contadores={deVistas} elegir={(v) => (vistas[actual] = v)} />
   {/if}
   <main>
+    <BarraVentana />
     {#if listaVistas.length}
       <Pestanas vistas={listaVistas} actual={vistas[actual]} elegir={(v) => (vistas[actual] = v)} />
     {/if}

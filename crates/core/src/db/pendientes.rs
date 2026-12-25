@@ -21,6 +21,8 @@ pub struct Pendiente {
     /// manual | correo
     pub origen: String,
     pub vacante_id: Option<i64>,
+    /// Correo del que salió.
+    pub evento_id: Option<i64>,
 }
 
 /// Datos para crear (`id` = None) o actualizar un pendiente desde la app.
@@ -83,7 +85,8 @@ impl Db {
     /// Todos los pendientes: primero los abiertos por fecha límite, luego los hechos.
     pub fn pendientes(&self) -> Resultado<Vec<Pendiente>> {
         let mut st = self.conn.prepare(
-            "SELECT id, titulo, notas, fecha_limite, prioridad, hecho, lista, origen, vacante_id
+            "SELECT id, titulo, notas, fecha_limite, prioridad, hecho, lista, origen, vacante_id,
+                    evento_id
              FROM pendientes
              ORDER BY hecho, fecha_limite IS NULL, fecha_limite, prioridad DESC, id",
         )?;
@@ -98,6 +101,7 @@ impl Db {
                 lista: f.get(6)?,
                 origen: f.get(7)?,
                 vacante_id: f.get(8)?,
+                evento_id: f.get(9)?,
             })
         })?;
         Ok(filas.collect::<Result<_, _>>()?)

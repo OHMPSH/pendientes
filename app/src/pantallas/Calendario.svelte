@@ -162,7 +162,7 @@
     flex-direction: column;
     flex: 1;
     min-width: 0;
-    padding: var(--esp-6) var(--esp-5) var(--esp-5) var(--esp-6);
+    padding: var(--arriba) var(--esp-5) var(--esp-5) var(--esp-6);
   }
   header {
     display: flex;
@@ -273,10 +273,9 @@
   aside {
     flex: none;
     width: 300px;
-    padding: var(--esp-6) var(--esp-5);
+    padding: var(--arriba) var(--esp-5);
     overflow-y: auto;
     border-left: 1px solid var(--borde);
-    background: var(--superficie);
   }
   h2 {
     margin-bottom: var(--esp-3);

@@ -98,13 +98,15 @@
   .contenedor {
     display: flex;
     height: 100%;
+    /* El panel entra deslizándose: que no asome una barra horizontal. */
+    overflow: hidden;
   }
   .pagina {
     display: flex;
     flex-direction: column;
     flex: 1;
     min-width: 0;
-    padding: var(--esp-6) var(--esp-6) var(--esp-5);
+    padding: var(--arriba) var(--esp-6) var(--esp-5);
   }
   .filtros {
     display: flex;

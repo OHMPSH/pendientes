@@ -70,7 +70,10 @@
     height: 100%;
     padding: var(--esp-4) var(--esp-5) var(--esp-5);
     overflow-y: auto;
-    border-left: 1px solid var(--borde);
+    /* Empieza bajo la franja de la ventana: la esquina redonda lo hace ver como un panel. */
+    border: 1px solid var(--borde);
+    border-width: 1px 0 0 1px;
+    border-top-left-radius: var(--radio-panel);
     background: var(--capa);
     animation: entrar var(--medio) var(--curva);
   }

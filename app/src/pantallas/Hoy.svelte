@@ -114,6 +114,13 @@
             {#if p.detalle}<span class="detalle">{p.detalle}</span>{/if}
           </div>
           {#if nombre !== "Hoy"}<span class="cuando" class:tarde={v.tarde}>{v.texto}</span>{/if}
+          {#if p.correo}
+            {@const correo = p.correo}
+            <!-- El error ya se muestra en la franja de aviso. -->
+            <button class="gmail" title="Abrir en Gmail" aria-label="Abrir en Gmail: {p.titulo}" onclick={() => api.abrirCorreo(correo).catch(() => {})}>
+              <Icono nombre="correo" tam={18} />
+            </button>
+          {/if}
         </li>
       {/each}
     </ul>
@@ -302,7 +309,7 @@
   .pagina {
     max-width: 1320px;
     margin: 0 auto;
-    padding: var(--esp-7) var(--esp-6) var(--esp-7);
+    padding: var(--esp-4) var(--esp-6) var(--esp-7);
   }
   .saludo {
     margin-bottom: var(--esp-6);
@@ -392,6 +399,21 @@
   .detalle {
     color: var(--texto-2);
     font-size: var(--t-s);
+  }
+  .gmail {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border: 0;
+    border-radius: var(--radio-control);
+    background: none;
+    color: var(--texto-2);
+  }
+  .gmail:hover {
+    background: var(--superficie-2);
+    color: var(--acento-claro);
   }
   .cuando {
     flex: none;

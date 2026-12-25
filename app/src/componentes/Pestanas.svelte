@@ -15,7 +15,7 @@
   .pestanas {
     display: none;
     gap: var(--esp-1);
-    padding: var(--esp-3) var(--esp-5) 0;
+    padding: var(--esp-1) var(--esp-5) var(--esp-3);
     overflow-x: auto;
   }
   button {

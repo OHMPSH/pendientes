@@ -64,7 +64,7 @@
   }
   .pagina {
     max-width: 1120px;
-    padding: var(--esp-6) var(--esp-6) var(--esp-7);
+    padding: var(--arriba) var(--esp-6) var(--esp-7);
   }
   .recientes {
     margin-top: var(--esp-4);

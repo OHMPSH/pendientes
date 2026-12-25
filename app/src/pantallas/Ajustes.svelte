@@ -168,7 +168,7 @@
 <style>
   .pagina {
     max-width: 760px;
-    padding: var(--esp-6) var(--esp-6) var(--esp-7);
+    padding: var(--arriba) var(--esp-6) var(--esp-7);
   }
   section {
     margin-bottom: var(--esp-5);

@@ -42,7 +42,7 @@
 <style>
   .pagina {
     max-width: 1040px;
-    padding: var(--esp-6) var(--esp-6) var(--esp-7);
+    padding: var(--arriba) var(--esp-6) var(--esp-7);
   }
   .pagina :global(.vacio) {
     color: var(--texto-2);

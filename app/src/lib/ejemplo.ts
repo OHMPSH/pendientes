@@ -140,25 +140,25 @@ export function historialDe(v: Vacante): Cambio[] {
 }
 
 export const pendientes: Pendiente[] = [
-  { id: 1, titulo: "Completar evaluación psicométrica", detalle: "Soporte Técnico TI — Grupo Vértice", limite: enDias(1), prioridad: 3, hecho: false, lista: "Trabajo", origen: "postulacion" },
-  { id: 2, titulo: "Preparar entrevista técnica", detalle: "Analista NOC — Nodo Central", limite: enDias(2), prioridad: 3, hecho: false, lista: "Trabajo", origen: "postulacion" },
-  { id: 3, titulo: "Enviar comprobante de estudios", detalle: "Ingeniero de Campo RF — Ondas del Valle", limite: enDias(-1), prioridad: 2, hecho: false, lista: "Trabajo", origen: "postulacion" },
-  { id: 4, titulo: "Responder al reclutador por WhatsApp", detalle: "Técnico en Fibra Óptica — Conecta Norte", limite: enDias(-2), prioridad: 2, hecho: false, lista: "Trabajo", origen: "postulacion" },
+  { id: 1, titulo: "Completar evaluación psicométrica", detalle: "Soporte Técnico TI — Grupo Vértice", limite: enDias(1), prioridad: 3, hecho: false, lista: "Trabajo", origen: "postulacion", correo: 1 },
+  { id: 2, titulo: "Preparar entrevista técnica", detalle: "Analista NOC — Nodo Central", limite: enDias(2), prioridad: 3, hecho: false, lista: "Trabajo", origen: "postulacion", correo: 1 },
+  { id: 3, titulo: "Enviar comprobante de estudios", detalle: "Ingeniero de Campo RF — Ondas del Valle", limite: enDias(-1), prioridad: 2, hecho: false, lista: "Trabajo", origen: "postulacion", correo: 1 },
+  { id: 4, titulo: "Responder al reclutador por WhatsApp", detalle: "Técnico en Fibra Óptica — Conecta Norte", limite: enDias(-2), prioridad: 2, hecho: false, lista: "Trabajo", origen: "postulacion", correo: 1 },
   { id: 5, titulo: "Actualizar CV con el proyecto de antenas", detalle: "", limite: enDias(5), prioridad: 1, hecho: false, lista: "Trabajo", origen: "manual" },
-  { id: 6, titulo: "Completar test de inglés", detalle: "Ingeniero de Implementación — Sistemas Lumen", limite: enDias(0), prioridad: 3, hecho: false, lista: "Trabajo", origen: "postulacion" },
+  { id: 6, titulo: "Completar test de inglés", detalle: "Ingeniero de Implementación — Sistemas Lumen", limite: enDias(0), prioridad: 3, hecho: false, lista: "Trabajo", origen: "postulacion", correo: 1 },
   { id: 7, titulo: "Revisar vacantes nuevas de OCC", detalle: "", limite: null, prioridad: 1, hecho: false, lista: "Trabajo", origen: "manual" },
-  { id: 8, titulo: "Confirmar horario de entrevista", detalle: "Ingeniero de Servicio — Faro Ingeniería", limite: enDias(3), prioridad: 2, hecho: false, lista: "Trabajo", origen: "postulacion" },
+  { id: 8, titulo: "Confirmar horario de entrevista", detalle: "Ingeniero de Servicio — Faro Ingeniería", limite: enDias(3), prioridad: 2, hecho: false, lista: "Trabajo", origen: "postulacion", correo: 1 },
   { id: 9, titulo: "Pedir carta de recomendación", detalle: "", limite: enDias(10), prioridad: 1, hecho: false, lista: "Trabajo", origen: "manual" },
-  { id: 10, titulo: "Subir constancia de situación fiscal", detalle: "Analista de Monitoreo — Kappa Servicios", limite: enDias(-4), prioridad: 1, hecho: true, lista: "Trabajo", origen: "postulacion" },
-  { id: 11, titulo: "Video de presentación (2 min)", detalle: "Técnico de Redes — Telemática Andina", limite: enDias(-6), prioridad: 2, hecho: true, lista: "Trabajo", origen: "postulacion" },
-  { id: 12, titulo: "Llenar solicitud en el portal de la empresa", detalle: "Ingeniero en Electrónica — Integra Soluciones", limite: enDias(-8), prioridad: 1, hecho: true, lista: "Trabajo", origen: "postulacion" },
-  { id: 13, titulo: "Pagar recibo de luz", detalle: "Luz del Valle, $486.00", limite: enDias(4), prioridad: 2, hecho: false, lista: "Casa", origen: "correo" },
-  { id: 14, titulo: "Recoger paquete en la sucursal", detalle: "Envíos Rápidos, guía 7H2K", limite: enDias(0), prioridad: 2, hecho: false, lista: "Casa", origen: "correo" },
+  { id: 10, titulo: "Subir constancia de situación fiscal", detalle: "Analista de Monitoreo — Kappa Servicios", limite: enDias(-4), prioridad: 1, hecho: true, lista: "Trabajo", origen: "postulacion", correo: 1 },
+  { id: 11, titulo: "Video de presentación (2 min)", detalle: "Técnico de Redes — Telemática Andina", limite: enDias(-6), prioridad: 2, hecho: true, lista: "Trabajo", origen: "postulacion", correo: 1 },
+  { id: 12, titulo: "Llenar solicitud en el portal de la empresa", detalle: "Ingeniero en Electrónica — Integra Soluciones", limite: enDias(-8), prioridad: 1, hecho: true, lista: "Trabajo", origen: "postulacion", correo: 1 },
+  { id: 13, titulo: "Pagar recibo de luz", detalle: "Luz del Valle, $486.00", limite: enDias(4), prioridad: 2, hecho: false, lista: "Casa", origen: "correo", correo: 1 },
+  { id: 14, titulo: "Recoger paquete en la sucursal", detalle: "Envíos Rápidos, guía 7H2K", limite: enDias(0), prioridad: 2, hecho: false, lista: "Casa", origen: "correo", correo: 1 },
   { id: 15, titulo: "Agendar servicio del coche", detalle: "", limite: null, prioridad: 1, hecho: false, lista: "Personal", origen: "manual" },
   { id: 16, titulo: "Comprar regalo para Ana", detalle: "Cumpleaños el 24", limite: enDias(5), prioridad: 2, hecho: false, lista: "Personal", origen: "manual" },
   { id: 17, titulo: "Renovar licencia de conducir", detalle: "", limite: enDias(12), prioridad: 2, hecho: false, lista: "Personal", origen: "manual" },
   { id: 18, titulo: "Ordenar el escritorio", detalle: "", limite: null, prioridad: 1, hecho: false, lista: "Casa", origen: "manual" },
-  { id: 19, titulo: "Pagar tarjeta de crédito", detalle: "Banco Andino, pago mínimo $1,150.00", limite: enDias(2), prioridad: 3, hecho: false, lista: "Casa", origen: "correo" },
+  { id: 19, titulo: "Pagar tarjeta de crédito", detalle: "Banco Andino, pago mínimo $1,150.00", limite: enDias(2), prioridad: 3, hecho: false, lista: "Casa", origen: "correo", correo: 1 },
 ];
 
 /** Sugerencias tomadas de vacantes activas con puesto parecido. */

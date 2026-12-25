@@ -29,7 +29,7 @@
   </li>
 {/snippet}
 
-<nav aria-label="Módulos">
+<nav aria-label="Módulos" data-tauri-drag-region>
   <ul>
     {#each arriba as m, i (m.id)}
       {@render boton(m)}

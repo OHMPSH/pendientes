@@ -3,6 +3,7 @@
   import EditarPendiente from "./EditarPendiente.svelte";
   import MenuMas from "./MenuMas.svelte";
   import Icono from "./Icono.svelte";
+  import * as api from "../lib/api";
   import { cuandoVence } from "../lib/texto";
   import { COLOR_LISTA } from "../lib/navegacion";
   import type { Pendiente, Prioridad } from "../lib/tipos";
@@ -43,7 +44,11 @@
     </span>
     <span class="detalle">
       <span class="lista" style:--c={COLOR_LISTA[p.lista]}>{p.lista}</span>
-      {#if ORIGEN[p.origen]}<span class="origen">{ORIGEN[p.origen]}</span>{/if}
+      {#if p.correo}
+        {@const correo = p.correo}
+        <!-- El error ya se muestra en la franja de aviso. -->
+        <button class="gmail" onclick={() => api.abrirCorreo(correo).catch(() => {})}><Icono nombre="abrir" tam={14} />Abrir en Gmail</button>
+      {:else if ORIGEN[p.origen]}<span class="origen">{ORIGEN[p.origen]}</span>{/if}
       {#if p.detalle}<span class="texto">{p.detalle}</span>{/if}
     </span>
   </div>
@@ -116,6 +121,23 @@
     border-radius: var(--radio-chip);
     background: var(--superficie-2);
     color: var(--texto-2);
+  }
+  .gmail {
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+    gap: 4px;
+    min-height: 28px;
+    padding: 0 var(--esp-2);
+    border: 1px solid var(--borde-fuerte);
+    border-radius: var(--radio-chip);
+    background: none;
+    color: var(--acento-claro);
+    font-size: var(--t-s);
+  }
+  .gmail:hover {
+    background: var(--acento-fondo);
+    border-color: var(--acento-borde);
   }
   .texto {
     overflow: hidden;

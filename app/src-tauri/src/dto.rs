@@ -84,6 +84,8 @@ pub struct Pendiente {
     pub lista: String,
     /// manual | correo | postulacion
     pub origen: String,
+    /// Correo del que salió, para abrirlo en Gmail.
+    pub correo: Option<i64>,
 }
 
 impl From<db::Pendiente> for Pendiente {
@@ -101,6 +103,7 @@ impl From<db::Pendiente> for Pendiente {
             hecho: p.hecho,
             lista: p.lista,
             origen,
+            correo: p.evento_id,
         }
     }
 }
@@ -517,6 +520,7 @@ mod pruebas {
             lista: "Trabajo".into(),
             origen: origen.into(),
             vacante_id: vacante,
+            evento_id: Some(7),
         }
     }
 
@@ -527,6 +531,7 @@ mod pruebas {
         assert_eq!(json["lista"], "Trabajo");
         assert_eq!(json["origen"], "postulacion");
         assert_eq!(json["prioridad"], 1);
+        assert_eq!(json["correo"], 7);
         let manual = serde_json::to_value(Pendiente::from(pendiente("manual", None))).unwrap();
         assert_eq!(manual["origen"], "manual");
     }

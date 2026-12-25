@@ -2,6 +2,7 @@
 //! cerrada solo queda el proceso de la bandeja, sin webview en memoria.
 
 use pendientes_core::{resumen_dia, tiempo};
+use tauri::window::Color;
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 
 use crate::estado::Estado;
@@ -28,6 +29,10 @@ pub fn mostrar(app: &AppHandle) {
         .inner_size(1280.0, 820.0)
         .min_inner_size(900.0, 600.0)
         .center()
+        // Sin barra de título de Windows: la app dibuja la suya (BarraVentana.svelte).
+        .decorations(false)
+        // El mismo negro de la app, para que no parpadee en blanco al abrir.
+        .background_color(Color(0, 0, 0, 255))
         .build();
     if let Err(e) = creada {
         eprintln!("no se pudo abrir la ventana: {e}");

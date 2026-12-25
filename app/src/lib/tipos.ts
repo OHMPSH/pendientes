@@ -56,9 +56,11 @@ export interface Pendiente {
   hecho: boolean;
   lista: Lista;
   origen: OrigenPendiente;
+  /** Correo del que salió, si vino de uno. */
+  correo?: number | null;
 }
 
-export type PendienteNuevo = Omit<Pendiente, "id" | "hecho" | "origen">;
+export type PendienteNuevo = Omit<Pendiente, "id" | "hecho" | "origen" | "correo">;
 
 export interface Sugerencia {
   fila: number;

@@ -30,6 +30,9 @@
   --riel-ancho: 92px;
   --barra-ancho: 224px;
   --fila-alto: 46px;
+  /* Franja de los botones de la ventana y el aire que queda debajo de ella. */
+  --franja-alto: 32px;
+  --arriba: var(--esp-2);
 
   --curva: cubic-bezier(0.2, 0, 0, 1);
   --rapido: 120ms;

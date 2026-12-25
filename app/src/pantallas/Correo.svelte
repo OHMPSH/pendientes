@@ -186,7 +186,7 @@
     flex-direction: column;
     flex: none;
     width: 420px;
-    padding: var(--esp-6) var(--esp-4) var(--esp-4) var(--esp-5);
+    padding: var(--arriba) var(--esp-4) var(--esp-4) var(--esp-5);
     overflow-y: auto;
     border-right: 1px solid var(--borde);
   }
@@ -274,7 +274,7 @@
   .detalle {
     flex: 1;
     min-width: 0;
-    padding: var(--esp-7) var(--esp-6);
+    padding: var(--esp-4) var(--esp-6) var(--esp-7);
     overflow-y: auto;
   }
   .detalle header {

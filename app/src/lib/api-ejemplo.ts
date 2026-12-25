@@ -186,6 +186,7 @@ export async function pendienteDeCorreo(id: number): Promise<Pendiente> {
     lista: c.categoria === "postulacion" ? "Trabajo" : "Casa",
   });
   nuevo.origen = "correo";
+  nuevo.correo = id;
   c.conPendiente = true;
   c.atendido = true;
   return nuevo;

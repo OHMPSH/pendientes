@@ -106,6 +106,7 @@ fn pendiente_de_correo_toma_asunto_y_limite() {
     assert_eq!(p.fecha_limite.as_deref(), Some("2026-12-22"));
     assert_eq!(p.lista, "Personal");
     assert_eq!(p.origen, "correo");
+    assert_eq!(p.evento_id, Some(ev));
 }
 
 #[test]

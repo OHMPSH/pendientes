@@ -12,6 +12,11 @@
 
   let r: ResumenDia | null = $state(null);
   let haciendo = $state(true);
+  // Solo se pregunta si hace falta invitar: comprobar la sesión abre el programa de Claude.
+  let sinClaude = $state(false);
+  $effect(() => {
+    if (r && !r.conClaude && !r.nota) api.estadoClaude().then((e) => (sinClaude = e !== "conectado")).catch(() => {});
+  });
   const titulo = new Date().getHours() < 12 ? "Resumen de tu mañana" : "Resumen de tu día";
 
   const TIPOS: Record<PuntoResumen["tipo"], { icono: NombreIcono; ir: [Modulo, string]; nombre: string }> = {
@@ -83,7 +88,9 @@
       Hecho con Claude a las {horaDe(r.hecho)}
     {:else if r}
       Hecho a las {horaDe(r.hecho)}
-      <button class="enlace" onclick={() => ir("ajustes")}>Conecta Claude para que también resuma tus correos</button>
+      {#if sinClaude}
+        <button class="enlace" onclick={() => ir("ajustes")}>Conecta Claude para que también resuma tus correos</button>
+      {/if}
     {/if}
   </p>
 </section>

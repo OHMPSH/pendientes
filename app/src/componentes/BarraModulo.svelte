@@ -28,10 +28,10 @@
   });
 </script>
 
-<aside aria-label="Vistas de {def.nombre}">
-  <header>
+<aside aria-label="Vistas de {def.nombre}" data-tauri-drag-region>
+  <header data-tauri-drag-region>
     <IconoModulo icono={def.icono} tam={34} activo />
-    <h2>{def.nombre}</h2>
+    <h2 data-tauri-drag-region>{def.nombre}</h2>
   </header>
   {#each grupos as [grupo, lista] (grupo)}
     {#if grupo}<h3>{grupo}</h3>{/if}
