@@ -38,7 +38,8 @@
   const listaVistas: Vista[] = $derived(
     actual === "correo"
       ? [...def.vistas, ...cuentas.map((c) => ({ id: `cuenta-${c.id}`, nombre: c.nombre, color: c.color, grupo: "Cuentas" }))]
-      : def.vistas,
+      : // «Ofertas» solo existe en el modo «Tengo trabajo».
+        def.vistas.filter((v) => v.id !== "ofertas" || "ofertas" in contadores),
   );
 
   // Sin config.toml o sin base no se piden datos: Hoy explica qué falta.
@@ -49,6 +50,7 @@
   async function actualizar() {
     if (!listo) return;
     contadores = await api.contadores();
+    if (!("ofertas" in contadores) && vistas.postulaciones === "ofertas") vistas.postulaciones = "resumen";
     deVistas = await api.contadoresVista(actual);
   }
   // Al cambiar de módulo se recalculan sus contadores.
@@ -110,7 +112,7 @@
         {:else if actual === "calendario"}
           <Calendario vista={vistas.calendario} {ir} />
         {:else}
-          <Ajustes />
+          <Ajustes alCambiar={actualizar} />
         {/if}
       </div>
     {/key}

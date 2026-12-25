@@ -100,7 +100,27 @@ export interface Resumen {
   vencidos: Pendiente[];
   recientes: CambioReciente[];
   porRevisar: number;
+  /** Ofertas por ver (solo en «Tengo trabajo»). */
+  ofertas: number;
   ultimaRevision: string;
+}
+
+/** Modo de Postulaciones. Montos en centavos al mes. */
+export interface ModoTrabajo {
+  conTrabajo: boolean;
+  /** null: se usa el salario del Presupuesto. */
+  sueldoMinimo: number | null;
+  /** Empresas reconocidas, separadas por comas. */
+  empresas: string;
+  /** Salario del Presupuesto; 0 si no se ha escrito. */
+  sueldoActual: number;
+}
+
+export interface CorreoOferta {
+  id: number;
+  fecha: string;
+  remitente: string;
+  ofertas: { puesto: string; empresa: string; sueldo: string; pagaMas: boolean }[];
 }
 
 export interface Ajustes {

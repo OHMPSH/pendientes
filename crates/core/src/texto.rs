@@ -68,3 +68,15 @@ fn sin_acento(c: char) -> char {
         otro => otro,
     }
 }
+
+/// "Computrabajo <x@y.com>" → "Computrabajo".
+pub fn remitente_corto(remitente: &str) -> String {
+    match remitente
+        .split('<')
+        .next()
+        .map(|s| s.trim().trim_matches('"'))
+    {
+        Some(nombre) if !nombre.is_empty() => nombre.to_string(),
+        _ => remitente.trim_matches(['<', '>']).to_string(),
+    }
+}

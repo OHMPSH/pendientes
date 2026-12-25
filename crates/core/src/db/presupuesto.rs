@@ -64,12 +64,17 @@ pub(super) fn exigir(condicion: bool, motivo: &str) -> Resultado<()> {
 }
 
 impl Db {
-    pub fn presupuesto(&self) -> Resultado<Presupuesto> {
-        let (salario, cada) = self.conn.query_row(
+    /// Salario neto en centavos y cada cuándo llega (semana | quincena | mes).
+    pub fn salario(&self) -> Resultado<(i64, String)> {
+        Ok(self.conn.query_row(
             "SELECT salario, cada FROM presupuesto WHERE id = 1",
             [],
             |f| Ok((f.get(0)?, f.get(1)?)),
-        )?;
+        )?)
+    }
+
+    pub fn presupuesto(&self) -> Resultado<Presupuesto> {
+        let (salario, cada) = self.salario()?;
         Ok(Presupuesto {
             salario,
             cada,

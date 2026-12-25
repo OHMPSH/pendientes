@@ -13,7 +13,7 @@ mod programada;
 mod ventana;
 
 use comandos::{
-    ajustes, calendario, correo, pendientes, personal, postulaciones, presupuesto, resumen,
+    ajustes, calendario, correo, ofertas, pendientes, personal, postulaciones, presupuesto, resumen,
 };
 use pendientes_core::config::carpeta_de_prueba;
 use tauri::{Manager, RunEvent};
@@ -57,6 +57,10 @@ fn main() {
             postulaciones::asignar,
             postulaciones::descartar,
             postulaciones::descartar_todos,
+            ofertas::ofertas,
+            ofertas::oferta_vista,
+            ofertas::modo_trabajo,
+            ofertas::guardar_modo_trabajo,
             postulaciones::recuperar,
             pendientes::pendientes,
             pendientes::guardar_pendiente,

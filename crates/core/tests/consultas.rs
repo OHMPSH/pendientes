@@ -3,6 +3,7 @@
 use pendientes_core::consultas::{contadores, contadores_vista, resumen};
 use pendientes_core::db::{Db, DeseoGuardar, HabitoGuardar, NuevoEvento, PendienteGuardar};
 use pendientes_core::modelo::{Estado, FilaDatos};
+use pendientes_core::ofertas;
 
 const AHORA: i64 = 1_797_000_000;
 const HOY: &str = "2026-12-18"; // viernes
@@ -220,4 +221,27 @@ fn dia_local_tiene_formato_iso() {
     let d = pendientes_core::tiempo::dia_local();
     assert_eq!(d.len(), 10);
     assert_eq!(&d[4..5], "-");
+}
+
+#[test]
+fn ofertas_solo_cuentan_en_tengo_trabajo() {
+    let db = Db::en_memoria().unwrap();
+    db.insertar_evento(&evento("g1", "Alerta de empleo", "oferta"), AHORA)
+        .unwrap();
+    let c = contadores(&db, HOY).unwrap();
+    assert!(!c.contains_key("ofertas"));
+    assert_eq!(c["postulaciones"], 0);
+    assert_eq!(resumen(&db, HOY).unwrap().ofertas, 0);
+
+    let mut p = ofertas::preferencias(&db).unwrap();
+    p.con_trabajo = true;
+    ofertas::guardar_preferencias(&db, &p).unwrap();
+    let c = contadores(&db, HOY).unwrap();
+    assert_eq!(c["ofertas"], 1);
+    assert_eq!(c["postulaciones"], 1);
+    assert_eq!(resumen(&db, HOY).unwrap().ofertas, 1);
+    assert_eq!(
+        contadores_vista(&db, "postulaciones", HOY).unwrap()["ofertas"],
+        1
+    );
 }

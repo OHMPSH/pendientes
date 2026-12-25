@@ -4,11 +4,14 @@
   import CalendariosAjustes from "../componentes/CalendariosAjustes.svelte";
   import EnlacesAjustes from "../componentes/EnlacesAjustes.svelte";
   import ClaudeAjustes from "../componentes/ClaudeAjustes.svelte";
+  import TrabajoAjustes from "../componentes/TrabajoAjustes.svelte";
   import Interruptor from "../componentes/Interruptor.svelte";
   import Cargando from "../componentes/Cargando.svelte";
   import { Carga } from "../lib/carga.svelte";
   import * as api from "../lib/api";
   import type { Ajustes } from "../lib/tipos";
+
+  let { alCambiar }: { alCambiar: () => void } = $props();
 
   let a: Ajustes | null = $state(null);
   let revisando = $state(false);
@@ -72,6 +75,7 @@
   <Encabezado titulo="Ajustes" />
   <Cargando {carga} filas={4} alto={120}>
   {#if a}
+    <TrabajoAjustes {alCambiar} />
 
     <section>
       <h2>Cuentas de correo</h2>

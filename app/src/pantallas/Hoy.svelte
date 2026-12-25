@@ -252,6 +252,12 @@
             {/each}
           </ul>
         {/if}
+        {#if resumen?.ofertas}
+          <button class="aviso" onclick={() => ir("postulaciones", "ofertas")}>
+            <Icono nombre="estrella" tam={18} />
+            {resumen.ofertas === 1 ? "1 oferta que te puede convenir" : `${resumen.ofertas} ofertas que te pueden convenir`}
+          </button>
+        {/if}
         {#if resumen?.porRevisar}
           <button class="aviso" onclick={() => ir("postulaciones", "revisar")}>
             <Icono nombre="revisar" tam={18} />

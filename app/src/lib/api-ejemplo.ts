@@ -7,6 +7,8 @@ import { diaLocal } from "./texto";
 import type {
   Ajustes,
   Correo,
+  CorreoOferta,
+  ModoTrabajo,
   Deseo,
   DeseoNuevo,
   Calendario,
@@ -136,8 +138,29 @@ export async function resumen(): Promise<Resumen> {
     vencidos: abiertos.filter((p) => p.limite !== null && p.limite < hoy()),
     recientes,
     porRevisar: ej.revisiones.length,
+    ofertas: ej.modoTrabajo.conTrabajo ? porVer().length : 0,
     ultimaRevision: ej.ultimaRevision,
   };
+}
+
+const ofertasVistas = new Set<number>();
+const porVer = () => ej.ofertas.filter((o) => !ofertasVistas.has(o.id));
+
+export async function ofertas(): Promise<CorreoOferta[]> {
+  return porVer();
+}
+
+export async function ofertaVista(id: number, vista: boolean): Promise<void> {
+  if (vista) ofertasVistas.add(id);
+  else ofertasVistas.delete(id);
+}
+
+export async function modoTrabajo(): Promise<ModoTrabajo> {
+  return ej.modoTrabajo;
+}
+
+export async function guardarModoTrabajo(m: ModoTrabajo): Promise<void> {
+  Object.assign(ej.modoTrabajo, m);
 }
 
 export async function ajustes(): Promise<Ajustes> {
@@ -297,7 +320,8 @@ export async function contadores(): Promise<Record<string, number>> {
   return {
     correo: per.correos.filter((c) => c.importante && !c.atendido).length,
     pendientes: ej.pendientes.filter((p) => !p.hecho && p.limite !== null && p.limite <= h).length,
-    postulaciones: ej.revisiones.length,
+    postulaciones: ej.revisiones.length + (ej.modoTrabajo.conTrabajo ? porVer().length : 0),
+    ...(ej.modoTrabajo.conTrabajo ? { ofertas: porVer().length } : {}),
   };
 }
 
@@ -326,6 +350,7 @@ export async function contadoresVista(modulo: string): Promise<Record<string, nu
     n.activas = ej.vacantes.filter((v) => v.activa).length;
     n.todas = ej.vacantes.length;
     n.revisar = ej.revisiones.length;
+    n.ofertas = porVer().length;
   } else if (modulo === "deseos") {
     for (const d of per.deseos) {
       if (d.cumplido) sumar("cumplidos");

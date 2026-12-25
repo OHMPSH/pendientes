@@ -11,8 +11,10 @@ use crate::emparejar::{Emparejamiento, emparejar};
 use crate::error::{Error, Resultado};
 use crate::excel::{CambioCelda, escribir_celdas, leer_hoja};
 use crate::modelo::{Categoria, NivelAviso, Plataforma};
+use crate::ofertas::{Criterio, puede_traer_ofertas};
+use crate::ofertas_corrida;
 use crate::reglas::{Coincidencia, MotorReglas};
-use crate::texto::normalizar;
+use crate::texto::{normalizar, remitente_corto};
 use crate::tiempo::dia_mes;
 
 /// Clave vieja en `meta` con el inicio de la última corrida exitosa (segundos Unix), de
@@ -110,10 +112,21 @@ fn correr(
     let hoja = leer_hoja(&cfg.excel.ruta, &cfg.excel.hoja)?;
     db.sincronizar_vacantes(&hoja.filas, ahora)?;
     let vacantes = db.vacantes()?;
+    // En el modo «Tengo trabajo», lo que hace que un correo de empleo interese.
+    let criterio = Criterio::leer(db)?;
 
     // 2. Correos nuevos de cada cuenta. Si una falla, se anota y siguen las demás.
     for cf in cuentas.iter_mut() {
-        match revisar_cuenta(cfg, db, reglas, &vacantes, cf, ahora, resumen) {
+        match revisar_cuenta(
+            cfg,
+            db,
+            reglas,
+            &vacantes,
+            criterio.as_ref(),
+            cf,
+            ahora,
+            resumen,
+        ) {
             Ok(()) => {
                 db.meta_escribir(&clave_cursor(&cf.cuenta.correo), &ahora.to_string())?;
                 db.marcar_sin_sesion(&cf.cuenta.correo, false)?;
@@ -185,6 +198,7 @@ fn revisar_cuenta(
     db: &Db,
     reglas: &MotorReglas,
     vacantes: &[Vacante],
+    criterio: Option<&Criterio>,
     cf: &mut CuentaFuente,
     ahora: i64,
     resumen: &mut ResumenCorrida,
@@ -205,29 +219,72 @@ fn revisar_cuenta(
         Some(u) => u - TRASLAPE,
         None => ahora - dias * 24 * 3600,
     };
+    // Las ofertas solo se buscan en la cuenta de trabajo.
+    let de_ofertas = criterio.filter(|_| cf.trabajo);
+    if let Some(k) = de_ofertas {
+        ofertas_corrida::repasar(db, k, cf.cuenta.id, cf.fuente, ahora)?;
+    }
     for gmail_id in cf.fuente.listar_desde(desde)? {
         if db.existe_evento(&gmail_id)? {
             continue;
         }
         let mut correo = cf.fuente.encabezados(&gmail_id)?;
-        if reglas.necesita_cuerpo(&correo.remitente, &correo.asunto) {
+        if reglas.necesita_cuerpo(&correo.remitente, &correo.asunto)
+            || (de_ofertas.is_some() && puede_traer_ofertas(&correo))
+            || (criterio.is_some() && avisaria_de_postulacion(reglas, &correo))
+        {
             correo.cuerpo = Some(cf.fuente.cuerpo(&gmail_id)?);
         }
-        procesar_correo(db, reglas, vacantes, &correo, cf.cuenta.id, ahora, resumen)?;
+        let evento_id = procesar_correo(
+            db,
+            reglas,
+            vacantes,
+            criterio,
+            &correo,
+            cf.cuenta.id,
+            ahora,
+            resumen,
+        )?;
+        if let (Some(k), Some(id)) = (de_ofertas, evento_id) {
+            let nuevas = ofertas_corrida::registrar(db, k, &correo, id, ahora)?;
+            ofertas_corrida::avisar(db, &nuevas, id, ahora)?;
+        }
         resumen.correos_nuevos += 1;
     }
     Ok(())
 }
 
+/// ¿Una regla de postulaciones avisaría o crearía un pendiente con este correo?
+fn avisaria_de_postulacion(reglas: &MotorReglas, correo: &CorreoEntrante) -> bool {
+    reglas.evaluar(correo).iter().any(|c| {
+        !c.ignorar
+            && c.categoria == Categoria::Postulacion
+            && (c.aviso.is_some() || c.pendiente.is_some())
+    })
+}
+
+/// Con trabajo, una postulación solo interesa si es de una empresa reconocida o si el
+/// correo dice un sueldo mayor.
+fn interesa(k: &Criterio, c: &Coincidencia, vacante: Option<&Vacante>, cuerpo: &str) -> bool {
+    // Las confirmaciones de envío traen sueldos de otras vacantes.
+    let confirmacion = c.estado.is_some_and(|e| e.rango() <= 1);
+    c.empresa.as_deref().is_some_and(|e| k.es_reconocida(e))
+        || vacante.is_some_and(|v| k.es_reconocida(&v.empresa))
+        || (!confirmacion && k.cuerpo_paga_mas(cuerpo))
+}
+
+/// Guarda el correo y aplica sus reglas. Devuelve su id si ninguna regla lo tomó en cuenta.
+#[allow(clippy::too_many_arguments)]
 fn procesar_correo(
     db: &Db,
     reglas: &MotorReglas,
     vacantes: &[Vacante],
+    criterio: Option<&Criterio>,
     correo: &CorreoEntrante,
     cuenta_id: i64,
     ahora: i64,
     resumen: &mut ResumenCorrida,
-) -> Resultado<()> {
+) -> Resultado<Option<i64>> {
     let coincidencias = reglas.evaluar(correo);
     // Categoría y fecha límite de la primera regla que no ignora; datos de todas.
     let principal = coincidencias.iter().find(|c| !c.ignorar);
@@ -272,6 +329,7 @@ fn procesar_correo(
     )?;
 
     let mut vacante_id = None;
+    let mut callado = false;
     for c in coincidencias.iter().filter(|c| !c.ignorar) {
         let emp = emparejar(
             vacantes,
@@ -319,7 +377,19 @@ fn procesar_correo(
                 db.encolar_cambio_excel(id, estado.como_texto(), &nota, ahora)?;
             }
         }
+        let vacante = vacantes.iter().find(|v| Some(v.id) == vacante_id);
+        let cuerpo = correo.cuerpo.as_deref().unwrap_or_default();
+        if c.categoria == Categoria::Postulacion
+            && criterio.is_some_and(|k| !interesa(k, c, vacante, cuerpo))
+        {
+            callado = true;
+            continue;
+        }
         crear_pendiente_y_aviso(db, c, correo, vacante_id, evento_id, ahora, resumen)?;
+    }
+    // Con trabajo, lo que no interesa tampoco se pregunta en «Por revisar».
+    if callado && matches!(resultado, "revisar" | "sin_coincidencia") {
+        resultado = "descartado";
     }
 
     match resultado {
@@ -327,7 +397,8 @@ fn procesar_correo(
         "sin_coincidencia" => resumen.sin_coincidencia += 1,
         _ => {}
     }
-    db.actualizar_evento(evento_id, resultado, vacante_id)
+    db.actualizar_evento(evento_id, resultado, vacante_id)?;
+    Ok(matches!(resultado, "ignorado" | "sin_regla").then_some(evento_id))
 }
 
 fn crear_pendiente_y_aviso(
@@ -508,16 +579,4 @@ fn extracto(cuerpo: &str) -> String {
         .chars()
         .take(EXTRACTO)
         .collect()
-}
-
-/// "Computrabajo <x@y.com>" → "Computrabajo".
-fn remitente_corto(remitente: &str) -> String {
-    match remitente
-        .split('<')
-        .next()
-        .map(|s| s.trim().trim_matches('"'))
-    {
-        Some(nombre) if !nombre.is_empty() => nombre.to_string(),
-        _ => remitente.trim_matches(['<', '>']).to_string(),
-    }
 }

@@ -4,6 +4,8 @@
 import type {
   Ajustes,
   Cambio,
+  CorreoOferta,
+  ModoTrabajo,
   Estado,
   Pendiente,
   Plataforma,
@@ -199,6 +201,25 @@ export const revisiones: Revision[] = CORREOS.map(([remitente, asunto, estado, m
     sugerencias: sugerenciasPara(puesto, n),
   };
 });
+
+export const modoTrabajo: ModoTrabajo = {
+  conTrabajo: false,
+  sueldoMinimo: null,
+  empresas: "Telecom Ejemplo, Banco Ejemplo",
+  sueldoActual: 1_800_000,
+};
+
+export const ofertas: CorreoOferta[] = [
+  {
+    id: 901,
+    fecha: haceDias(0, 9),
+    remitente: "Indeed <alertas@ejemplo.mx>",
+    ofertas: [
+      { puesto: "Ingeniero de redes", empresa: "Redes del Norte", sueldo: "$28,000 a $32,000 por mes", pagaMas: true },
+      { puesto: "Analista NOC", empresa: "Telecom Ejemplo", sueldo: "", pagaMas: false },
+    ],
+  },
+];
 
 export const ajustes: Ajustes = {
   horaResumen: "07:30",

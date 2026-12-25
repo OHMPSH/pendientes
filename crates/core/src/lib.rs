@@ -14,6 +14,8 @@ pub mod excel;
 pub mod mcp;
 pub mod modelo;
 pub mod navegador;
+pub mod ofertas;
+mod ofertas_corrida;
 pub mod reglas;
 pub mod resumen_dia;
 pub mod revision;

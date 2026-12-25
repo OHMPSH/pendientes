@@ -1,6 +1,7 @@
 //! Pruebas del resumen de la mañana.
 
 use pendientes_core::db::{Db, Deuda, NuevoEvento, PendienteGuardar, Suscripcion};
+use pendientes_core::ofertas;
 use pendientes_core::resumen_dia as r;
 
 /// 2026-12-24 a la hora indicada, hora local.
@@ -168,4 +169,75 @@ fn el_resumen_dura_hasta_las_cinco_de_la_manana_siguiente() {
     assert_eq!(r::guardado(&db, a_las(24, 23)).unwrap(), Some(x.clone()));
     assert_eq!(r::guardado(&db, a_las(25, 2)).unwrap(), Some(x));
     assert!(r::guardado(&db, a_las(25, 6)).unwrap().is_none());
+}
+
+#[test]
+fn claude_sabe_si_ya_tengo_trabajo_y_solo_recibe_las_ofertas() {
+    let db = Db::en_memoria().unwrap();
+    let cuando = a_las(24, 8);
+    for (id, remitente, asunto, resultado) in [
+        ("1", "OCC <x@occ.com.mx>", "Tu CV fue visto", "ok"),
+        (
+            "2",
+            "LinkedIn <jobalerts-noreply@linkedin.com>",
+            "Técnico en Ejemplo",
+            "sin_regla",
+        ),
+        (
+            "3",
+            "Escuela <x@ejemplo.mx>",
+            "Aviso de la escuela",
+            "sin_regla",
+        ),
+        (
+            "4",
+            "Indeed <x@jobalert.indeed.com>",
+            "Analista en Ejemplo",
+            "oferta",
+        ),
+    ] {
+        db.insertar_evento(
+            &NuevoEvento {
+                gmail_id: id.into(),
+                remitente: remitente.into(),
+                asunto: asunto.into(),
+                fecha: cuando,
+                resultado: resultado.into(),
+                datos: if resultado == "oferta" {
+                    r#"[{"etiqueta":"Ejemplo","valor":"Analista, $43,210","puesto":"Analista","empresa":"Ejemplo","sueldo":"$43,210","paga_mas":true,"reconocida":false,"clave":"x"}]"#.into()
+                } else {
+                    "[]".into()
+                },
+                ..Default::default()
+            },
+            cuando,
+        )
+        .unwrap();
+    }
+    let d = r::datos(&db, cuando).unwrap();
+    assert_eq!(d["trabajo"]["modo"], "busca trabajo");
+    assert_eq!(d["correos_ultimos_2_dias"].as_array().unwrap().len(), 4);
+
+    let mut p = ofertas::preferencias(&db).unwrap();
+    p.con_trabajo = true;
+    ofertas::guardar_preferencias(&db, &p).unwrap();
+    let d = r::datos(&db, cuando).unwrap();
+    assert_eq!(d["trabajo"]["modo"], "tiene trabajo");
+    assert_eq!(d["trabajo"]["ofertas"][0]["puesto"], "Analista");
+    assert_eq!(
+        d["trabajo"]["ofertas"][0]["motivo"],
+        "paga más que su sueldo"
+    );
+    let correos = d["correos_ultimos_2_dias"].as_array().unwrap();
+    assert_eq!(correos.len(), 1);
+    assert_eq!(correos[0]["asunto"], "Aviso de la escuela");
+    assert!(!d.to_string().contains("43,210"));
+    assert!(r::INSTRUCCIONES.contains("tiene trabajo"));
+
+    let x = r::por_reglas(&db, cuando).unwrap();
+    assert!(
+        x.puntos
+            .iter()
+            .any(|p| p.texto == "1 oferta de trabajo que te puede convenir.")
+    );
 }

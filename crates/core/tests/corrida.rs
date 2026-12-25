@@ -11,6 +11,7 @@ use pendientes_core::corrida::{CuentaFuente, ResumenCorrida, ejecutar};
 use pendientes_core::db::{Cuenta, Db};
 use pendientes_core::excel::leer_hoja;
 use pendientes_core::modelo::NivelAviso;
+use pendientes_core::ofertas;
 use pendientes_core::reglas::MotorReglas;
 use pendientes_core::{Error, Resultado};
 
@@ -682,4 +683,120 @@ fn correo_sin_sesion_no_intenta_calendario() {
     assert_eq!(p.consultas, 0);
     assert_eq!(r.sin_sesion, ["Personal"]);
     assert_eq!(titulos(&e), ["Junta"]);
+}
+
+// ---- Modo «Tengo trabajo» ----
+
+const INDEED: &str = "Indeed <alertas@jobalert.indeed.com>";
+
+fn tengo_trabajo(e: &Entorno) {
+    e.db.guardar_salario(1_000_000, "quincena").unwrap();
+    let p = ofertas::Preferencias {
+        con_trabajo: true,
+        sueldo_minimo: None,
+        empresas: "Banorte, Empresa Prisma".into(),
+    };
+    ofertas::guardar_preferencias(&e.db, &p).unwrap();
+}
+
+fn alerta(id: &str, cuerpo: &str) -> CorreoEntrante {
+    let mut c = correo(id, INDEED, "Alerta de empleo: 2 empleos nuevos");
+    c.cuerpo = Some(cuerpo.into());
+    c
+}
+
+const DOS_VACANTES: &str = "Analista\nTienda Ejemplo - CDMX\n$30,000 por mes\nhttps://ejemplo.mx\nTécnico\nOtra Ejemplo - CDMX\n$12,000 por mes";
+
+#[test]
+fn con_trabajo_muestra_la_oferta_que_paga_mas_y_avisa_sin_monto() {
+    let e = entorno();
+    tengo_trabajo(&e);
+    correr(&e, &mut falsa(vec![alerta("1", DOS_VACANTES)]), AHORA).unwrap();
+    let lista = e.db.ofertas().unwrap();
+    assert_eq!(lista.len(), 1);
+    assert_eq!(lista[0].ofertas.len(), 1);
+    assert_eq!(lista[0].ofertas[0].puesto, "Analista");
+    assert!(lista[0].ofertas[0].paga_mas);
+    let avisos = e.db.avisos_sin_notificar(NivelAviso::Urgente).unwrap();
+    assert_eq!(avisos.len(), 1);
+    assert!(!format!("{} {}", avisos[0].titulo, avisos[0].cuerpo).contains('$'));
+
+    // La misma vacante en la alerta del día siguiente ya no sale.
+    let r = correr(&e, &mut falsa(vec![alerta("2", DOS_VACANTES)]), AHORA + 60).unwrap();
+    assert_eq!(r.correos_nuevos, 1);
+    assert_eq!(e.db.ofertas().unwrap().len(), 1);
+
+    let id = lista[0].id;
+    e.db.marcar_oferta_vista(id, true).unwrap();
+    assert!(e.db.ofertas().unwrap().is_empty());
+    e.db.marcar_oferta_vista(id, false).unwrap();
+    assert_eq!(e.db.ofertas().unwrap().len(), 1);
+}
+
+#[test]
+fn buscando_trabajo_las_alertas_se_siguen_ignorando() {
+    let e = entorno();
+    correr(&e, &mut falsa(vec![alerta("1", DOS_VACANTES)]), AHORA).unwrap();
+    assert!(e.db.ofertas().unwrap().is_empty());
+
+    // Al activar el modo se repasan las alertas de los últimos días, sin notificar.
+    tengo_trabajo(&e);
+    correr(&e, &mut falsa(vec![alerta("1", DOS_VACANTES)]), AHORA + 60).unwrap();
+    assert_eq!(e.db.ofertas().unwrap().len(), 1);
+    assert!(
+        e.db.avisos_sin_notificar(NivelAviso::Urgente)
+            .unwrap()
+            .is_empty()
+    );
+}
+
+#[test]
+fn con_trabajo_calla_postulaciones_pero_cierra_en_el_excel() {
+    let e = entorno();
+    tengo_trabajo(&e);
+    let mut fuente = falsa(vec![
+        correo(
+            "1",
+            CT,
+            "Proceso finalizado: Operador de monitoreo (PRISMA)",
+        ),
+        correo("2", CT, "Proceso finalizado: Puesto que no existe (NADIE)"),
+        correo("3", "RH <rh@ejemplo.mx>", "Invitación a entrevista"),
+    ]);
+    let r = correr(&e, &mut fuente, AHORA).unwrap();
+    assert_eq!(r.cambios_excel_aplicados, 1);
+    assert_eq!(fila(&e.excel, 3).estado, "Finalizado");
+    assert_eq!(r.revisar + r.sin_coincidencia, 0);
+    assert!(e.db.eventos_por_revisar().unwrap().is_empty());
+    assert!(e.db.pendientes().unwrap().is_empty());
+    assert!(
+        e.db.avisos_sin_notificar(NivelAviso::Urgente)
+            .unwrap()
+            .is_empty()
+    );
+}
+
+#[test]
+fn con_trabajo_avisa_una_entrevista_que_paga_mas() {
+    let e = entorno();
+    tengo_trabajo(&e);
+    let mut c = correo("1", "RH <rh@ejemplo.mx>", "Invitación a entrevista");
+    c.cuerpo = Some("Hola.\nSueldo: $40,000 mensuales".into());
+    correr(&e, &mut falsa(vec![c]), AHORA).unwrap();
+    assert_eq!(
+        e.db.avisos_sin_notificar(NivelAviso::Urgente)
+            .unwrap()
+            .len(),
+        1
+    );
+}
+
+#[test]
+fn con_trabajo_lo_personal_sigue_igual() {
+    let mut e = entorno();
+    e.reglas = MotorReglas::desde_toml(PAGO).unwrap();
+    tengo_trabajo(&e);
+    let c = correo("1", "Banco <b@ejemplo.mx>", "Estado de cuenta");
+    correr(&e, &mut falsa(vec![c]), AHORA).unwrap();
+    assert_eq!(e.db.pendientes().unwrap().len(), 1);
 }

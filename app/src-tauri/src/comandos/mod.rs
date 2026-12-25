@@ -5,6 +5,7 @@
 pub mod ajustes;
 pub mod calendario;
 pub mod correo;
+pub mod ofertas;
 pub mod pendientes;
 pub mod personal;
 pub mod postulaciones;
