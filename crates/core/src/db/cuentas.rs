@@ -16,17 +16,22 @@ pub struct Cuenta {
     pub color: String,
     /// false si se quitó: ya no se revisa, pero sus correos se quedan.
     pub activa: bool,
+    /// Lugar entre las sesiones de Google del navegador (0 = la primera); sin él, se pregunta.
+    pub posicion: Option<i64>,
 }
 
 impl Db {
     pub fn cuentas(&self) -> Resultado<Vec<Cuenta>> {
-        self.leer_cuentas("SELECT id, nombre, correo, color, activa FROM cuentas ORDER BY id")
+        self.leer_cuentas(
+            "SELECT id, nombre, correo, color, activa, posicion FROM cuentas ORDER BY id",
+        )
     }
 
     /// Cuentas que se revisan en cada corrida.
     pub fn cuentas_activas(&self) -> Resultado<Vec<Cuenta>> {
         self.leer_cuentas(
-            "SELECT id, nombre, correo, color, activa FROM cuentas WHERE activa = 1 ORDER BY id",
+            "SELECT id, nombre, correo, color, activa, posicion FROM cuentas
+             WHERE activa = 1 ORDER BY id",
         )
     }
 
@@ -39,6 +44,7 @@ impl Db {
                 correo: f.get(2)?,
                 color: f.get(3)?,
                 activa: f.get(4)?,
+                posicion: f.get(5)?,
             })
         })?;
         Ok(filas.collect::<Result<_, _>>()?)
@@ -76,6 +82,22 @@ impl Db {
         )
     }
 
+    /// En qué lugar está la cuenta en el navegador, para abrir sus correos sin el selector.
+    pub fn fijar_posicion_gmail(&self, correo: &str, posicion: Option<i64>) -> Resultado<()> {
+        // Google admite hasta 10 sesiones a la vez.
+        if let Some(p) = posicion.filter(|p| !(0..10).contains(p)) {
+            return Err(Error::NoExiste(format!("la posición {p}")));
+        }
+        let n = self.conn.execute(
+            "UPDATE cuentas SET posicion = ?2 WHERE correo = ?1",
+            params![correo, posicion],
+        )?;
+        if n == 0 {
+            return Err(Error::NoExiste(format!("la cuenta {correo}")));
+        }
+        Ok(())
+    }
+
     fn cambiar_cuenta(&self, sql: &str, correo: &str, valor: &str) -> Resultado<()> {
         // La consulta de quitar no usa ?2; rusqlite exige que cada parámetro aparezca.
         let n = if sql.contains("?2") {
@@ -103,9 +125,10 @@ impl Db {
     pub fn copiar_cuentas(&self, cuentas: &[Cuenta]) -> Resultado<()> {
         for c in cuentas {
             self.conn.execute(
-                "INSERT INTO cuentas (nombre, correo, color, activa) VALUES (?1, ?2, ?3, ?4)
-                 ON CONFLICT(correo) DO UPDATE SET nombre = ?1, color = ?3, activa = ?4",
-                params![c.nombre, c.correo, c.color, c.activa],
+                "INSERT INTO cuentas (nombre, correo, color, activa, posicion) VALUES (?1, ?2, ?3, ?4, ?5)
+                 ON CONFLICT(correo) DO UPDATE
+                    SET nombre = ?1, color = ?3, activa = ?4, posicion = ?5",
+                params![c.nombre, c.correo, c.color, c.activa, c.posicion],
             )?;
         }
         Ok(())

@@ -42,6 +42,7 @@ export const guardarAjustes = de("guardarAjustes");
 export const revisarAhora = de("revisarAhora");
 export const conectarCuenta = de("conectarCuenta");
 export const quitarCuenta = de("quitarCuenta");
+export const posicionGmail = de("posicionGmail");
 export const abrirExcel = de("abrirExcel");
 export const correos = de("correos");
 export const atenderCorreo = de("atenderCorreo");

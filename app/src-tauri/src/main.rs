@@ -92,6 +92,7 @@ fn main() {
             ajustes::revisar_ahora,
             ajustes::conectar_cuenta,
             ajustes::quitar_cuenta,
+            ajustes::posicion_gmail,
             ajustes::abrir_excel,
         ])
         .build(tauri::generate_context!())

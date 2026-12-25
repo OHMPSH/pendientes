@@ -148,6 +148,11 @@ export async function conectarCuenta(): Promise<void> {
   await new Promise((r) => setTimeout(r, 600));
 }
 
+export async function posicionGmail(correo: string, posicion: number | null): Promise<void> {
+  const c = ej.ajustes.cuentas.find((x) => x.correo === correo);
+  if (c) c.posicion = posicion;
+}
+
 export async function quitarCuenta(correo: string): Promise<void> {
   ej.ajustes.cuentas = ej.ajustes.cuentas.filter((c) => c.correo !== correo);
 }

@@ -138,6 +138,8 @@ export interface Cuenta {
   sesion: boolean;
   /** La cuenta de postulaciones y Excel; no se quita desde la app. */
   trabajo: boolean;
+  /** Lugar entre las sesiones de Google del navegador (0 = la primera); null: preguntar. */
+  posicion: number | null;
 }
 
 export type Categoria = "pago" | "paquete" | "cita" | "seguridad" | "postulacion";

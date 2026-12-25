@@ -43,6 +43,7 @@ const MIGRACIONES: &[&str] = &[
     include_str!("sql/005_cuentas_activas.sql"),
     include_str!("sql/006_calendarios.sql"),
     include_str!("sql/007_presupuesto.sql"),
+    include_str!("sql/008_posicion_gmail.sql"),
 ];
 
 pub struct Db {

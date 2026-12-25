@@ -230,6 +230,8 @@ pub struct Cuenta {
     pub sesion: bool,
     /// Es la cuenta de `[google].correo` (postulaciones y Excel).
     pub trabajo: bool,
+    /// Lugar entre las sesiones de Google del navegador (0 = la primera).
+    pub posicion: Option<i64>,
 }
 
 impl Cuenta {
@@ -241,6 +243,7 @@ impl Cuenta {
             correo: c.correo,
             color: c.color,
             sesion,
+            posicion: c.posicion,
         }
     }
 }
@@ -484,10 +487,12 @@ mod pruebas {
             correo: "a@x.com".into(),
             color: String::new(),
             activa: true,
+            posicion: Some(1),
         };
         let dto = Cuenta::de(c, "A@x.com", false);
         assert!(dto.trabajo);
         assert!(!dto.sesion);
+        assert_eq!(dto.posicion, Some(1));
     }
 
     #[test]

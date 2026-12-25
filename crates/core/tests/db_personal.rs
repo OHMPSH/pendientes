@@ -57,7 +57,7 @@ fn migra_bases_v2_a_v3() {
         .unwrap();
     }
     let db = Db::abrir(&ruta).unwrap();
-    assert_eq!(db.version().unwrap(), 7);
+    assert_eq!(db.version().unwrap(), 8);
     let p = db.pendientes().unwrap();
     assert_eq!(p.len(), 1);
     // Los pendientes viejos del motor son de postulaciones: van a Trabajo.
@@ -472,4 +472,36 @@ fn enlace_de_gmail_en_la_cuenta_correcta() {
         .unwrap();
     assert!(db.enlace_gmail(raro).is_err());
     assert!(matches!(db.enlace_gmail(999), Err(Error::NoExiste(_))));
+}
+
+#[test]
+fn enlace_de_gmail_directo_por_posicion() {
+    let db = Db::en_memoria().unwrap();
+    db.asegurar_cuenta("Trabajo", "trabajo@ejemplo.mx", "#fff")
+        .unwrap();
+    let ev = db
+        .insertar_evento(&evento("18f3a0bc12", "Hola"), AHORA)
+        .unwrap();
+    // La posición empieza en 0, como en la dirección de Gmail.
+    db.fijar_posicion_gmail("trabajo@ejemplo.mx", Some(1))
+        .unwrap();
+    assert_eq!(
+        db.enlace_gmail(ev).unwrap(),
+        "https://mail.google.com/mail/u/1/#all/18f3a0bc12"
+    );
+    // Al reprocesar se copia con la cuenta.
+    let nueva = Db::en_memoria().unwrap();
+    nueva.copiar_cuentas(&db.cuentas().unwrap()).unwrap();
+    assert_eq!(nueva.cuentas().unwrap()[0].posicion, Some(1));
+    // Sin posición vuelve al selector de cuentas.
+    db.fijar_posicion_gmail("trabajo@ejemplo.mx", None).unwrap();
+    assert!(db.enlace_gmail(ev).unwrap().contains("AccountChooser"));
+    assert!(
+        db.fijar_posicion_gmail("trabajo@ejemplo.mx", Some(10))
+            .is_err()
+    );
+    assert!(matches!(
+        db.fijar_posicion_gmail("otra@ejemplo.mx", Some(1)),
+        Err(Error::NoExiste(_))
+    ));
 }

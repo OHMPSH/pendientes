@@ -2,6 +2,7 @@
   import Encabezado from "../componentes/Encabezado.svelte";
   import Boton from "../componentes/Boton.svelte";
   import CalendariosAjustes from "../componentes/CalendariosAjustes.svelte";
+  import EnlacesAjustes from "../componentes/EnlacesAjustes.svelte";
   import ClaudeAjustes from "../componentes/ClaudeAjustes.svelte";
   import Interruptor from "../componentes/Interruptor.svelte";
   import Cargando from "../componentes/Cargando.svelte";
@@ -109,6 +110,8 @@
       </div>
       <p class="mensaje" role="status">{mensajeCuenta}</p>
     </section>
+
+    <EnlacesAjustes cuentas={a.cuentas} />
 
     <!-- Al conectar o quitar una cuenta cambian sus calendarios: se vuelve a leer la lista. -->
     {#key a.cuentas}<CalendariosAjustes />{/key}

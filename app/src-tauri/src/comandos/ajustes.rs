@@ -149,6 +149,16 @@ pub fn quitar_cuenta(st: State<'_, Estado>, correo: String) -> Result<(), String
     })
 }
 
+/// Lugar de la cuenta en el navegador, para abrir sus correos sin elegirla cada vez.
+#[tauri::command(async)]
+pub fn posicion_gmail(
+    st: State<'_, Estado>,
+    correo: String,
+    posicion: Option<i64>,
+) -> Result<(), String> {
+    st.con(|d| d.db.fijar_posicion_gmail(&correo, posicion))
+}
+
 #[tauri::command(async)]
 pub fn abrir_excel(app: AppHandle, st: State<'_, Estado>) -> Result<(), String> {
     let ruta = st.con(|d| Ok(d.cfg.excel.ruta.clone()))?;

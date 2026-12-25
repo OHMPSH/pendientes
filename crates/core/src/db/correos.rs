@@ -90,20 +90,26 @@ impl Db {
     /// Dirección del correo en Gmail, en la cuenta a la que llegó.
     /// Los de antes de tener varias cuentas no la guardaron: son de la primera, la de trabajo.
     pub fn enlace_gmail(&self, id: i64) -> Resultado<String> {
-        let (gmail_id, cuenta): (String, Option<String>) = self
+        let (gmail_id, cuenta, posicion): (String, Option<String>, Option<i64>) = self
             .conn
             .query_row(
-                "SELECT e.gmail_id, c.correo FROM eventos_correo e
+                "SELECT e.gmail_id, c.correo, c.posicion FROM eventos_correo e
                  LEFT JOIN cuentas c
                    ON c.id = COALESCE(e.cuenta_id, (SELECT MIN(id) FROM cuentas))
                  WHERE e.id = ?1",
                 [id],
-                |f| Ok((f.get(0)?, f.get(1)?)),
+                |f| Ok((f.get(0)?, f.get(1)?, f.get(2)?)),
             )
             .optional()?
             .ok_or_else(|| Error::NoExiste(format!("no existe el correo #{id}")))?;
         if gmail_id.is_empty() || !gmail_id.bytes().all(|b| b.is_ascii_alphanumeric()) {
             return Err(Error::Google("ese correo no tiene enlace".into()));
+        }
+        // Con la posición elegida en Ajustes entra directo, sin selector.
+        if let Some(p) = posicion {
+            return Ok(format!(
+                "https://mail.google.com/mail/u/{p}/#all/{gmail_id}"
+            ));
         }
         let correo = format!("https://mail.google.com/mail/#all/{gmail_id}");
         // Pasa por el selector de cuentas: si el navegador no tiene esa sesión, la pide. Con

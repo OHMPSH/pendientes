@@ -203,9 +203,9 @@ export const revisiones: Revision[] = CORREOS.map(([remitente, asunto, estado, m
 export const ajustes: Ajustes = {
   horaResumen: "07:30",
   cuentas: [
-    { id: 1, nombre: "Trabajo", correo: "tu.trabajo@ejemplo.mx", color: "#b7a6d9", sesion: true, trabajo: true },
-    { id: 2, nombre: "Personal", correo: "tu.personal@ejemplo.mx", color: "#c9a9b4", sesion: true, trabajo: false },
-    { id: 3, nombre: "Compras", correo: "tus.compras@ejemplo.mx", color: "#9fb4c7", sesion: false, trabajo: false },
+    { id: 1, nombre: "Trabajo", correo: "tu.trabajo@ejemplo.mx", color: "#b7a6d9", sesion: true, trabajo: true, posicion: 1 },
+    { id: 2, nombre: "Personal", correo: "tu.personal@ejemplo.mx", color: "#c9a9b4", sesion: true, trabajo: false, posicion: null },
+    { id: 3, nombre: "Compras", correo: "tus.compras@ejemplo.mx", color: "#9fb4c7", sesion: false, trabajo: false, posicion: null },
   ],
   rutaExcel: "C:\\Users\\…\\AppData\\Local\\Pendientes\\Vacantes.xlsx",
   ntfyTema: "pendientes-••••••••",

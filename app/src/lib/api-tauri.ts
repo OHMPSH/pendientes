@@ -41,6 +41,8 @@ export const guardarAjustes = (a: Ajustes) => invoke<void>("guardar_ajustes", { 
 export const revisarAhora = () => invoke<void>("revisar_ahora");
 export const conectarCuenta = () => invoke<void>("conectar_cuenta");
 export const quitarCuenta = (correo: string) => invoke<void>("quitar_cuenta", { correo });
+export const posicionGmail = (correo: string, posicion: number | null) =>
+  invoke<void>("posicion_gmail", { correo, posicion });
 export const abrirExcel = () => invoke<void>("abrir_excel");
 export const correos = () => invoke<Correo[]>("correos");
 export const atenderCorreo = (id: number, atendido = true) => invoke<void>("atender_correo", { id, atendido });
