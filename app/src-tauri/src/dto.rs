@@ -473,6 +473,8 @@ pub struct Ajustes {
 pub struct EstadoApp {
     pub listo: bool,
     pub error: Option<String>,
+    /// Es la app de prueba, con datos copiados.
+    pub prueba: bool,
 }
 
 #[cfg(test)]

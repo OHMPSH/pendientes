@@ -174,8 +174,19 @@ impl Config {
     }
 }
 
+/// Carpeta única de la app de prueba (`probar.ps1`): configuración, base y Excel copiados,
+/// para probar sin tocar los datos de verdad.
+pub fn carpeta_de_prueba() -> Option<PathBuf> {
+    std::env::var_os("PENDIENTES_PRUEBA")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+}
+
 /// %APPDATA%\Pendientes (Windows) o ~/.config/pendientes (Linux).
 pub fn carpeta_config() -> PathBuf {
+    if let Some(prueba) = carpeta_de_prueba() {
+        return prueba;
+    }
     directories::ProjectDirs::from("", "", "Pendientes")
         .map(|d| sin_subcarpeta(d.config_dir()))
         .unwrap_or_else(|| PathBuf::from("."))
@@ -183,6 +194,9 @@ pub fn carpeta_config() -> PathBuf {
 
 /// %LOCALAPPDATA%\Pendientes (Windows) o ~/.local/share/pendientes (Linux).
 pub fn carpeta_datos() -> PathBuf {
+    if let Some(prueba) = carpeta_de_prueba() {
+        return prueba;
+    }
     directories::ProjectDirs::from("", "", "Pendientes")
         .map(|d| sin_subcarpeta(d.data_local_dir()))
         .unwrap_or_else(|| PathBuf::from("."))

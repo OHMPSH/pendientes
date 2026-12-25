@@ -115,6 +115,8 @@ export interface Ajustes {
 export interface EstadoApp {
   listo: boolean;
   error: string | null;
+  /** App de prueba, con datos copiados. */
+  prueba: boolean;
 }
 
 export interface ResultadoAsignar {

@@ -10,7 +10,7 @@ use pendientes_core::emparejar::sugerencias;
 use pendientes_core::excel::leer_hoja;
 use pendientes_core::modelo::{Estado, Plataforma};
 use pendientes_core::reglas::MotorReglas;
-use pendientes_core::revision::{asignar, descartar, lista, recuperar};
+use pendientes_core::revision::{asignar, descartar, descartar_todos, lista, recuperar};
 
 const AHORA: i64 = 1_797_000_000;
 
@@ -265,5 +265,26 @@ fn recuperar_devuelve_el_descartado_con_su_motivo() {
         recuperar(&e.db, id, motivo).unwrap();
         assert_eq!(e.db.evento(id).unwrap().unwrap().resultado, motivo);
     }
+    assert_eq!(lista(&e.db, &e.reglas).unwrap().len(), 2);
+}
+
+#[test]
+fn descartar_todos_solo_cierra_los_que_se_vieron() {
+    let e = entorno();
+    let alta = |clave: &str| evento(&e.db, "occ-terminado", clave, "", "revisar");
+    let (a, b) = (alta("Uno"), alta("Dos"));
+    let ya = alta("Tres");
+    descartar(&e.db, ya).unwrap();
+    // Llegó mientras la lista estaba abierta: se queda por revisar.
+    let nuevo = alta("Cuatro");
+    assert_eq!(
+        descartar_todos(&e.db, &[a, b, ya, 999]).unwrap(),
+        vec![a, b]
+    );
+    let quedan = lista(&e.db, &e.reglas).unwrap();
+    assert_eq!(quedan.len(), 1);
+    assert_eq!(quedan[0].0.id, nuevo);
+    // Se puede deshacer uno por uno.
+    recuperar(&e.db, a, "revisar").unwrap();
     assert_eq!(lista(&e.db, &e.reglas).unwrap().len(), 2);
 }

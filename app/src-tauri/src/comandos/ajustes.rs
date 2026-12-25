@@ -6,6 +6,7 @@ use tauri::{AppHandle, State};
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_opener::OpenerExt;
 
+use pendientes_core::config::carpeta_de_prueba;
 use pendientes_core::secretos;
 
 use crate::dto::{Ajustes, Cuenta};
@@ -76,7 +77,7 @@ pub fn guardar_ajustes(
     // Arranque con Windows: el plugin escribe o borra la entrada de inicio del usuario.
     // Solo se toca si cambia: borrar una entrada que no existe da error en Windows.
     let inicio = app.autolaunch();
-    if inicio.is_enabled().unwrap_or(false) != a.arranque_windows {
+    if carpeta_de_prueba().is_none() && inicio.is_enabled().unwrap_or(false) != a.arranque_windows {
         let cambio = if a.arranque_windows {
             inicio.enable()
         } else {
@@ -91,6 +92,14 @@ pub fn guardar_ajustes(
     // El hilo de la apertura programada recalcula con la hora nueva.
     despertador.avisar();
     Ok(())
+}
+
+/// Las sesiones de Google se comparten con la app instalada: la de prueba no las cambia.
+fn sin_tocar_sesiones() -> Result<(), String> {
+    match carpeta_de_prueba() {
+        Some(_) => Err("En la app de prueba no se conectan ni se quitan cuentas.".into()),
+        None => Ok(()),
+    }
 }
 
 /// `motor.exe <arg>` junto a la app, sin ventana de consola.
@@ -124,6 +133,7 @@ pub fn revisar_ahora() -> Result<(), String> {
 /// a los 5 minutos si no terminas; la espera va en un hilo aparte para no bloquear la app.
 #[tauri::command]
 pub async fn conectar_cuenta() -> Result<(), String> {
+    sin_tocar_sesiones()?;
     let mut cmd = motor("login")?;
     let estado = tauri::async_runtime::spawn_blocking(move || cmd.status())
         .await
@@ -139,6 +149,7 @@ pub async fn conectar_cuenta() -> Result<(), String> {
 /// Borra la sesión de una cuenta personal y deja de revisarla; sus correos se quedan.
 #[tauri::command(async)]
 pub fn quitar_cuenta(st: State<'_, Estado>, correo: String) -> Result<(), String> {
+    sin_tocar_sesiones()?;
     let trabajo = st.con(|d| Ok(d.cfg.google.correo.clone()))?;
     if correo.eq_ignore_ascii_case(&trabajo) {
         return Err("La cuenta de trabajo se quita con motor logout.".into());

@@ -31,6 +31,8 @@ Centro personal de seguimiento de postulaciones. Motor en Rust; app Tauri en la 
 - `cargo test` — todas las pruebas.
 - `cargo build --release -p motor` — binario `target/release/motor.exe`.
 - `despliegue/windows/crear-instalador.ps1` — instalador (app + motor) en `target/release/bundle/nsis/`.
+- `despliegue/windows/probar.ps1` — app de prueba sin instalar, con copia de los datos en `target/prueba`
+  (`PENDIENTES_PRUEBA`); se actualiza sola. Cada cambio se prueba ahí antes de generar instalador.
 - `motor login [--nombre X]` · `motor cuentas` · `motor logout [correo]` · `motor sin-regla [días]`
   · `motor run` · `motor estado` · `motor excel` · `motor reprocesar` · `motor revisar`
   · `motor asignar <#> <fila>` · `motor descartar <#>` · `motor probar-aviso` · `motor mcp`.

@@ -86,6 +86,12 @@ pub fn descartar(st: State<'_, Estado>, evento: i64) -> Result<(), String> {
     st.con(|d| revision::descartar(&d.db, evento))
 }
 
+/// Vacía la lista de una vez; devuelve los que cambió, para «Deshacer».
+#[tauri::command(async)]
+pub fn descartar_todos(st: State<'_, Estado>, eventos: Vec<i64>) -> Result<Vec<i64>, String> {
+    st.con(|d| revision::descartar_todos(&d.db, &eventos))
+}
+
 #[tauri::command(async)]
 pub fn recuperar(st: State<'_, Estado>, evento: i64, motivo: String) -> Result<(), String> {
     st.con(|d| revision::recuperar(&d.db, evento, &motivo))

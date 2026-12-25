@@ -2,11 +2,14 @@
   import { untrack } from "svelte";
   import { flip } from "svelte/animate";
   import { fade } from "svelte/transition";
+  import Boton from "../componentes/Boton.svelte";
   import Encabezado from "../componentes/Encabezado.svelte";
   import TarjetaRevision from "../componentes/TarjetaRevision.svelte";
   import Cargando from "../componentes/Cargando.svelte";
   import * as api from "../lib/api";
   import { mostrarAviso } from "../lib/avisos.svelte";
+  import { confirmar } from "../lib/confirmar.svelte";
+  import { cuantos } from "../lib/texto";
   import { cambios, Carga } from "../lib/carga.svelte";
   import type { Revision } from "../lib/tipos";
 
@@ -48,6 +51,42 @@
     });
   }
 
+  // «Completado» aquí es lo mismo que descartar: sale de la lista sin tocar el Excel.
+  let completando = $state(false);
+  async function completarTodo() {
+    const vistos = [...lista];
+    const cierres = vistos.filter((r) => r.estado === "Finalizado" || r.estado === "Rechazado").length;
+    const si = await confirmar({
+      titulo: "¿Marcar todo como completado?",
+      texto:
+        `Se ${vistos.length === 1 ? "quitará 1 correo" : `quitarán ${vistos.length} correos`} de esta lista. Tu Excel no cambia.` +
+        (cierres ? ` ${cuantos(cierres, "avisa", "avisan")} de una postulación cerrada: si quieres anotarlo en tu Excel, asigna esos correos antes.` : ""),
+      boton: "Marcar todo",
+    });
+    if (!si) return;
+    completando = true;
+    try {
+      const hechos = new Set(await api.descartarTodos(vistos.map((r) => r.id)));
+      lista = lista.filter((r) => !hechos.has(r.id));
+      alCambiar();
+      mostrarAviso(`${cuantos(hechos.size, "correo completado", "correos completados")}.`, {
+        texto: "Deshacer",
+        hacer: async () => {
+          try {
+            for (const r of vistos) if (hechos.has(r.id)) await api.recuperar(r.id, r.motivo);
+          } finally {
+            cambios.revisiones += 1;
+            alCambiar();
+          }
+        },
+      });
+    } catch {
+      // El error ya se muestra en la franja de aviso.
+    } finally {
+      completando = false;
+    }
+  }
+
   function quitar(r: Revision) {
     lista = lista.filter((x) => x.id !== r.id);
     alCambiar();
@@ -58,7 +97,13 @@
   <Encabezado
     titulo="Por revisar"
     subtitulo="Correos de postulaciones que no pude ligar solos a una vacante. Elige la fila correcta o descártalos."
-  />
+  >
+    {#snippet acciones()}
+      {#if lista.length}
+        <Boton icono="check" deshabilitado={completando} onclick={completarTodo}>Marcar todo como completado</Boton>
+      {/if}
+    {/snippet}
+  </Encabezado>
 
   <Cargando {carga} filas={3} alto={210}>
   {#if lista.length === 0}

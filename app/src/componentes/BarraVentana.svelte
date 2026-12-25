@@ -4,6 +4,7 @@
 
   /** Franja superior: sustituye la barra de título de Windows. Se arrastra y lleva los
       botones de la ventana. Fuera de Tauri solo se dibuja, para revisar el diseño. */
+  let { prueba = false }: { prueba?: boolean } = $props();
   let ventana: Window | null = null;
   let maximizada = $state(false);
 
@@ -30,6 +31,7 @@
 
 <!-- Como en Windows, los botones no entran en el orden del tabulador: con teclado se usa Alt+F4 o Win+flechas. -->
 <div class="franja" data-tauri-drag-region>
+  {#if prueba}<span class="prueba" data-tauri-drag-region>App de prueba: usa una copia de tus datos</span>{/if}
   <button tabindex="-1" aria-label="Minimizar" title="Minimizar" onclick={() => ventana?.minimize()}>
     <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M0 5.5h10" /></svg>
   </button>
@@ -54,6 +56,13 @@
 </div>
 
 <style>
+  .prueba {
+    align-self: center;
+    margin-right: auto;
+    padding-left: var(--esp-6);
+    color: var(--acento);
+    font-size: var(--t-s);
+  }
   .franja {
     display: flex;
     flex: none;

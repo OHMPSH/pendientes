@@ -34,7 +34,7 @@ const hoy = () => diaLocal();
 
 /** En el navegador siempre hay datos. */
 export async function estadoApp(): Promise<EstadoApp> {
-  return { listo: true, error: null };
+  return { listo: true, error: null, prueba: false };
 }
 
 export async function vacantes(): Promise<Vacante[]> {
@@ -87,6 +87,12 @@ export async function asignar(evento: number, fila: number): Promise<ResultadoAs
 export async function descartar(evento: number): Promise<void> {
   const i = ej.revisiones.findIndex((r) => r.id === evento);
   if (i >= 0) descartadas.push({ i, r: ej.revisiones.splice(i, 1)[0] });
+}
+
+export async function descartarTodos(eventos: number[]): Promise<number[]> {
+  const estan = eventos.filter((id) => ej.revisiones.some((r) => r.id === id));
+  for (const id of estan) await descartar(id);
+  return estan;
 }
 
 const descartadas: { i: number; r: Revision }[] = [];

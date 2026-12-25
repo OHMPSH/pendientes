@@ -1,6 +1,7 @@
 //! La ventana principal se crea al abrir y se destruye al cerrar: con la ventana
 //! cerrada solo queda el proceso de la bandeja, sin webview en memoria.
 
+use pendientes_core::config::carpeta_de_prueba;
 use pendientes_core::{resumen_dia, tiempo};
 use tauri::window::Color;
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
@@ -25,7 +26,11 @@ pub fn mostrar(app: &AppHandle) {
         return;
     }
     let creada = WebviewWindowBuilder::new(app, ETIQUETA, WebviewUrl::App("index.html".into()))
-        .title("Pendientes")
+        .title(if carpeta_de_prueba().is_some() {
+            "Pendientes de prueba"
+        } else {
+            "Pendientes"
+        })
         .inner_size(1280.0, 820.0)
         .min_inner_size(900.0, 600.0)
         .center()

@@ -28,6 +28,7 @@ pub fn estado_app(st: State<'_, Estado>) -> EstadoApp {
     EstadoApp {
         listo: error.is_none(),
         error,
+        prueba: pendientes_core::config::carpeta_de_prueba().is_some(),
     }
 }
 

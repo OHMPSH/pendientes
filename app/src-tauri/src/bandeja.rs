@@ -1,5 +1,6 @@
 //! Icono de la bandeja: clic para abrir, menú con Abrir, Revisar ahora y Salir.
 
+use pendientes_core::config::carpeta_de_prueba;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{App, AppHandle};
@@ -22,7 +23,11 @@ pub fn crear(app: &App) -> tauri::Result<()> {
     )?;
 
     let mut icono = TrayIconBuilder::with_id("bandeja")
-        .tooltip("Pendientes")
+        .tooltip(if carpeta_de_prueba().is_some() {
+            "Pendientes de prueba"
+        } else {
+            "Pendientes"
+        })
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app: &AppHandle, ev| match ev.id().as_ref() {

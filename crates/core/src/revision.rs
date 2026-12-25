@@ -123,6 +123,12 @@ pub fn descartar(db: &Db, evento_id: i64) -> Resultado<()> {
     db.cerrar_revision(evento_id, "descartado", None)
 }
 
+/// Descarta los correos indicados que sigan por revisar; no toca el Excel. Devuelve cuáles
+/// cambió, para poder deshacerlo.
+pub fn descartar_todos(db: &Db, eventos: &[i64]) -> Resultado<Vec<i64>> {
+    db.descartar_revisiones(eventos)
+}
+
 /// Deshace un descarte: el correo vuelve a la lista con el motivo que tenía
 /// (`revisar` o `sin_coincidencia`).
 pub fn recuperar(db: &Db, evento_id: i64, motivo: &str) -> Resultado<()> {

@@ -15,6 +15,7 @@ mod ventana;
 use comandos::{
     ajustes, calendario, correo, pendientes, personal, postulaciones, presupuesto, resumen,
 };
+use pendientes_core::config::carpeta_de_prueba;
 use tauri::{Manager, RunEvent};
 use tauri_plugin_autostart::MacosLauncher;
 
@@ -35,7 +36,10 @@ fn main() {
         .manage(estado::Estado::iniciar())
         .setup(|app| {
             bandeja::crear(app)?;
-            arranque::reponer(app.handle());
+            // La app de prueba no se registra para arrancar con Windows.
+            if carpeta_de_prueba().is_none() {
+                arranque::reponer(app.handle());
+            }
             app.manage(programada::iniciar(app.handle().clone()));
             if !std::env::args().any(|a| a == ARG_BANDEJA) {
                 ventana::mostrar(app.handle());
@@ -52,6 +56,7 @@ fn main() {
             postulaciones::por_revisar,
             postulaciones::asignar,
             postulaciones::descartar,
+            postulaciones::descartar_todos,
             postulaciones::recuperar,
             pendientes::pendientes,
             pendientes::guardar_pendiente,

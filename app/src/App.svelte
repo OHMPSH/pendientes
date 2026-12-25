@@ -43,7 +43,8 @@
 
   // Sin config.toml o sin base no se piden datos: Hoy explica qué falta.
   let listo = $state(false);
-  api.estadoApp().then((e) => (listo = e.listo));
+  let prueba = $state(false);
+  api.estadoApp().then((e) => ({ listo, prueba } = e));
 
   async function actualizar() {
     if (!listo) return;
@@ -86,7 +87,7 @@
     <BarraModulo {def} vistas={listaVistas} actual={vistas[actual]} contadores={deVistas} elegir={(v) => (vistas[actual] = v)} />
   {/if}
   <main>
-    <BarraVentana />
+    <BarraVentana {prueba} />
     {#if listaVistas.length}
       <Pestanas vistas={listaVistas} actual={vistas[actual]} elegir={(v) => (vistas[actual] = v)} />
     {/if}

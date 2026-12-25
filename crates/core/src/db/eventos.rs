@@ -168,6 +168,25 @@ impl Db {
         self.actualizar_evento(evento_id, resultado, vacante_id)
     }
 
+    /// Descarta de una vez los que sigan por revisar y devuelve cuáles fueron.
+    pub fn descartar_revisiones(&self, ids: &[i64]) -> Resultado<Vec<i64>> {
+        let tx = self.conn.unchecked_transaction()?;
+        let mut cerrados = Vec::new();
+        {
+            let mut st = tx.prepare(
+                "UPDATE eventos_correo SET resultado = 'descartado', vacante_id = NULL
+                 WHERE id = ?1 AND resultado IN ('revisar', 'sin_coincidencia')",
+            )?;
+            for id in ids {
+                if st.execute([id])? > 0 {
+                    cerrados.push(*id);
+                }
+            }
+        }
+        tx.commit()?;
+        Ok(cerrados)
+    }
+
     /// Cuántos eventos hay por resultado (para `motor estado`).
     pub fn conteo_eventos(&self) -> Resultado<Vec<(String, i64)>> {
         let mut st = self.conn.prepare(

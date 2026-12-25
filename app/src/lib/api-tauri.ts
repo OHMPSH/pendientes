@@ -34,6 +34,7 @@ export const eliminarPendiente = (id: number) => invoke<void>("eliminar_pendient
 export const porRevisar = () => invoke<Revision[]>("por_revisar");
 export const asignar = (evento: number, fila: number) => invoke<ResultadoAsignar>("asignar", { evento, fila });
 export const descartar = (evento: number) => invoke<void>("descartar", { evento });
+export const descartarTodos = (eventos: number[]) => invoke<number[]>("descartar_todos", { eventos });
 export const recuperar = (evento: number, motivo: Revision["motivo"]) => invoke<void>("recuperar", { evento, motivo });
 export const resumen = () => invoke<Resumen>("resumen");
 export const ajustes = () => invoke<Ajustes>("ajustes");

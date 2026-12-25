@@ -35,6 +35,7 @@ export const eliminarPendiente = de("eliminarPendiente");
 export const porRevisar = de("porRevisar");
 export const asignar = de("asignar");
 export const descartar = de("descartar");
+export const descartarTodos = de("descartarTodos");
 export const recuperar = de("recuperar");
 export const resumen = de("resumen");
 export const ajustes = de("ajustes");
