@@ -14,12 +14,15 @@ use crate::config::Config;
 use crate::corrida::ResumenCorrida;
 use crate::db::{BITACORA, Cambio, Db};
 use crate::error::{Error, Resultado};
+use crate::tiempo::iso;
 
 const AJUSTE: &str = "respaldo_laptop";
 const SOLA: &str = "trabajo_sola";
 const ACCESOS: &str = "accesos_por_mandar";
 const SIN_JUNTAR: &str = "sin_juntar";
 const INTENTOS: usize = 4;
+/// La Raspberry revisa cada hora; con más de esto, algo la detuvo.
+const ATRASO: i64 = 90 * 60;
 
 #[derive(Debug, Serialize, Deserialize)]
 struct Entrada {
@@ -137,6 +140,9 @@ pub fn juntar(db: &mut Db, enviar: impl Fn(&[Cambio]) -> Resultado<Vec<u8>>) -> 
     let bitacora: Vec<Entrada> = lista(db, BITACORA)?;
     // Su base de ahora: la de la laptop trae lo que hizo su propio motor.
     let mut suya = Db::en_memoria()?;
+    if let Some(marca) = db.meta_leer(super::BASE)? {
+        suya.meta_escribir(super::BASE, &marca)?;
+    }
     super::recibir(&mut suya, &enviar(&[])?)?;
     let mut fuera = Vec::new();
     if let Some(ultima) = bitacora.last() {
@@ -174,6 +180,15 @@ pub fn empezar_sola(db: &Db) -> Resultado<()> {
     db.meta_escribir(SOLA, "1")
 }
 
+/// La Raspberry lleva rato sin revisar, según la copia: se le pide que lo haga. Así también
+/// funciona si estuvo apagada o si sus relojes están detenidos.
+fn atrasada(db: &Db, ahora: i64) -> Resultado<bool> {
+    let limite = iso(ahora - ATRASO);
+    Ok(db
+        .ultima_ejecucion()?
+        .is_none_or(|(inicio, ..)| inicio < limite))
+}
+
 /// Lo que hace la laptop cada hora: se junta con la Raspberry y pone al día el Excel. Con
 /// `ahora_mismo` le pide además una revisión del correo. `None` si no contestó y toca que
 /// trabaje la laptop.
@@ -196,7 +211,7 @@ pub fn revisar(
             r.mandar_accesos(&activas)?;
             db.meta_escribir(ACCESOS, "0")?;
         }
-        if sola || ahora_mismo {
+        if sola || ahora_mismo || atrasada(&db, ahora)? {
             // Que falle su revisión (por ejemplo, sin internet) no impide juntarse.
             match r.servicio("run") {
                 Err(Error::SinRaspberry) => return Err(Error::SinRaspberry),

@@ -342,3 +342,64 @@ fn un_cierre_repetido_no_toca_el_excel() {
         assert!(f.notas.contains("25 dic"));
     }
 }
+
+/// Una tarjeta nueva trae una base vacía: nunca reemplaza a la copia de la laptop.
+#[test]
+fn otra_base_no_pisa_la_copia() {
+    let mut laptop = Db::en_memoria().unwrap();
+    laptop.guardar_pendiente(&pendiente("Mío"), AHORA).unwrap();
+    laptop.meta_escribir("base_principal", "a").unwrap();
+    let suya = laptop.clon().unwrap();
+    let pi = RefCell::new(Db::en_memoria().unwrap());
+    let r = recibir(&mut laptop, &canal(&pi)(&[]).unwrap());
+    assert!(matches!(r, Err(Error::SinRaspberry)));
+    assert!(sola::juntar(&mut laptop, canal(&pi)).is_err());
+    assert_eq!(titulos(&laptop), ["Mío"]);
+    let pi = RefCell::new(suya);
+    recibir(&mut laptop, &canal(&pi)(&[]).unwrap()).unwrap();
+}
+
+#[test]
+fn la_configuracion_de_la_raspberry_no_lleva_rutas_de_windows() {
+    use pendientes_core::raspberry::estreno::config_para_la_raspberry;
+    let t = config_para_la_raspberry(
+        "[google]\nclient_id='x'\nclient_secret='y'\ncorreo='yo@gmail.com'\n[excel]\nruta='C:\\V.xlsx'\nhoja='Datos'\n\
+         [avisos]\nntfy_tema='t'\n[resumen]\nprograma='C:\\claude.exe'\nmodelo='haiku'\n[rutas]\nrespaldos='C:\\r'\n\
+         [enlaces]\nnavegador='C:\\n.exe'\n[raspberry]\ndestino='pi@x'\n",
+    )
+    .unwrap();
+    assert!(!t.contains("C:"), "{t}");
+    let cfg = Config::desde_toml(&t, std::path::Path::new("/x")).unwrap();
+    assert!(cfg.excel.remoto && cfg.raspberry.is_none());
+    assert_eq!(cfg.avisos.ntfy_tema.as_deref(), Some("t"));
+    assert_eq!(cfg.excel.hoja, "Datos");
+}
+
+/// Con una copia de la base real (`PENDIENTES_COPIA=ruta`): va y viene completa. No muestra datos.
+#[test]
+#[ignore = "necesita PENDIENTES_COPIA"]
+fn una_copia_real_va_y_viene_igual() {
+    let ruta = std::env::var("PENDIENTES_COPIA").unwrap();
+    let mut laptop = Db::abrir(std::path::Path::new(&ruta)).unwrap();
+    let original = laptop.clon().unwrap();
+    let pi = RefCell::new(laptop.clon().unwrap());
+    let ev = laptop.correos().unwrap().first().map(|c| c.id).unwrap();
+    let inicio = std::time::Instant::now();
+    cambiar_con(&mut laptop, canal(&pi), "id", |d| {
+        d.guardar_pendiente(&pendiente("X"), AHORA)
+    })
+    .unwrap();
+    println!(
+        "cambio en {:?}, base de {} KB",
+        inicio.elapsed(),
+        laptop.a_bytes().unwrap().len() / 1024
+    );
+    // Solo la fila nueva y la marca del último cambio.
+    assert_eq!(original.diferencias(&pi.borrow()).unwrap().len(), 2);
+    sola::cambiar(&mut laptop, sin_red, |d| d.atender_correo(ev, true)).unwrap();
+    sola::cambiar(&mut laptop, sin_red, |d| d.pendiente_de_correo(ev, AHORA)).unwrap();
+    sola::juntar(&mut laptop, canal(&pi)).unwrap();
+    assert!(sola::sin_juntar(&laptop).unwrap().is_empty());
+    assert!(laptop.diferencias(&pi.borrow()).unwrap().is_empty());
+    assert!(pi.borrow().correos_con_id(&[ev]).unwrap()[0].atendido);
+}

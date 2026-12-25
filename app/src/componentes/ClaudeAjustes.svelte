@@ -27,7 +27,7 @@
   async function desconectar() {
     try {
       await api.desconectarClaude();
-      mensaje = "Claude ya no recibe tus datos. El resumen se sigue haciendo en tu computadora.";
+      mensaje = "Claude ya no recibe tus datos. El resumen se sigue haciendo por reglas.";
     } catch {
       return;
     }
@@ -43,7 +43,7 @@
         <span class="nombre">{estado === "conectado" ? "Claude redacta tu resumen" : "Que Claude redacte tu resumen"}</span>
         <span class="ayuda">
           {#if estado === "no_instalado"}
-            Primero instala Claude Code en esta computadora.
+            Primero instala Claude Code en la computadora que hace tu resumen.
           {:else}
             Usa el modelo más económico con tu plan de Claude, sin cobro aparte. Le manda tus pendientes, tu agenda, los
             nombres de tus pagos y tus correos de los últimos 2 días. No le manda montos de tu presupuesto ni correos con códigos.

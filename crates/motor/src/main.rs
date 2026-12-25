@@ -11,6 +11,7 @@
 //!   motor redactar  lo mismo, sin mandarlo al celular
 //!   motor intercambiar  recibe cambios de la laptop y contesta con la base (lo usa la laptop)
 //!   motor claude   si Claude tiene sesión aquí (lo usa la laptop)
+//!   motor estrenar-raspberry  copia allá la base, las reglas y los accesos (una sola vez)
 //!   motor exportar-sesiones  accesos de Google para la Raspberry (solo hacia otro programa)
 //!   motor estado   resumen de la última corrida
 //!   motor reprocesar  vuelve a revisar los últimos días con las reglas actuales
@@ -82,6 +83,7 @@ fn main() -> ExitCode {
         Some("sincronizar") => comandos::sincronizar(&config),
         Some("redactar") => comandos::redactar(&config),
         Some("intercambiar") => comandos::intercambiar(&config),
+        Some("estrenar-raspberry") => comandos::estrenar_raspberry(&config),
         Some("claude") => comandos::claude(&config),
         Some("resumen") => comandos::resumen(&config),
         Some("exportar-sesiones") => cuentas::exportar_sesiones(&config),

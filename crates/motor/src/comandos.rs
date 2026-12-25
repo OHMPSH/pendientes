@@ -204,6 +204,19 @@ pub fn claude(config: &Path) -> Resultado<()> {
     Ok(())
 }
 
+/// `motor estrenar-raspberry`: pasa los datos de esta computadora a la de `[raspberry]`.
+pub fn estrenar_raspberry(config: &Path) -> Resultado<()> {
+    let cfg = Config::cargar(config)?;
+    let Some(r) = &cfg.raspberry else {
+        return Err(Error::Raspberry(
+            "falta la sección [raspberry] en config.toml".into(),
+        ));
+    };
+    r.estrenar(config, &cfg)?;
+    registro::info("Base, reglas y accesos copiados a la Raspberry. Sus relojes siguen igual.");
+    Ok(())
+}
+
 /// `motor intercambiar`: aplica los cambios que manda la laptop y le contesta con la base.
 pub fn intercambiar(config: &Path) -> Resultado<()> {
     let cfg = Config::cargar(config)?;

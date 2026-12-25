@@ -138,11 +138,14 @@ pub async fn estado_claude(app: AppHandle) -> Result<&'static str, String> {
     aparte(app, |st| {
         if let Some(r) = raspberry_activa(st)? {
             let activo = st.con(|d| Ok(d.db.ajuste(AJUSTE)?.as_deref() == Some("1")))?;
-            return Ok(match r.claude().map_err(|e| e.to_string())? {
-                None => "no_instalado",
-                Some(true) if activo => "conectado",
-                Some(_) => "desconectado",
-            });
+            match r.claude() {
+                Ok(None) => return Ok("no_instalado"),
+                Ok(Some(true)) if activo => return Ok("conectado"),
+                Ok(Some(_)) => return Ok("desconectado"),
+                // Sin conexión, el resumen lo haría esta computadora.
+                Err(Error::SinRaspberry) => {}
+                Err(e) => return Err(e.to_string()),
+            }
         }
         let Some(c) = buscar(st)? else {
             return Ok("no_instalado");

@@ -2,6 +2,7 @@
 //! servidor encendido. La laptop lee de una copia local; un cambio se prueba en ella, se manda y
 //! vuelve la base completa (pesa menos de 1 MB). Sin conexión, la laptop trabaja sola: `sola.rs`.
 
+pub mod estreno;
 pub mod sola;
 
 use std::io::{Read, Write};
@@ -31,8 +32,11 @@ const EXCEL_VISTO: &str = "excel_visto";
 /// Identificador del último cambio que llegó de la laptop, para no aplicar dos veces uno cuya
 /// respuesta se perdió.
 pub const ULTIMO: &str = "ultimo_cambio";
-/// Código de `ssh` cuando no pudo conectarse.
-const SIN_CONEXION: i32 = 255;
+/// Marca de la base que se pasó a la Raspberry.
+const BASE: &str = "base_principal";
+/// Códigos de salida que significan «ahí no hay motor»: `ssh` no se conectó (255), o la
+/// Raspberry contesta pero ya no tiene el programa (126 y 127).
+const SIN_MOTOR: [i32; 3] = [255, 126, 127];
 
 /// `[raspberry]` en config.toml.
 #[derive(Debug, Clone, Deserialize)]
@@ -75,7 +79,7 @@ impl Raspberry {
         if salida.status.success() {
             return Ok(salida.stdout);
         }
-        if salida.status.code() == Some(SIN_CONEXION) {
+        if salida.status.code().is_some_and(|c| SIN_MOTOR.contains(&c)) {
             return Err(Error::SinRaspberry);
         }
         let texto = String::from_utf8_lossy(&salida.stderr);
@@ -197,7 +201,15 @@ pub fn nuevo_id() -> Resultado<String> {
 pub fn recibir(db: &mut Db, respuesta: &[u8]) -> Resultado<bool> {
     match respuesta.split_first() {
         Some((r @ (&APLICADO | &VIEJO), base)) => {
-            db.reemplazar(&Db::de_bytes(base)?)?;
+            let suya = Db::de_bytes(base)?;
+            // Otra base (una tarjeta nueva, por ejemplo) nunca reemplaza a la copia: se trabaja
+            // aquí, como si no hubiera Raspberry.
+            if let Some(marca) = db.meta_leer(BASE)?
+                && suya.meta_leer(BASE)?.as_ref() != Some(&marca)
+            {
+                return Err(Error::SinRaspberry);
+            }
+            db.reemplazar(&suya)?;
             Ok(*r == APLICADO)
         }
         _ => Err(Error::Raspberry("contestó algo que no se entiende".into())),
