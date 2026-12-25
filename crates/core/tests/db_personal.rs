@@ -444,15 +444,22 @@ fn eliminar_quita_solo_lo_pedido() {
 #[test]
 fn enlace_de_gmail_en_la_cuenta_correcta() {
     let db = Db::en_memoria().unwrap();
-    let cuenta = db
-        .asegurar_cuenta("Personal", "yo+a@ejemplo.mx", "#fff")
-        .unwrap();
     let ev = db
         .insertar_evento(&evento("18f3a0bc12", "Hola"), AHORA)
         .unwrap();
     assert_eq!(
         db.enlace_gmail(ev).unwrap(),
         "https://mail.google.com/mail/#all/18f3a0bc12"
+    );
+    // Los correos de antes de tener varias cuentas son de la primera, la de trabajo.
+    db.asegurar_cuenta("Trabajo", "trabajo@ejemplo.mx", "#fff")
+        .unwrap();
+    let cuenta = db
+        .asegurar_cuenta("Personal", "yo+a@ejemplo.mx", "#fff")
+        .unwrap();
+    assert_eq!(
+        db.enlace_gmail(ev).unwrap(),
+        "https://mail.google.com/mail/?authuser=trabajo%40ejemplo.mx#all/18f3a0bc12"
     );
     db.asignar_cuenta_correo(ev, cuenta).unwrap();
     assert_eq!(

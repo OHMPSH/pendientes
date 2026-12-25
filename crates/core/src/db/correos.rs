@@ -88,12 +88,15 @@ impl Db {
     }
 
     /// Dirección del correo en Gmail, en la cuenta a la que llegó.
+    /// Los de antes de tener varias cuentas no la guardaron: son de la primera, la de trabajo.
     pub fn enlace_gmail(&self, id: i64) -> Resultado<String> {
         let (gmail_id, cuenta): (String, Option<String>) = self
             .conn
             .query_row(
                 "SELECT e.gmail_id, c.correo FROM eventos_correo e
-                 LEFT JOIN cuentas c ON c.id = e.cuenta_id WHERE e.id = ?1",
+                 LEFT JOIN cuentas c
+                   ON c.id = COALESCE(e.cuenta_id, (SELECT MIN(id) FROM cuentas))
+                 WHERE e.id = ?1",
                 [id],
                 |f| Ok((f.get(0)?, f.get(1)?)),
             )

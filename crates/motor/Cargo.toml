@@ -1,10 +1,10 @@
 [package]
 name = "motor"
-version = "0.6.2"
+version = "0.6.3"
 edition = "2024"
 
 [dependencies]
-pendientes-core = { version = "0.6.2", path = "../core" }
+pendientes-core = { version = "0.6.3", path = "../core" }
 
 [target."cfg(windows)".dependencies]
 tauri-winrt-notification = "0.8.1"
