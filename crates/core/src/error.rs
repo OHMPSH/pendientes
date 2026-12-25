@@ -58,6 +58,12 @@ pub enum Error {
     #[error("{0}")]
     Claude(String),
 
+    #[error("No hay conexión con la Raspberry. Por ahora solo puedes consultar.")]
+    SinRaspberry,
+
+    #[error("Raspberry: {0}")]
+    Raspberry(String),
+
     #[error("almacén de secretos: {0}")]
     Secretos(String),
 }

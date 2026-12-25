@@ -46,9 +46,50 @@ pub fn publicar(servidor: &str, mensaje: &Value) -> Resultado<()> {
     }
 }
 
+/// Título y texto de lo que salió en el canal en las últimas 12 horas (lo que ntfy conserva).
+/// Sirve para no repetir lo que ya mandó la otra computadora.
+pub fn recientes(servidor: &str, tema: &str) -> Resultado<Vec<(String, String)>> {
+    let url = format!(
+        "{}/{}/json?poll=1&since=12h",
+        servidor.trim_end_matches('/'),
+        crate::correo::http::codificar(tema)
+    );
+    let mut r = agente()
+        .get(url)
+        .call()
+        .map_err(|e| Error::Aviso(format!("sin conexión con ntfy: {e}")))?;
+    if r.status().as_u16() != 200 {
+        return Err(Error::Aviso(format!("ntfy respondió HTTP {}", r.status())));
+    }
+    let texto = r
+        .body_mut()
+        .read_to_string()
+        .map_err(|e| Error::Aviso(e.to_string()))?;
+    Ok(leer_recientes(&texto))
+}
+
+/// Un mensaje JSON por línea.
+fn leer_recientes(texto: &str) -> Vec<(String, String)> {
+    texto
+        .lines()
+        .filter_map(|l| serde_json::from_str::<Value>(l).ok())
+        .filter(|m| m["event"] == "message")
+        .map(|m| {
+            let campo = |c: &str| m[c].as_str().unwrap_or_default().to_string();
+            (campo("title"), campo("message"))
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod pruebas {
     use super::*;
+
+    #[test]
+    fn lee_lo_que_ya_salio() {
+        let t = "{\"event\":\"open\"}\n{\"event\":\"message\",\"title\":\"Entrevista\",\"message\":\"NEXO\"}\n";
+        assert_eq!(leer_recientes(t), [("Entrevista".into(), "NEXO".into())]);
+    }
 
     #[test]
     fn mensaje_ntfy_tiene_tema_titulo_y_prioridad() {

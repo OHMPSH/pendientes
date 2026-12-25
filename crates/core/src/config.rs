@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 
 use crate::error::{Error, Resultado};
+use crate::raspberry::Raspberry;
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct Config {
@@ -20,6 +21,8 @@ pub struct Config {
     pub enlaces: ConfigEnlaces,
     #[serde(default)]
     pub resumen: ConfigResumen,
+    /// Solo en la laptop: dónde está la base principal. Sin esto, la base es la local.
+    pub raspberry: Option<Raspberry>,
     /// Carpeta donde está config.toml (se llena al cargar).
     #[serde(skip)]
     pub carpeta: PathBuf,
@@ -150,13 +153,18 @@ impl Config {
     pub fn cargar(ruta: &Path) -> Resultado<Config> {
         let texto = std::fs::read_to_string(ruta).map_err(|e| Error::archivo(ruta, e))?;
         let carpeta = ruta.parent().map(Path::to_path_buf).unwrap_or_default();
-        Config::desde_toml(&texto, &carpeta).map_err(|e| match e {
+        let mut cfg = Config::desde_toml(&texto, &carpeta).map_err(|e| match e {
             Error::Config { detalle, .. } => Error::Config {
                 ruta: ruta.into(),
                 detalle,
             },
             otro => otro,
-        })
+        })?;
+        // La app de prueba nunca toca la base de verdad: solo una de prueba con su propia ruta.
+        if carpeta_de_prueba().is_some() {
+            cfg.raspberry = cfg.raspberry.filter(|r| r.config.is_some());
+        }
+        Ok(cfg)
     }
 
     /// Interpreta el texto de config.toml; `carpeta` es donde se buscan reglas.toml por defecto.

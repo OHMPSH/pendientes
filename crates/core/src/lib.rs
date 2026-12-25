@@ -15,6 +15,7 @@ pub mod mcp;
 pub mod modelo;
 pub mod navegador;
 pub mod plazo;
+pub mod raspberry;
 pub mod redactar;
 pub mod reglas;
 pub mod resumen_dia;
