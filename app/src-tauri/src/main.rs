@@ -4,6 +4,7 @@
 // Sin ventana de consola en Windows.
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
+mod arranque;
 mod bandeja;
 mod comandos;
 mod dto;
@@ -34,6 +35,7 @@ fn main() {
         .manage(estado::Estado::iniciar())
         .setup(|app| {
             bandeja::crear(app)?;
+            arranque::reponer(app.handle());
             app.manage(programada::iniciar(app.handle().clone()));
             if !std::env::args().any(|a| a == ARG_BANDEJA) {
                 ventana::mostrar(app.handle());

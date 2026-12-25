@@ -1,6 +1,6 @@
 [package]
 name = "pendientes-app"
-version = "0.6.1"
+version = "0.6.2"
 edition = "2024"
 description = "App de escritorio de Pendientes"
 
@@ -9,10 +9,14 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 chrono = { version = "0.4.46", default-features = false, features = ["clock", "std"] }
-pendientes-core = { version = "0.6.1", path = "../../crates/core" }
+pendientes-core = { version = "0.6.2", path = "../../crates/core" }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-autostart = "2.7.0"
 tauri-plugin-opener = "2.7.3"
 tauri-plugin-single-instance = "2.5.5"
+
+[target.'cfg(windows)'.dependencies]
+# Ya viene con tauri-plugin-autostart; aquí solo se lee la entrada de inicio.
+windows-registry = "0.6.1"

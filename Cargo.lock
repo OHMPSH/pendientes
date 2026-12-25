@@ -2329,7 +2329,7 @@ dependencies = [
 
 [[package]]
 name = "motor"
-version = "0.6.1"
+version = "0.6.2"
 dependencies = [
  "pendientes-core",
  "tauri-winrt-notification",
@@ -2848,7 +2848,7 @@ dependencies = [
 
 [[package]]
 name = "pendientes-app"
-version = "0.6.1"
+version = "0.6.2"
 dependencies = [
  "chrono",
  "pendientes-core",
@@ -2859,11 +2859,12 @@ dependencies = [
  "tauri-plugin-autostart",
  "tauri-plugin-opener",
  "tauri-plugin-single-instance",
+ "windows-registry",
 ]
 
 [[package]]
 name = "pendientes-core"
-version = "0.6.1"
+version = "0.6.2"
 dependencies = [
  "base64 0.23.1",
  "calamine",
