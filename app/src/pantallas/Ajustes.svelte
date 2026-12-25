@@ -2,6 +2,7 @@
   import Encabezado from "../componentes/Encabezado.svelte";
   import Boton from "../componentes/Boton.svelte";
   import CalendariosAjustes from "../componentes/CalendariosAjustes.svelte";
+  import ClaudeAjustes from "../componentes/ClaudeAjustes.svelte";
   import Interruptor from "../componentes/Interruptor.svelte";
   import Cargando from "../componentes/Cargando.svelte";
   import { Carga } from "../lib/carga.svelte";
@@ -133,11 +134,13 @@
       </div>
     </section>
 
+    <ClaudeAjustes />
+
     <section>
       <h2>Resumen y avisos</h2>
       <div class="grupo tarjeta">
         <label class="fila">
-          <div><span class="nombre">Abrir el resumen del día a las</span><span class="ayuda">La app se abre sola en Hoy a esta hora.</span></div>
+          <div><span class="nombre">Abrir el resumen del día a las</span><span class="ayuda">La app se abre sola en Hoy a esta hora, si no la has abierto ese día.</span></div>
           <input type="time" bind:value={a.horaResumen} onchange={guardar} />
         </label>
         <div class="fila">
@@ -153,7 +156,7 @@
       <h2>Sistema</h2>
       <div class="grupo tarjeta">
         <label class="fila">
-          <div><span class="nombre">Abrir Pendientes al iniciar Windows</span><span class="ayuda">Arranca en la bandeja, sin abrir la ventana.</span></div>
+          <div><span class="nombre">Abrir Pendientes al iniciar Windows</span><span class="ayuda">La primera vez del día muestra tu resumen; después arranca en la bandeja, sin abrir la ventana.</span></div>
           <Interruptor bind:activo={a.arranqueWindows} onchange={guardar} />
         </label>
       </div>

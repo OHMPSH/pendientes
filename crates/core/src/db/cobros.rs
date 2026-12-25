@@ -45,6 +45,14 @@ pub struct Deuda {
     pub dia: Option<u32>,
 }
 
+/// Un cobro o pago que viene.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Cobro {
+    pub nombre: String,
+    pub dia: String,
+    pub cancelar: bool,
+}
+
 fn fecha(dia: &str) -> Option<NaiveDate> {
     NaiveDate::parse_from_str(dia, "%Y-%m-%d").ok()
 }
@@ -292,16 +300,9 @@ impl Db {
             let Some(plazo) = toca(&AVISOS_DEUDA, faltan) else {
                 continue;
             };
-            // Con un abono en ese mes ya no hace falta recordar el pago.
-            let (abonado, del_mes): (i64, i64) = self.conn.query_row(
-                "SELECT coalesce(sum(monto), 0), coalesce(sum(substr(dia, 1, 7) = ?2), 0)
-                 FROM movimientos WHERE deuda_id = ?1",
-                params![id, f.format("%Y-%m").to_string()],
-                |x| Ok((x.get(0)?, x.get(1)?)),
-            )?;
-            if abonado >= d.total || del_mes > 0 {
+            let Some(abonado) = self.abonado_si_falta(id, d.total, f)? else {
                 continue;
-            }
+            };
             let titulo = format!("{}: el pago vence {}", d.nombre, cuando(faltan));
             let monto = if d.pago > 0 {
                 d.pago.min(d.total - abonado)
@@ -311,6 +312,49 @@ impl Db {
             self.avisar_una_vez("deudas", id, f, plazo, &titulo, monto, ahora)?;
         }
         Ok(())
+    }
+
+    /// Lo abonado a una deuda, o `None` si ya se pagó completa o ya hay un abono en ese mes.
+    fn abonado_si_falta(&self, id: i64, total: i64, pago: NaiveDate) -> Resultado<Option<i64>> {
+        let (abonado, del_mes): (i64, i64) = self.conn.query_row(
+            "SELECT coalesce(sum(monto), 0), coalesce(sum(substr(dia, 1, 7) = ?2), 0)
+             FROM movimientos WHERE deuda_id = ?1",
+            params![id, pago.format("%Y-%m").to_string()],
+            |x| Ok((x.get(0)?, x.get(1)?)),
+        )?;
+        Ok((abonado < total && del_mes == 0).then_some(abonado))
+    }
+
+    /// Suscripciones y pagos de deudas de hoy a `dias` días, en orden de fecha.
+    pub fn cobros_proximos(&self, hoy: &str, dias: i64) -> Resultado<Vec<Cobro>> {
+        let Some(dia_hoy) = fecha(hoy) else {
+            return Ok(Vec::new());
+        };
+        let cerca = |f: NaiveDate| (0..=dias).contains(&(f - dia_hoy).num_days());
+        let mut lista: Vec<Cobro> = self
+            .suscripciones()?
+            .into_iter()
+            .filter(|s| fecha(&s.proximo).is_some_and(cerca))
+            .map(|s| Cobro {
+                nombre: s.nombre,
+                dia: s.proximo,
+                cancelar: s.cancelar,
+            })
+            .collect();
+        for d in self.deudas()? {
+            let (Some(id), Some(f)) = (d.id, d.dia.and_then(|x| proximo_pago(dia_hoy, x))) else {
+                continue;
+            };
+            if cerca(f) && self.abonado_si_falta(id, d.total, f)?.is_some() {
+                lista.push(Cobro {
+                    nombre: d.nombre,
+                    dia: f.to_string(),
+                    cancelar: false,
+                });
+            }
+        }
+        lista.sort_by(|a, b| a.dia.cmp(&b.dia));
+        Ok(lista)
     }
 
     #[allow(clippy::too_many_arguments)]

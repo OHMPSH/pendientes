@@ -58,6 +58,9 @@
     if (listo) api.ajustes().then((a) => (cuentas = a.cuentas));
   });
 
+  // Cambia para volver a leer la pantalla aunque ya estuviera abierta (un día nuevo).
+  let vuelta = $state(0);
+
   // Correo que se pulsó en Hoy, para abrir ese y no el primero de la lista.
   let correoInicial: number | null = $state(null);
 
@@ -69,7 +72,10 @@
 
   // La apertura programada pide ir a Hoy aunque la ventana ya estuviera abierta.
   if (api.enTauri) {
-    import("@tauri-apps/api/event").then(({ listen }) => listen<string>("ir-a", (e) => ir(e.payload as Modulo)));
+    import("@tauri-apps/api/event").then(({ listen }) => listen<string>("ir-a", (e) => {
+        ir(e.payload as Modulo);
+        vuelta += 1;
+      }));
   }
 </script>
 
@@ -82,7 +88,7 @@
     {#if listaVistas.length}
       <Pestanas vistas={listaVistas} actual={vistas[actual]} elegir={(v) => (vistas[actual] = v)} />
     {/if}
-    {#key actual}
+    {#key `${actual}-${vuelta}`}
       <div class="entrada">
         {#if actual === "hoy"}
           <Hoy {ir} alCambiar={actualizar} />
@@ -99,7 +105,7 @@
         {:else if actual === "presupuesto"}
           <Presupuesto vista={vistas.presupuesto} ir={(v) => (vistas.presupuesto = v)} />
         {:else if actual === "calendario"}
-          <Calendario vista={vistas.calendario} />
+          <Calendario vista={vistas.calendario} {ir} />
         {:else}
           <Ajustes />
         {/if}

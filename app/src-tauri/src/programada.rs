@@ -1,12 +1,13 @@
-//! Apertura programada: un hilo duerme hasta la hora del resumen y abre la ventana en Hoy.
-//! No sondea: espera en un canal con tiempo límite; guardar los ajustes lo despierta para
-//! recalcular con la hora nueva.
+//! Apertura programada: abre la ventana en Hoy la primera vez del día, al encender la
+//! computadora o a la hora del resumen. Un hilo duerme en un canal con tiempo límite; guardar
+//! los ajustes lo despierta para usar la hora nueva.
 
 use std::sync::Mutex;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::thread;
 
 use chrono::{Duration, Local, NaiveDateTime, NaiveTime};
+use pendientes_core::{resumen_dia, tiempo};
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::comandos::ajustes::HORA_POR_DEFECTO;
@@ -31,14 +32,24 @@ fn hora_de(texto: &str) -> NaiveTime {
         .unwrap_or(NaiveTime::MIN)
 }
 
-/// Siguiente momento a la hora `hora` ("HH:MM"): hoy si aún no llega, si no mañana.
-pub fn siguiente_apertura(ahora: NaiveDateTime, hora: &str) -> NaiveDateTime {
-    let hoy = ahora.date().and_time(hora_de(hora));
-    if hoy > ahora {
-        hoy
+/// Tope de cada espera. Windows no cuenta el tiempo dormido, así que al despertar la
+/// computadora se nota en unos minutos que la hora ya pasó.
+const TOPE: Duration = Duration::minutes(5);
+
+/// Cuánto esperar: hasta la hora del resumen, sin pasar del tope.
+pub fn espera(ahora: NaiveDateTime, hora: &str) -> Duration {
+    let falta = ahora.date().and_time(hora_de(hora)) - ahora;
+    if falta > Duration::zero() {
+        falta.min(TOPE)
     } else {
-        hoy + Duration::days(1)
+        TOPE
     }
+}
+
+/// Toca abrir si hoy no se ha abierto y ya es hora. Al encender la computadora no se espera
+/// a la hora.
+pub fn toca(ahora: NaiveDateTime, hora: &str, abierta_hoy: bool, al_arrancar: bool) -> bool {
+    !abierta_hoy && (al_arrancar || ahora.time() >= hora_de(hora))
 }
 
 /// Arranca el hilo y devuelve el despertador para manejarlo como estado de la app.
@@ -49,27 +60,31 @@ pub fn iniciar(app: AppHandle) -> Despertador {
 }
 
 fn esperar(app: AppHandle, rx: Receiver<()>) {
+    let mut al_arrancar = true;
     loop {
-        let hora = app
+        let (hora, ultima) = app
             .state::<Estado>()
-            .con(|d| d.db.ajuste("hora_resumen"))
-            .ok()
-            .flatten()
-            .unwrap_or_else(|| HORA_POR_DEFECTO.into());
-        let ahora = Local::now().naive_local();
-        let espera = (siguiente_apertura(ahora, &hora) - ahora)
-            .to_std()
+            .con(|d| {
+                Ok((
+                    d.db.ajuste("hora_resumen")?,
+                    d.db.ajuste(ventana::ULTIMA_APERTURA)?,
+                ))
+            })
             .unwrap_or_default();
-        match rx.recv_timeout(espera) {
-            Ok(()) => continue,
-            Err(RecvTimeoutError::Timeout) => {
-                let h = app.clone();
-                let _ = app.run_on_main_thread(move || {
-                    ventana::mostrar(&h);
-                    // Si la ventana ya estaba abierta, que vaya a Hoy.
-                    let _ = h.emit_to(ventana::ETIQUETA, "ir-a", "hoy");
-                });
-            }
+        let hora = hora.unwrap_or_else(|| HORA_POR_DEFECTO.into());
+        let abierta_hoy = ultima.is_some_and(|u| u == resumen_dia::jornada(tiempo::ahora()));
+        let ahora = Local::now().naive_local();
+        if toca(ahora, &hora, abierta_hoy, al_arrancar) {
+            let h = app.clone();
+            let _ = app.run_on_main_thread(move || {
+                ventana::mostrar(&h);
+                // Si la ventana ya estaba abierta, que vaya a Hoy y se vuelva a leer.
+                let _ = h.emit_to(ventana::ETIQUETA, "ir-a", "hoy");
+            });
+        }
+        al_arrancar = false;
+        match rx.recv_timeout(espera(ahora, &hora).to_std().unwrap_or_default()) {
+            Ok(()) | Err(RecvTimeoutError::Timeout) => {}
             Err(RecvTimeoutError::Disconnected) => break,
         }
     }
@@ -77,50 +92,38 @@ fn esperar(app: AppHandle, rx: Receiver<()>) {
 
 #[cfg(test)]
 mod pruebas {
-    use super::siguiente_apertura;
-    use chrono::NaiveDateTime;
+    use super::{espera, toca};
+    use chrono::{Duration, NaiveDateTime};
 
     fn t(s: &str) -> NaiveDateTime {
         NaiveDateTime::parse_from_str(s, "%Y-%m-%d %H:%M").unwrap()
     }
 
     #[test]
-    fn antes_de_la_hora_es_hoy() {
-        assert_eq!(
-            siguiente_apertura(t("2026-12-18 06:00"), "07:30"),
-            t("2026-12-18 07:30")
-        );
+    fn espera_hasta_la_hora_sin_pasar_del_tope() {
+        assert_eq!(espera(t("2026-12-18 07:28"), "07:30"), Duration::minutes(2));
+        assert_eq!(espera(t("2026-12-18 01:00"), "07:30"), Duration::minutes(5));
+        assert_eq!(espera(t("2026-12-18 07:30"), "07:30"), Duration::minutes(5));
     }
 
     #[test]
-    fn despues_de_la_hora_es_manana() {
-        assert_eq!(
-            siguiente_apertura(t("2026-12-18 09:00"), "07:30"),
-            t("2026-12-19 07:30")
-        );
+    fn abre_una_vez_al_dia_desde_la_hora() {
+        assert!(!toca(t("2026-12-18 07:29"), "07:30", false, false));
+        assert!(toca(t("2026-12-18 07:30"), "07:30", false, false));
+        // La computadora despertó tarde.
+        assert!(toca(t("2026-12-18 10:15"), "07:30", false, false));
+        assert!(!toca(t("2026-12-18 10:15"), "07:30", true, false));
     }
 
     #[test]
-    fn exactamente_a_la_hora_es_manana() {
-        assert_eq!(
-            siguiente_apertura(t("2026-12-18 07:30"), "07:30"),
-            t("2026-12-19 07:30")
-        );
-    }
-
-    #[test]
-    fn fin_de_mes_pasa_al_dia_1() {
-        assert_eq!(
-            siguiente_apertura(t("2026-12-31 22:00"), "07:30"),
-            t("2027-01-01 07:30")
-        );
+    fn al_encender_no_espera_la_hora() {
+        assert!(toca(t("2026-12-18 06:10"), "07:30", false, true));
+        assert!(!toca(t("2026-12-18 06:10"), "07:30", true, true));
     }
 
     #[test]
     fn hora_invalida_usa_0730() {
-        assert_eq!(
-            siguiente_apertura(t("2026-12-18 06:00"), "25:99"),
-            t("2026-12-18 07:30")
-        );
+        assert!(!toca(t("2026-12-18 07:00"), "25:99", false, false));
+        assert!(toca(t("2026-12-18 07:30"), "25:99", false, false));
     }
 }

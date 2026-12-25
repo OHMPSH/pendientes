@@ -3,16 +3,19 @@
   import Cargando from "../componentes/Cargando.svelte";
   import { Carga } from "../lib/carga.svelte";
   import * as api from "../lib/api";
-  import { COLOR_CALENDARIO } from "../lib/navegacion";
+  import { COLOR_CALENDARIO, type Modulo } from "../lib/navegacion";
+  import { agenda, sinFecha, type Cita } from "../lib/agenda";
+  import type { Pendiente } from "../lib/tipos";
   import { cuando, delDia, horario } from "../lib/calendario";
-  import { cuantos, diaLocal } from "../lib/texto";
-  import type { Evento } from "../lib/tipos";
+  import { cuandoVence, cuantos, diaLocal } from "../lib/texto";
 
-  let { vista }: { vista: string } = $props();
+  let { vista, ir }: { vista: string; ir: (m: Modulo, vista?: string, correo?: number) => void } = $props();
 
-  let eventos: Evento[] = $state([]);
+  let eventos: Cita[] = $state([]);
+  let sueltos: Pendiente[] = $state([]);
+  const MAX_SUELTOS = 6;
   const carga = new Carga(async () => {
-    eventos = [...(await api.eventos())].sort((a, b) => a.inicio.localeCompare(b.inicio));
+    [eventos, sueltos] = await Promise.all([agenda(), sinFecha()]);
   });
 
   const hoy = diaLocal();
@@ -44,6 +47,8 @@
   const delElegido = $derived(delDia(visibles, elegido));
   const ahora = Date.now();
   const proximos = $derived(visibles.filter((e) => new Date(e.fin).getTime() > ahora).slice(0, 6));
+  const cuandoEs = (e: Cita) => (e.nota ? `${cuandoVence(e.inicio.slice(0, 10)).texto}, ${e.nota}` : cuando(e));
+  const ENLACE = { presupuesto: "Ver en Presupuesto", pendientes: "Ver en Pendientes", correo: "Ver el correo" } as Record<string, string>;
   const nombreDia = $derived(
     new Intl.DateTimeFormat("es-MX", { weekday: "long", day: "numeric", month: "long" })
       .format(new Date(`${elegido}T12:00:00`))
@@ -80,12 +85,12 @@
           class:elegido={d.dia === elegido}
           role="gridcell"
           aria-selected={d.dia === elegido}
-          aria-label="{d.numero}, {cuantos(d.eventos.length, 'evento', 'eventos')}"
+          aria-label="{d.numero}, {cuantos(d.eventos.length, 'asunto', 'asuntos')}"
           onclick={() => (elegido = d.dia)}
         >
           <span class="numero">{d.numero}</span>
           {#each d.eventos.slice(0, 2) as e (e.id)}
-            <span class="evento" style:--c={COLOR_CALENDARIO[e.calendario]}>{e.titulo}</span>
+            <span class="evento {e.calendario}" class:tarde={e.tarde} style:--c={COLOR_CALENDARIO[e.calendario]}>{e.titulo}</span>
           {/each}
           {#if d.eventos.length > 2}<span class="mas">{d.eventos.length - 2} más</span>{/if}
         </button>
@@ -101,10 +106,13 @@
     {:else}
       <ul>
         {#each delElegido as e (e.id)}
-          <li class="tarjeta" style:--c={COLOR_CALENDARIO[e.calendario]}>
+          <li class="tarjeta {e.calendario}" class:tarde={e.tarde} style:--c={COLOR_CALENDARIO[e.calendario]}>
             <span class="titulo">{e.titulo}</span>
-            <span class="detalle">{horario(e, elegido)}{e.lugar ? `, ${e.lugar}` : ""}</span>
-            {#if e.enlace}
+            <span class="detalle">{e.nota ?? horario(e, elegido)}{e.lugar ? `, ${e.lugar}` : ""}{e.tarde ? ". Ya venció." : ""}</span>
+            {#if e.abrir}
+              {@const a = e.abrir}
+              <button class="enlace" onclick={() => ir(a.modulo, a.vista, a.correo)}>{ENLACE[a.modulo]}</button>
+            {:else if e.enlace}
               <button class="enlace" onclick={() => api.abrirEvento(e.enlace).catch(() => {})}>Ver en Google Calendar</button>
             {/if}
           </li>
@@ -115,16 +123,30 @@
     <h2 class="segundo">Próximos</h2>
     <ul class="proximos">
       {#each proximos as e (e.id)}
-        <li style:--c={COLOR_CALENDARIO[e.calendario]}>
+        <li class={e.calendario} style:--c={COLOR_CALENDARIO[e.calendario]}>
           <span class="titulo">{e.titulo}</span>
-          <span class="detalle">{cuando(e)}</span>
+          <span class="detalle">{cuandoEs(e)}</span>
         </li>
       {/each}
     </ul>
     {#if eventos.length === 0}
-      <p class="vacio">Aún no hay eventos. Se leen de Google Calendar en cada revisión.</p>
+      <p class="vacio">Aún no hay nada con fecha. Aquí salen tus eventos de Google Calendar, tus pagos y tus pendientes.</p>
     {:else if proximos.length === 0}
       <p class="vacio">Nada próximo.</p>
+    {/if}
+
+    {#if sueltos.length && (vista === "todos" || vista === "pendientes")}
+      <h2 class="segundo">Sin fecha</h2>
+      <ul class="proximos">
+        {#each sueltos.slice(0, MAX_SUELTOS) as p (p.id)}
+          <li class="pendientes" style:--c={COLOR_CALENDARIO.pendientes}>
+            <span class="titulo">{p.titulo}</span>
+          </li>
+        {/each}
+      </ul>
+      <button class="enlace sueltos" onclick={() => ir("pendientes", "todos")}>
+        {sueltos.length > MAX_SUELTOS ? `Ver los ${sueltos.length} y ponerles fecha` : "Ponerles fecha"}
+      </button>
     {/if}
     </Cargando>
   </aside>
@@ -223,6 +245,17 @@
     background: var(--c);
     vertical-align: 1px;
   }
+  /* Además del color, la forma: pagos en cuadro, pendientes en anillo, eventos en punto. */
+  .pagos::before {
+    border-radius: 2px !important;
+  }
+  .pendientes::before {
+    border: 2px solid var(--c);
+    background: transparent !important;
+  }
+  .tarde {
+    --c: var(--peligro) !important;
+  }
   .evento {
     padding: 1px 6px;
     border-radius: 6px;
@@ -300,6 +333,10 @@
     background: none;
     color: var(--acento-claro);
     font-size: var(--t-s);
+  }
+  .sueltos {
+    margin: var(--esp-2) 0 0 calc(var(--esp-3) + 14px);
+    text-align: left;
   }
   .enlace:hover {
     text-decoration: underline;

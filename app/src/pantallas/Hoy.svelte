@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ResumenDia from "../componentes/ResumenDia.svelte";
   import Mosaico from "../componentes/Mosaico.svelte";
   import Marca from "../componentes/Marca.svelte";
   import IconoModulo from "../componentes/IconoModulo.svelte";
@@ -8,17 +9,18 @@
   import { Carga } from "../lib/carga.svelte";
   import { modulo, CATEGORIA, COLOR_CALENDARIO, type Modulo } from "../lib/navegacion";
   import { colorEstado, ETAPAS } from "../lib/estados";
+  import { agenda, type Cita } from "../lib/agenda";
   import { delDia, horario } from "../lib/calendario";
   import { racha, tocaEn } from "../lib/rutina";
   import { cuandoVence, cuantos, diaLocal, dinero, horaDe, larga, saludo, separarRemitente } from "../lib/texto";
-  import type { Correo, Deseo, Evento, EstadoApp, Habito, Pendiente, Resumen } from "../lib/tipos";
+  import type { Correo, Deseo, EstadoApp, Habito, Pendiente, Resumen } from "../lib/tipos";
 
   let { ir, alCambiar }: { ir: (m: Modulo, vista?: string, correo?: number) => void; alCambiar: () => void } = $props();
 
   const hoy = diaLocal();
   let vencidos: Pendiente[] = $state([]);
   let deHoy: Pendiente[] = $state([]);
-  let eventos: Evento[] = $state([]);
+  let eventos: Cita[] = $state([]);
   let habitos: Habito[] = $state([]);
   let correos: Correo[] = $state([]);
   let deseos: Deseo[] = $state([]);
@@ -59,7 +61,7 @@
     deHoy = conFecha.filter((x) => x.limite === hoy);
     proximos = conFecha.filter((x) => x.limite! > hoy).slice(0, 5);
   });
-  const cEventos = cargar(api.eventos, (e) => (eventos = delDia(e, hoy)));
+  const cEventos = cargar(agenda, (e) => (eventos = delDia(e, hoy).filter((x) => x.calendario !== "pendientes")));
   const cHabitos = cargar(api.habitos, (h) => (habitos = h.filter((x) => tocaEn(x, new Date()))));
   const cCorreos = cargar(api.correos, (c) => {
     correos = c.filter((x) => x.importante && !x.atendido && x.categoria !== "postulacion").slice(0, 4);
@@ -73,20 +75,9 @@
   const cResumen = cargar(api.resumen, (r) => (resumen = r));
 
   const hechos = $derived(habitos.filter((h) => h.hechos.includes(hoy)).length);
-  const pagos = $derived(correos.filter((c) => c.categoria === "pago").length);
   const ahora = Date.now();
   // El evento en curso o el siguiente, para destacarlo.
   const siguiente = $derived(eventos.find((e) => !e.todoElDia && new Date(e.fin).getTime() > ahora)?.id);
-
-  const frase = $derived.by(() => {
-    if ([cPendientes, cCorreos, cEventos].some((c) => c.estado !== "lista")) return "";
-    const partes = [];
-    if (vencidos.length) partes.push(cuantos(vencidos.length, "pendiente vencido", "pendientes vencidos"));
-    partes.push(`${cuantos(deHoy.length, "pendiente", "pendientes")} para hoy`);
-    if (pagos) partes.push(`${cuantos(pagos, "pago", "pagos")} por vencer`);
-    partes.push(`${cuantos(eventos.length, "evento", "eventos")} en tu agenda`);
-    return `Tienes ${partes.slice(0, -1).join(", ")} y ${partes.at(-1)}.`;
-  });
 
   async function completar(p: Pendiente) {
     await api.guardarPendiente({ ...p, hecho: true });
@@ -133,7 +124,6 @@
   <header class="saludo">
     <p class="fecha">{larga(new Date())}</p>
     <h1>{saludo()}{resumen ? `, ${resumen.nombre}` : ""}</h1>
-    <p class="frase">{frase}</p>
   </header>
 
   {#if estado && !estado.listo}
@@ -143,6 +133,7 @@
       <p class="detalle-error">{estado.error}</p>
     </section>
   {:else}
+  <ResumenDia {ir} />
   <div class="rejilla">
     <Mosaico def={modulo("pendientes")} titulo="Pendientes" abrir={() => ir("pendientes", "hoy")} clase="pend">
       <Cargando carga={cPendientes} filas={6} alto={46}>
@@ -173,8 +164,8 @@
                 <span class="hora">{e.todoElDia ? "Todo el día" : viene ? "En curso" : horaDe(e.inicio)}</span>
                 <div class="cuerpo">
                   <span class="titulo">{e.titulo}</span>
-                  {#if viene || e.lugar}
-                    <span class="detalle">{[viene ? horario(e, hoy) : "", e.lugar].filter(Boolean).join(", ")}</span>
+                  {#if viene || e.lugar || e.nota}
+                    <span class="detalle">{[viene ? horario(e, hoy) : "", e.lugar, e.nota].filter(Boolean).join(", ")}</span>
                   {/if}
                 </div>
               </li>
@@ -326,12 +317,6 @@
     font-size: var(--t-3xl);
     font-weight: 600;
     letter-spacing: -0.025em;
-  }
-  .frase {
-    max-width: 72ch;
-    color: var(--texto-2);
-    min-height: 1.45em;
-    font-size: var(--t-l);
   }
   .rejilla {
     display: grid;

@@ -93,9 +93,8 @@ pub fn guardar_ajustes(
     Ok(())
 }
 
-/// Lanza `motor.exe run` (junto al exe de la app) sin esperar a que termine.
 /// `motor.exe <arg>` junto a la app, sin ventana de consola.
-fn motor(arg: &str) -> Result<Command, String> {
+pub(super) fn motor(arg: &str) -> Result<Command, String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let motor = exe.with_file_name(if cfg!(windows) { "motor.exe" } else { "motor" });
     if !motor.exists() {
@@ -112,6 +111,7 @@ fn motor(arg: &str) -> Result<Command, String> {
     Ok(cmd)
 }
 
+/// Lanza `motor.exe run` sin esperar a que termine.
 #[tauri::command(async)]
 pub fn revisar_ahora() -> Result<(), String> {
     motor("run")?

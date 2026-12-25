@@ -1,12 +1,21 @@
 //! La ventana principal se crea al abrir y se destruye al cerrar: con la ventana
 //! cerrada solo queda el proceso de la bandeja, sin webview en memoria.
 
+use pendientes_core::{resumen_dia, tiempo};
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 
+use crate::estado::Estado;
+
 pub const ETIQUETA: &str = "principal";
+/// Última jornada en que se abrió la ventana.
+pub const ULTIMA_APERTURA: &str = "ultima_apertura";
 
 /// Trae al frente la ventana si existe; si no, la crea.
 pub fn mostrar(app: &AppHandle) {
+    // Si no se puede anotar, lo peor que pasa es que la app se abra otra vez hoy.
+    let _ = app.state::<Estado>().con(|d| {
+        d.db.fijar_ajuste(ULTIMA_APERTURA, &resumen_dia::jornada(tiempo::ahora()))
+    });
     if let Some(w) = app.get_webview_window(ETIQUETA) {
         // Fallos aquí solo significan que la ventana se está cerrando: no hay nada que hacer.
         let _ = w.unminimize();

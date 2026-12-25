@@ -12,6 +12,7 @@ import type {
   Deseo,
   DeseoNuevo,
   EstadoApp,
+  EstadoClaude,
   Evento,
   Habito,
   HabitoNuevo,
@@ -19,6 +20,7 @@ import type {
   PendienteNuevo,
   ResultadoAsignar,
   Resumen,
+  ResumenDia,
   Revision,
   Vacante,
 } from "./tipos";
@@ -61,6 +63,11 @@ export const guardarDeuda = (d: Deuda) => invoke<number>("guardar_deuda", { d })
 export const eliminarDeuda = (id: number) => invoke<void>("eliminar_deuda", { id });
 export const guardarMovimiento = (m: Movimiento) => invoke<number>("guardar_movimiento", { m });
 export const eliminarMovimiento = (id: number) => invoke<void>("eliminar_movimiento", { id });
+export const resumenDia = () => invoke<ResumenDia | null>("resumen_dia");
+export const actualizarResumen = () => invoke<ResumenDia>("actualizar_resumen");
+export const estadoClaude = () => invoke<EstadoClaude>("estado_claude");
+export const conectarClaude = () => invoke<void>("conectar_claude");
+export const desconectarClaude = () => invoke<void>("desconectar_claude");
 export const eventos = () => invoke<Evento[]>("eventos");
 export const abrirCorreo = (id: number) => invoke<void>("abrir_correo", { id });
 export const abrirEvento = (enlace: string) => invoke<void>("abrir_evento", { enlace });

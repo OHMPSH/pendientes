@@ -194,6 +194,23 @@ export interface Habito {
 
 export type HabitoNuevo = Omit<Habito, "id" | "hechos">;
 
+export interface PuntoResumen {
+  tipo: "pago" | "pendiente" | "cita" | "correo" | "postulacion";
+  texto: string;
+}
+
+export interface ResumenDia {
+  frase: string;
+  puntos: PuntoResumen[];
+  /** Cuándo se hizo. */
+  hecho: string;
+  conClaude: boolean;
+  /** Por qué no lo redactó Claude, si estaba conectado. */
+  nota: string | null;
+}
+
+export type EstadoClaude = "conectado" | "desconectado" | "no_instalado";
+
 export type Calendario = "personal" | "trabajo" | "postulaciones";
 
 export interface Evento {

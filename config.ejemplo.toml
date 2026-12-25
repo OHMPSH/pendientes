@@ -38,3 +38,9 @@ respaldos = 5
 # base_datos = 'C:\ruta\pendientes.db'
 # reglas = 'C:\ruta\reglas.toml'
 # respaldos = 'C:\ruta\respaldos'
+
+# Opcional: quién redacta el resumen de la mañana cuando conectas Claude en Ajustes.
+# Usa tu plan de Claude, no una clave de API. "haiku" es el modelo más económico.
+# [resumen]
+# modelo = "haiku"
+# programa = 'C:\ruta\claude.exe'

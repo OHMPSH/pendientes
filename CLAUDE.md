@@ -5,6 +5,9 @@ Centro personal de seguimiento de postulaciones. Motor en Rust; app Tauri en la 
 ## Reglas generales
 - Lenguaje: Rust estable (edición 2024). Sin IA, sin LLMs ni servicios de terceros que decidan:
   toda la lógica es por reglas configurables (`reglas.toml`).
+  Única excepción, pedida por el usuario: el resumen de la mañana (`resumen_dia.rs`) lo puede redactar
+  Claude con el plan del usuario. Solo escribe texto, sin herramientas; no decide, marca ni guarda nada más.
+  Es opcional: sin Claude se arma por reglas. Nunca se le mandan montos del presupuesto ni correos de acceso.
 - Prioridad #1: consumo mínimo de RAM y CPU. Perfil release con opt-level="z", lto=true,
   codegen-units=1, strip=true, panic="abort". Evitar tokio salvo donde Tauri lo exija.
 - Varios módulos y archivos pequeños (nada de archivos gigantes). Comentarios en español.

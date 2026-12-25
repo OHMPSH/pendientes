@@ -159,9 +159,19 @@ fn resumen(base: &Path, ahora: i64) -> Resultado<Value> {
 }
 
 fn correos(base: &Path, argumentos: &Value, ahora: i64) -> Resultado<Value> {
-    let db = Db::abrir_lectura(base)?;
     let dias = entero(argumentos, "dias", 7, 90);
     let limite = entero(argumentos, "limite", 60, 200) as usize;
+    let (lista, hay_mas) = lista_correos(&Db::abrir_lectura(base)?, dias, limite, ahora)?;
+    Ok(json!({"desde_hace_dias": dias, "hay_mas": hay_mas, "correos": lista}))
+}
+
+/// Correos recientes sin el contenido de los de acceso, y si quedaron más fuera.
+pub(crate) fn lista_correos(
+    db: &Db,
+    dias: i64,
+    limite: usize,
+    ahora: i64,
+) -> Resultado<(Vec<Value>, bool)> {
     let mut lista = db.correos_recientes(&iso(ahora - dias * DIA), limite + 1)?;
     let hay_mas = lista.len() > limite;
     lista.truncate(limite);
@@ -184,7 +194,7 @@ fn correos(base: &Path, argumentos: &Value, ahora: i64) -> Resultado<Value> {
             v
         })
         .collect();
-    Ok(json!({"desde_hace_dias": dias, "hay_mas": hay_mas, "correos": lista}))
+    Ok((lista, hay_mas))
 }
 
 /// Correos con códigos, enlaces de acceso o cambios de contraseña: su texto no sale de aquí.
@@ -228,7 +238,7 @@ fn pendientes(base: &Path) -> Resultado<Value> {
     Ok(json!({"prioridades": "3 alta, 2 media, 1 baja, 0 ninguna", "pendientes": lista}))
 }
 
-fn eventos(db: &Db, ahora: i64, dias: i64) -> Resultado<Vec<Value>> {
+pub(crate) fn eventos(db: &Db, ahora: i64, dias: i64) -> Resultado<Vec<Value>> {
     let desde = iso(ahora);
     let hoy = dia_de(ahora).to_string();
     let hasta = dia_de(ahora + (dias + 1) * DIA).to_string();

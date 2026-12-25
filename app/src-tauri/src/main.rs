@@ -11,7 +11,9 @@ mod estado;
 mod programada;
 mod ventana;
 
-use comandos::{ajustes, calendario, correo, pendientes, personal, postulaciones, presupuesto};
+use comandos::{
+    ajustes, calendario, correo, pendientes, personal, postulaciones, presupuesto, resumen,
+};
 use tauri::{Manager, RunEvent};
 use tauri_plugin_autostart::MacosLauncher;
 
@@ -74,6 +76,11 @@ fn main() {
             presupuesto::eliminar_deuda,
             presupuesto::guardar_movimiento,
             presupuesto::eliminar_movimiento,
+            resumen::resumen_dia,
+            resumen::actualizar_resumen,
+            resumen::estado_claude,
+            resumen::conectar_claude,
+            resumen::desconectar_claude,
             calendario::eventos,
             calendario::calendarios,
             calendario::configurar_calendario,

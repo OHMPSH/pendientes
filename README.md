@@ -29,10 +29,17 @@ notepad $env:APPDATA\Pendientes\config.toml   # datos de Google y ruta del Excel
 powershell -ExecutionPolicy Bypass -File despliegue\windows\instalar-tarea.ps1
 ```
 
+## Resumen de la mañana
+
+- La primera vez que abres la app en el día, Hoy muestra tu resumen; «Actualizar resumen» lo rehace.
+- Sin nada más, se arma con reglas en tu computadora. En Ajustes puedes conectar Claude para que lo redacte
+  con tu propio plan (necesita [Claude Code](https://claude.com/claude-code)); ahí se explica qué datos recibe.
+
 ## Calendario
 
 - En cada revisión se leen los eventos de 60 días atrás a 180 adelante, solo lectura.
 - En Ajustes eliges el grupo de cada calendario (Personal, Trabajo o Postulaciones) y si se muestra.
+- También salen, cada uno con su color, tus pagos (presupuesto y correos con fecha límite) y tus pendientes.
 - Un evento pasa a Postulaciones si su título tiene una palabra de `[calendario]` en `reglas.toml`.
 - Si falta habilitar Google Calendar API, la revisión lo dice; ver `docs/google-cloud.md`.
 
@@ -40,7 +47,7 @@ powershell -ExecutionPolicy Bypass -File despliegue\windows\instalar-tarea.ps1
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File despliegue\windows\crear-instalador.ps1   # app + motor
-.\target\release\bundle\nsis\Pendientes_0.5.0_x64-setup.exe
+.\target\release\bundle\nsis\Pendientes_0.6.0_x64-setup.exe
 # Después de instalar, la revisión de cada hora debe usar el motor instalado:
 powershell -ExecutionPolicy Bypass -File despliegue\windows\instalar-tarea.ps1 -Motor "$env:LOCALAPPDATA\Programs\Pendientes\motor.exe"
 ```

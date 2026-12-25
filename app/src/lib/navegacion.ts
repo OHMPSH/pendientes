@@ -27,6 +27,8 @@ export const COLOR_CALENDARIO: Record<string, string> = {
   personal: "#c9a9b4",
   trabajo: "#b7a6d9",
   postulaciones: "#d8c3a5",
+  pagos: "#e08e79",
+  pendientes: "#9fb4c7",
 };
 
 export const MODULOS: DefModulo[] = [
@@ -109,6 +111,8 @@ export const MODULOS: DefModulo[] = [
     icono: "calendario",
     vistas: [
       { id: "todos", nombre: "Todos", icono: "calendario" },
+      { id: "pagos", nombre: "Pagos", color: COLOR_CALENDARIO.pagos, grupo: "Lo mío" },
+      { id: "pendientes", nombre: "Pendientes", color: COLOR_CALENDARIO.pendientes, grupo: "Lo mío" },
       { id: "personal", nombre: "Personal", color: COLOR_CALENDARIO.personal, grupo: "Calendarios" },
       { id: "trabajo", nombre: "Trabajo", color: COLOR_CALENDARIO.trabajo, grupo: "Calendarios" },
       { id: "postulaciones", nombre: "Postulaciones", color: COLOR_CALENDARIO.postulaciones, grupo: "Calendarios" },

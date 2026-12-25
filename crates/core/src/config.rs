@@ -18,6 +18,8 @@ pub struct Config {
     pub avisos: ConfigAvisos,
     #[serde(default)]
     pub enlaces: ConfigEnlaces,
+    #[serde(default)]
+    pub resumen: ConfigResumen,
     /// Carpeta donde está config.toml (se llena al cargar).
     #[serde(skip)]
     pub carpeta: PathBuf,
@@ -91,6 +93,29 @@ fn ntfy_por_defecto() -> String {
 pub struct ConfigEnlaces {
     /// Ruta del navegador; sin ella se usa el predeterminado.
     pub navegador: Option<PathBuf>,
+}
+
+/// Quién redacta el resumen de la mañana cuando Claude está conectado.
+#[derive(Debug, Clone, Deserialize)]
+pub struct ConfigResumen {
+    /// Modelo de Claude; por defecto el más económico.
+    #[serde(default = "modelo_por_defecto")]
+    pub modelo: String,
+    /// Ruta de claude; sin ella se busca.
+    pub programa: Option<PathBuf>,
+}
+
+impl Default for ConfigResumen {
+    fn default() -> Self {
+        ConfigResumen {
+            modelo: modelo_por_defecto(),
+            programa: None,
+        }
+    }
+}
+
+fn modelo_por_defecto() -> String {
+    "haiku".into()
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]

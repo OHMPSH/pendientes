@@ -24,7 +24,7 @@ use crate::error::{Error, Resultado};
 pub use avisos::Aviso;
 pub use calendario::{Calendario, EventoCalendario};
 pub use cambios_excel::CambioExcel;
-pub use cobros::{Deuda, Suscripcion};
+pub use cobros::{Cobro, Deuda, Suscripcion};
 pub use correos::Correo;
 pub use cuentas::{COLORES_CUENTA, Cuenta};
 pub use deseos::{Deseo, DeseoGuardar};

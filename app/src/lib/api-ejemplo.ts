@@ -17,9 +17,11 @@ import type {
   Cambio,
   Estado,
   EstadoApp,
+  EstadoClaude,
   Pendiente,
   PendienteNuevo,
   Resumen,
+  ResumenDia,
   ResultadoAsignar,
   Revision,
   Vacante,
@@ -226,6 +228,40 @@ export async function guardarHabito(h: HabitoNuevo | Habito): Promise<Habito> {
   const nuevo: Habito = { ...h, id: Math.max(0, ...per.habitos.map((x) => x.id)) + 1, hechos: [] };
   per.habitos.push(nuevo);
   return nuevo;
+}
+
+// Resumen de ejemplo (todo inventado). Tarda un poco, como el de verdad.
+let claude: EstadoClaude = "desconectado";
+let delDia: ResumenDia | null = null;
+export async function resumenDia(): Promise<ResumenDia | null> {
+  return delDia;
+}
+export async function actualizarResumen(): Promise<ResumenDia> {
+  await new Promise((r) => setTimeout(r, 1500));
+  delDia = {
+    frase: "Hoy vence el recibo de luz y tienes una entrevista a las 11:30; lo demás puede esperar.",
+    puntos: [
+      { tipo: "pendiente", texto: "Renovar la credencial de la biblioteca: venció ayer." },
+      { tipo: "cita", texto: "Entrevista por videollamada, hoy a las 11:30." },
+      { tipo: "pago", texto: "El recibo de luz vence hoy." },
+      { tipo: "pago", texto: "Películas se cobra en 5 días." },
+      { tipo: "correo", texto: "Tu paquete de la tienda de electrónica llega hoy entre 14:00 y 18:00." },
+      { tipo: "postulacion", texto: "Una empresa vio tu CV y otra te pide elegir horario para una llamada." },
+    ],
+    hecho: `${diaLocal()}T07:31:00`,
+    conClaude: claude === "conectado",
+    nota: null,
+  };
+  return delDia;
+}
+export async function estadoClaude(): Promise<EstadoClaude> {
+  return claude;
+}
+export async function conectarClaude(): Promise<void> {
+  claude = "conectado";
+}
+export async function desconectarClaude(): Promise<void> {
+  claude = "desconectado";
 }
 
 export async function eventos(): Promise<Evento[]> {

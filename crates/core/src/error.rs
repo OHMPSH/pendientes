@@ -55,6 +55,9 @@ pub enum Error {
     #[error("aviso: {0}")]
     Aviso(String),
 
+    #[error("{0}")]
+    Claude(String),
+
     #[error("almacén de secretos: {0}")]
     Secretos(String),
 }
