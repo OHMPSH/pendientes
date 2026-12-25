@@ -459,12 +459,12 @@ fn enlace_de_gmail_en_la_cuenta_correcta() {
         .unwrap();
     assert_eq!(
         db.enlace_gmail(ev).unwrap(),
-        "https://mail.google.com/mail/?authuser=trabajo%40ejemplo.mx#all/18f3a0bc12"
+        "https://accounts.google.com/AccountChooser?Email=trabajo%40ejemplo.mx&continue=https%3A%2F%2Fmail.google.com%2Fmail%2F%23all%2F18f3a0bc12"
     );
     db.asignar_cuenta_correo(ev, cuenta).unwrap();
     assert_eq!(
         db.enlace_gmail(ev).unwrap(),
-        "https://mail.google.com/mail/?authuser=yo%2Ba%40ejemplo.mx#all/18f3a0bc12"
+        "https://accounts.google.com/AccountChooser?Email=yo%2Ba%40ejemplo.mx&continue=https%3A%2F%2Fmail.google.com%2Fmail%2F%23all%2F18f3a0bc12"
     );
     // Un id que no es de Gmail nunca llega al navegador.
     let raro = db

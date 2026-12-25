@@ -105,11 +105,17 @@ impl Db {
         if gmail_id.is_empty() || !gmail_id.bytes().all(|b| b.is_ascii_alphanumeric()) {
             return Err(Error::Google("ese correo no tiene enlace".into()));
         }
-        // authuser elige la cuenta cuando el navegador tiene varias sesiones de Google.
-        let cuenta = cuenta.map_or(String::new(), |c| format!("?authuser={}", para_url(&c)));
-        Ok(format!(
-            "https://mail.google.com/mail/{cuenta}#all/{gmail_id}"
-        ))
+        let correo = format!("https://mail.google.com/mail/#all/{gmail_id}");
+        // Pasa por el selector de cuentas: si el navegador no tiene esa sesión, la pide. Con
+        // ?authuser= Gmail abriría sin avisar la cuenta principal, donde el correo no existe.
+        Ok(match cuenta {
+            Some(c) => format!(
+                "https://accounts.google.com/AccountChooser?Email={}&continue={}",
+                para_url(&c),
+                para_url(&correo)
+            ),
+            None => correo,
+        })
     }
 
     fn cambiar_correo(&self, sql: &str, id: i64, valor: impl ToSql) -> Resultado<()> {
