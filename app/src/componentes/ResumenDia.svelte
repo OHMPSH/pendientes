@@ -91,14 +91,16 @@
   {#if r}
     <div class="contenido" class:viejo={haciendo}>
       <p class="frase">{r.frase}</p>
+      {#each r.explicacion as x, i (i)}<p class="explicacion">{x.texto}</p>{/each}
       {#if r.puntos.length}
+        <h3>Para revisar</h3>
         <ul>
           {#each r.puntos as p, i (i)}
             {@const t = TIPOS[p.tipo]}
             <li>
               <button class="punto" aria-expanded={seDespliega(p) ? abierto === p.texto : undefined} onclick={() => abrir(p)}>
                 <span class="icono" title={t.nombre}><Icono nombre={t.icono} tam={18} /></span>
-                <span>{p.texto}</span>
+                <span>{#if p.urgente}<strong class="urgente">Urgente</strong>{/if}{p.texto}</span>
                 {#if seDespliega(p)}<span class="icono flecha"><Icono nombre="derecha" tam={16} /></span>{/if}
               </button>
               {#if p.correos.length}
@@ -165,11 +167,32 @@
     line-height: 1.45;
     text-wrap: pretty;
   }
+  .explicacion {
+    max-width: 80ch;
+    margin-top: var(--esp-3);
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+  h3 {
+    margin-top: var(--esp-5);
+    font-size: var(--t-s);
+    font-weight: 600;
+  }
+  .urgente {
+    margin-right: var(--esp-2);
+    padding: 1px 8px;
+    border: 1px solid var(--acento-borde);
+    border-radius: var(--radio-chip);
+    background: var(--acento-fondo);
+    color: var(--acento-claro);
+    font-size: var(--t-xs);
+    font-weight: 600;
+  }
   ul {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
     column-gap: var(--esp-5);
-    margin: var(--esp-3) 0 0;
+    margin: var(--esp-1) 0 0;
     padding: 0;
     list-style: none;
   }

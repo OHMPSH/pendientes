@@ -312,7 +312,7 @@ fn procesar_correo(
             remitente: correo.remitente.clone(),
             asunto: correo.asunto.clone(),
             fecha: correo.fecha,
-            extracto: correo.cuerpo.as_deref().map(extracto).unwrap_or_default(),
+            extracto: extracto(correo.cuerpo.as_deref().unwrap_or(&correo.adelanto)),
             reglas: coincidencias
                 .iter()
                 .map(|c| c.regla_id.as_str())
@@ -642,13 +642,33 @@ fn aplicar_cambios_excel(
     }
 }
 
-/// Primeros caracteres del cuerpo, en una sola línea.
+/// Primeros caracteres del cuerpo, en una sola línea y sin el relleno invisible de los boletines.
 fn extracto(cuerpo: &str) -> String {
     cuerpo
+        .replace(
+            |c| {
+                matches!(
+                    c,
+                    '\u{ad}' | '\u{34f}' | '\u{200b}'..='\u{200f}' | '\u{feff}'
+                )
+            },
+            "",
+        )
         .split_whitespace()
         .collect::<Vec<_>>()
         .join(" ")
         .chars()
         .take(EXTRACTO)
         .collect()
+}
+
+#[cfg(test)]
+mod pruebas {
+    #[test]
+    fn el_extracto_va_sin_relleno_invisible() {
+        assert_eq!(
+            super::extracto("Tu\n recibo \u{34f} \u{200c} \u{34f}\u{200c} llegó"),
+            "Tu recibo llegó"
+        );
+    }
 }

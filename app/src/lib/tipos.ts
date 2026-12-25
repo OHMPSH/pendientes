@@ -236,10 +236,13 @@ export interface PuntoResumen {
   correo?: number | null;
   /** Día de la cita o del pago. */
   dia?: string | null;
+  urgente?: boolean;
 }
 
 export interface ResumenDia {
   frase: string;
+  /** Lo que llegó, contado en texto, un párrafo por tema. */
+  explicacion: { texto: string; correos: number[] }[];
   puntos: PuntoResumen[];
   /** Cuándo se hizo. */
   hecho: string;

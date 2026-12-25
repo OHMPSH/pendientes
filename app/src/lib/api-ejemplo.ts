@@ -280,10 +280,15 @@ export async function actualizarResumen(): Promise<ResumenDia> {
   await new Promise((r) => setTimeout(r, 1500));
   delDia = {
     frase: "Hoy vence el recibo de luz y tienes una entrevista a las 11:30; lo demás puede esperar.",
+    explicacion: [
+      { texto: "La compañía de luz mandó tu recibo y vence hoy.", correos: [] },
+      { texto: "Tu paquete de la tienda de electrónica llega hoy por la tarde; no tienes que hacer nada.", correos: [] },
+      { texto: "Lo demás es publicidad.", correos: [] },
+    ],
     puntos: [
       { tipo: "pendiente", texto: "Renovar la credencial de la biblioteca: venció ayer.", correos: [] },
       { tipo: "cita", texto: "Entrevista por videollamada, hoy a las 11:30.", correos: [] },
-      { tipo: "pago", texto: "El recibo de luz vence hoy.", correos: [] },
+      { tipo: "pago", texto: "El recibo de luz vence hoy.", correos: [], urgente: true },
       { tipo: "pago", texto: "Películas se cobra en 5 días.", correos: [] },
       { tipo: "correo", texto: "Tu paquete de la tienda de electrónica llega hoy entre 14:00 y 18:00.", correos: [] },
       { tipo: "postulacion", texto: "Una empresa vio tu CV y otra te pide elegir horario para una llamada.", correos: [] },

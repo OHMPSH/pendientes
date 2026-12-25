@@ -65,6 +65,7 @@ fn cierra_una_vacante_en_copia_del_excel_real() {
         ),
         fecha: pendientes_core::tiempo::ahora(),
         cuerpo: None,
+        adelanto: String::new(),
     });
     let cuenta = db
         .asegurar_cuenta("Trabajo", &cfg.google.correo, "")

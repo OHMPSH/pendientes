@@ -74,6 +74,7 @@ fn correo(id: &str, remitente: &str, asunto: &str) -> CorreoEntrante {
         asunto: asunto.into(),
         fecha: AHORA - 3600,
         cuerpo: None,
+        adelanto: String::new(),
     }
 }
 

@@ -166,6 +166,7 @@ pub fn correo_de_metadatos(r: &Value) -> CorreoEntrante {
         asunto: encabezado("Subject"),
         fecha: fecha_ms / 1000,
         cuerpo: None,
+        adelanto: mail_parser::decoders::html::html_to_text(r["snippet"].as_str().unwrap_or("")),
     }
 }
 
@@ -227,7 +228,7 @@ mod pruebas {
     #[test]
     fn metadatos() {
         let r: Value = serde_json::from_str(
-            r#"{"id":"18c","internalDate":"1797000000123","payload":{"headers":[
+            r#"{"id":"18c","internalDate":"1797000000123","snippet":"Tu recibo&#39;s listo &amp; pagado","payload":{"headers":[
                 {"name":"Subject","value":"Proceso finalizado: Analista"},
                 {"name":"From","value":"Computrabajo <postulaciones@computrabajo.com>"}]}}"#,
         )
@@ -237,6 +238,7 @@ mod pruebas {
         assert_eq!(c.asunto, "Proceso finalizado: Analista");
         assert!(c.remitente.contains("computrabajo.com"));
         assert_eq!(c.fecha, 1_797_000_000);
+        assert_eq!(c.adelanto.trim(), "Tu recibo's listo & pagado");
     }
 
     #[test]

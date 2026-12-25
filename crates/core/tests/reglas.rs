@@ -18,6 +18,7 @@ fn correo(remitente: &str, asunto: &str, cuerpo: Option<&str>) -> CorreoEntrante
         asunto: asunto.into(),
         fecha: 0,
         cuerpo: cuerpo.map(Into::into),
+        adelanto: String::new(),
     }
 }
 

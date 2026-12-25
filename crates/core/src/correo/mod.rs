@@ -19,6 +19,8 @@ pub struct CorreoEntrante {
     pub fecha: i64,
     /// Texto del cuerpo; solo se descarga si alguna regla lo necesita.
     pub cuerpo: Option<String>,
+    /// Adelanto del texto que Gmail da junto con los encabezados.
+    pub adelanto: String,
 }
 
 /// De dónde salen los correos. Gmail en producción; una lista fija en las pruebas.

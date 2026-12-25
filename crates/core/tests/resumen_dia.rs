@@ -60,7 +60,9 @@ fn por_reglas_pone_primero_lo_vencido() {
     pendiente(&db, "Después", Some("2027-01-20"));
     pendiente(&db, "Algún día", None);
     suscripcion(&db, "Música", "2026-12-25", false);
-    suscripcion(&db, "Nube", "2026-12-28", true);
+    suscripcion(&db, "Nube", "2026-12-31", true);
+    // A cinco días todavía no toca avisar.
+    suscripcion(&db, "Gimnasio", "2026-12-29", false);
     suscripcion(&db, "Lejana", "2027-02-01", false);
     let x = r::por_reglas(&db, a_las(24, 8)).unwrap();
     let textos: Vec<&str> = x.puntos.iter().map(|p| p.texto.as_str()).collect();
@@ -70,13 +72,13 @@ fn por_reglas_pone_primero_lo_vencido() {
             "Atrasado: venció el 20 dic.",
             "Para hoy: es para hoy.",
             "Música se cobra mañana.",
-            "Cancela Nube antes del cobro: se cobra el 28 dic.",
             "Tienes 1 pendiente sin fecha.",
+            "Cancela Nube antes del cobro: se cobra en una semana, el 31 dic.",
         ]
     );
     assert_eq!(
         x.frase,
-        "Tienes 1 pendiente vencido, 1 pendiente para hoy y 2 pagos esta semana."
+        "Tienes 1 pendiente vencido, 1 pendiente para hoy y 3 pagos esta semana."
     );
 }
 
@@ -389,4 +391,92 @@ fn un_correo_sin_regla_se_puede_ver_y_volver_pendiente_personal() {
     assert_eq!(c[0].categoria, "sin_clasificar");
     db.pendiente_de_correo(1, a_las(24, 8)).unwrap();
     assert_eq!(db.pendientes().unwrap()[0].lista, "Personal");
+}
+
+#[test]
+fn los_pagos_se_avisan_una_semana_y_un_dia_antes_aunque_claude_los_olvide() {
+    let db = Db::en_memoria().unwrap();
+    let cuando = a_las(24, 8);
+    for (nombre, dia) in [
+        ("Semana", "2026-12-31"),
+        ("Seis", "2026-12-30"),
+        ("Mañana", "2026-12-25"),
+        ("Dos", "2026-12-26"),
+    ] {
+        suscripcion(&db, nombre, dia, false);
+    }
+    db.insertar_evento(
+        &NuevoEvento {
+            gmail_id: "luz".into(),
+            remitente: "\"Luz\" <x@ejemplo.mx>".into(),
+            asunto: "Tu recibo".into(),
+            fecha: a_las(23, 7),
+            resultado: "ok".into(),
+            categoria: "pago".into(),
+            limite: Some("2026-12-25".into()),
+            ..Default::default()
+        },
+        cuando,
+    )
+    .unwrap();
+    // Leído no es pagado: se sigue avisando.
+    db.leer_correo(1).unwrap();
+    let texto = r#"{"frase":"Nada urgente.","puntos":[{"tipo":"pago","texto":"Repetido"},
+        {"tipo":"cita","texto":"Dentista"}]}"#;
+    let x = r::ligar(&db, r::interpretar(texto, cuando).unwrap()).unwrap();
+    let x = r::con_pagos(&db, x, cuando).unwrap();
+    let vistos: Vec<(&str, bool)> = x
+        .puntos
+        .iter()
+        .map(|p| (p.texto.as_str(), p.urgente))
+        .collect();
+    assert_eq!(
+        vistos,
+        [
+            ("Mañana se cobra mañana.", true),
+            ("El pago de Luz vence mañana.", true),
+            ("Dentista", false),
+            ("Semana se cobra en una semana, el 31 dic.", false),
+        ]
+    );
+    r::guardar(&db, &x, cuando).unwrap();
+    assert_eq!(r::guardado(&db, cuando).unwrap().unwrap().puntos.len(), 4);
+    db.atender_correo(1, true).unwrap();
+    assert_eq!(r::guardado(&db, cuando).unwrap().unwrap().puntos.len(), 3);
+}
+
+#[test]
+fn la_explicacion_deja_de_contar_lo_ya_abierto() {
+    let db = Db::en_memoria().unwrap();
+    let cuando = a_las(24, 8);
+    llega(&db, "1", "Alerta");
+    llega(&db, "2", "Otra");
+    let texto = r#"{"frase":"Hola.","explicacion":[{"texto":"Google avisó.","correos":[1]},
+        {"texto":"Lo demás es publicidad.","correos":[2]},{"texto":"Hoy es fiesta."},{"texto":" "}],
+        "puntos":[{"tipo":"correo","texto":"Alerta","correos":[1],"urgente":true}]}"#;
+    let x = r::interpretar(texto, cuando).unwrap();
+    assert_eq!(x.explicacion.len(), 3);
+    assert!(x.puntos[0].urgente);
+    r::guardar(&db, &x, cuando).unwrap();
+    db.leer_correo(1).unwrap();
+    let quedan: Vec<String> = r::guardado(&db, cuando)
+        .unwrap()
+        .unwrap()
+        .explicacion
+        .into_iter()
+        .map(|p| p.texto)
+        .collect();
+    assert_eq!(quedan, ["Lo demás es publicidad.", "Hoy es fiesta."]);
+}
+
+#[test]
+fn sin_claude_tambien_cuenta_lo_que_llego() {
+    let db = Db::en_memoria().unwrap();
+    for n in 1..=9 {
+        llega(&db, &n.to_string(), &format!("Asunto {n}"));
+    }
+    let x = r::por_reglas(&db, a_las(24, 8)).unwrap();
+    assert_eq!(x.explicacion.len(), 8);
+    assert_eq!(x.explicacion[0].texto, "Google te escribió: «Asunto 9».");
+    assert_eq!(x.explicacion[7].texto, "Hay 2 correos más sin abrir.");
 }

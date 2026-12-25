@@ -45,6 +45,9 @@ Centro personal de seguimiento de postulaciones. Motor en Rust; app Tauri en la 
 - Postulaciones sin respuesta (`plazo.rs`): pasados los días elegidos en Ajustes (30; 0 = nunca) sin ningún correo,
   `motor run` las pasa a Rechazado y lo anota en el Excel. No corre si falló el correo de la cuenta de trabajo.
 - Los correos que ya se abrieron en Gmail se marcan leídos en cada corrida y salen del resumen del día.
+- Resumen del día: explicación en texto de lo que llegó y, abajo, puntos que se despliegan. Los pagos los agrega
+  `resumen_dia::con_pagos` por reglas (7 días antes, 1 día antes y ese día), no Claude. Cada parte y cada punto
+  llevan los id de sus correos para quitarse al abrirlos.
 - Calendario: `motor run` lee Google Calendar (solo lectura) de cada cuenta después de su correo.
   El grupo y la visibilidad se eligen en Ajustes; ninguna corrida los cambia.
 
