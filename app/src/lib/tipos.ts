@@ -100,8 +100,8 @@ export interface Resumen {
   vencidos: Pendiente[];
   recientes: CambioReciente[];
   porRevisar: number;
-  /** Ofertas por ver (solo en «Tengo trabajo»). */
-  ofertas: number;
+  /** Ofertas por ver; null en «Busco trabajo». */
+  ofertas: number | null;
   ultimaRevision: string;
 }
 

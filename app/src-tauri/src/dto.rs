@@ -200,7 +200,7 @@ pub struct Resumen {
     pub vencidos: Vec<Pendiente>,
     pub recientes: Vec<Reciente>,
     pub por_revisar: i64,
-    pub ofertas: i64,
+    pub ofertas: Option<i64>,
     pub ultima_revision: String,
 }
 

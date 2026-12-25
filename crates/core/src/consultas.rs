@@ -27,8 +27,8 @@ pub struct Resumen {
     pub cerradas: i64,
     pub recientes: Vec<CambioReciente>,
     pub por_revisar: i64,
-    /// Ofertas por ver; siempre 0 si busca trabajo.
-    pub ofertas: i64,
+    /// Ofertas por ver; `None` si busca trabajo.
+    pub ofertas: Option<i64>,
     /// Inicio de la última corrida del motor (ISO), si hubo.
     pub ultima_revision: Option<String>,
     /// Pendientes sin hacer cuyo día límite ya pasó.
@@ -72,7 +72,7 @@ pub fn resumen(db: &Db, hoy: &str) -> Resultado<Resumen> {
         cerradas,
         recientes: db.cambios_recientes(RECIENTES)?,
         por_revisar: db.eventos_por_revisar()?.len() as i64,
-        ofertas: ofertas_por_ver(db)?.unwrap_or(0),
+        ofertas: ofertas_por_ver(db)?,
         ultima_revision: db.ultima_ejecucion()?.map(|(inicio, ..)| inicio),
         vencidos,
         evaluaciones,
@@ -80,7 +80,7 @@ pub fn resumen(db: &Db, hoy: &str) -> Resultado<Resumen> {
 }
 
 /// Contadores del riel: correo importante sin atender, pendientes vencidos o de hoy y
-/// correos de postulaciones por revisar (más las ofertas por ver). La clave `ofertas` solo
+/// correos de postulaciones por revisar. La clave `ofertas` solo
 /// está en el modo «Tengo trabajo»: con ella la app sabe si muestra esa vista.
 pub fn contadores(db: &Db, hoy: &str) -> Resultado<HashMap<&'static str, i64>> {
     let correo = db
@@ -93,14 +93,13 @@ pub fn contadores(db: &Db, hoy: &str) -> Resultado<HashMap<&'static str, i64>> {
         .iter()
         .filter(|p| !p.hecho && p.fecha_limite.as_deref().is_some_and(|l| l <= hoy))
         .count() as i64;
-    let por_ver = ofertas_por_ver(db)?;
-    let postulaciones = db.eventos_por_revisar()?.len() as i64 + por_ver.unwrap_or(0);
+    let postulaciones = db.eventos_por_revisar()?.len() as i64;
     let mut n = HashMap::from([
         ("correo", correo),
         ("pendientes", pendientes),
         ("postulaciones", postulaciones),
     ]);
-    if let Some(por_ver) = por_ver {
+    if let Some(por_ver) = ofertas_por_ver(db)? {
         n.insert("ofertas", por_ver);
     }
     Ok(n)

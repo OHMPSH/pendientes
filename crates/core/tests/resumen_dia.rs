@@ -1,6 +1,6 @@
 //! Pruebas del resumen de la mañana.
 
-use pendientes_core::db::{Db, Deuda, NuevoEvento, PendienteGuardar, Suscripcion};
+use pendientes_core::db::{Db, Deuda, NuevoEvento, PendienteCorreo, PendienteGuardar, Suscripcion};
 use pendientes_core::ofertas;
 use pendientes_core::resumen_dia as r;
 
@@ -172,7 +172,7 @@ fn el_resumen_dura_hasta_las_cinco_de_la_manana_siguiente() {
 }
 
 #[test]
-fn claude_sabe_si_ya_tengo_trabajo_y_solo_recibe_las_ofertas() {
+fn con_trabajo_el_resumen_no_lleva_nada_de_postulaciones() {
     let db = Db::en_memoria().unwrap();
     let cuando = a_las(24, 8);
     for (id, remitente, asunto, resultado) in [
@@ -214,30 +214,43 @@ fn claude_sabe_si_ya_tengo_trabajo_y_solo_recibe_las_ofertas() {
         )
         .unwrap();
     }
+    db.crear_pendiente(
+        &PendienteCorreo {
+            titulo: "Preparar entrevista",
+            notas: "",
+            vacante_id: None,
+            evento_id: Some(1),
+            prioridad: 3,
+            lista: "Trabajo",
+            fecha_limite: Some("2026-12-24".into()),
+        },
+        cuando,
+    )
+    .unwrap();
     let d = r::datos(&db, cuando).unwrap();
-    assert_eq!(d["trabajo"]["modo"], "busca trabajo");
     assert_eq!(d["correos_ultimos_2_dias"].as_array().unwrap().len(), 4);
+    assert_eq!(d["pendientes"].as_array().unwrap().len(), 1);
 
     let mut p = ofertas::preferencias(&db).unwrap();
     p.con_trabajo = true;
     ofertas::guardar_preferencias(&db, &p).unwrap();
     let d = r::datos(&db, cuando).unwrap();
-    assert_eq!(d["trabajo"]["modo"], "tiene trabajo");
-    assert_eq!(d["trabajo"]["ofertas"][0]["puesto"], "Analista");
-    assert_eq!(
-        d["trabajo"]["ofertas"][0]["motivo"],
-        "paga más que su sueldo"
-    );
     let correos = d["correos_ultimos_2_dias"].as_array().unwrap();
     assert_eq!(correos.len(), 1);
     assert_eq!(correos[0]["asunto"], "Aviso de la escuela");
-    assert!(!d.to_string().contains("43,210"));
-    assert!(r::INSTRUCCIONES.contains("tiene trabajo"));
-
+    let todo = d.to_string();
+    for no in ["postulacion", "oferta", "Analista", "Preparar entrevista"] {
+        assert!(!todo.contains(no), "{no}: {todo}");
+    }
     let x = r::por_reglas(&db, cuando).unwrap();
-    assert!(
-        x.puntos
-            .iter()
-            .any(|p| p.texto == "1 oferta de trabajo que te puede convenir.")
-    );
+    assert_eq!(x.frase, "Hoy no tienes nada con fecha.");
+    assert!(x.puntos.is_empty(), "{:?}", x.puntos);
+
+    // Uno que ya estaba hecho, o que Claude redactó con postulaciones, sale sin ellas.
+    let texto = r#"{"frase":"Hola.","puntos":[{"tipo":"postulacion","texto":"Oferta"},{"tipo":"cita","texto":"Dentista"}]}"#;
+    let hecho = r::interpretar(texto, cuando).unwrap();
+    r::guardar(&db, &hecho, cuando).unwrap();
+    let puntos = r::guardado(&db, cuando).unwrap().unwrap().puntos;
+    assert_eq!(puntos.len(), 1);
+    assert_eq!(puntos[0].texto, "Dentista");
 }

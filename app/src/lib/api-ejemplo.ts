@@ -138,7 +138,7 @@ export async function resumen(): Promise<Resumen> {
     vencidos: abiertos.filter((p) => p.limite !== null && p.limite < hoy()),
     recientes,
     porRevisar: ej.revisiones.length,
-    ofertas: ej.modoTrabajo.conTrabajo ? porVer().length : 0,
+    ofertas: ej.modoTrabajo.conTrabajo ? porVer().length : null,
     ultimaRevision: ej.ultimaRevision,
   };
 }
@@ -320,7 +320,7 @@ export async function contadores(): Promise<Record<string, number>> {
   return {
     correo: per.correos.filter((c) => c.importante && !c.atendido).length,
     pendientes: ej.pendientes.filter((p) => !p.hecho && p.limite !== null && p.limite <= h).length,
-    postulaciones: ej.revisiones.length + (ej.modoTrabajo.conTrabajo ? porVer().length : 0),
+    postulaciones: ej.revisiones.length,
     ...(ej.modoTrabajo.conTrabajo ? { ofertas: porVer().length } : {}),
   };
 }

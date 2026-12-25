@@ -13,7 +13,7 @@
   import { delDia, horario } from "../lib/calendario";
   import { racha, tocaEn } from "../lib/rutina";
   import { cuandoVence, cuantos, diaLocal, dinero, horaDe, larga, saludo, separarRemitente } from "../lib/texto";
-  import type { Correo, Deseo, EstadoApp, Habito, Pendiente, Resumen } from "../lib/tipos";
+  import type { Correo, CorreoOferta, Deseo, EstadoApp, Habito, Pendiente, Resumen } from "../lib/tipos";
 
   let { ir, alCambiar }: { ir: (m: Modulo, vista?: string, correo?: number) => void; alCambiar: () => void } = $props();
 
@@ -25,6 +25,7 @@
   let correos: Correo[] = $state([]);
   let deseos: Deseo[] = $state([]);
   let resumen: Resumen | null = $state(null);
+  let ofertas: CorreoOferta["ofertas"] = $state([]);
 
   let proximos: Pendiente[] = $state([]);
   /** Todos los pendientes abiertos, tengan fecha o no. */
@@ -72,7 +73,18 @@
       .sort((a, b) => b.prioridad - a.prioridad)
       .slice(0, 6);
   });
-  const cResumen = cargar(api.resumen, (r) => (resumen = r));
+  const cResumen = cargar(
+    async () => {
+      const r = await api.resumen();
+      return { r, o: r.ofertas ? await api.ofertas() : [] };
+    },
+    ({ r, o }) => {
+      resumen = r;
+      ofertas = o.flatMap((c) => c.ofertas);
+    },
+  );
+  // Con trabajo, Postulaciones baja al final y solo muestra ofertas.
+  const conTrabajo = $derived((resumen as Resumen | null)?.ofertas != null);
 
   const hechos = $derived(habitos.filter((h) => h.hechos.includes(hoy)).length);
   const ahora = Date.now();
@@ -127,6 +139,17 @@
   {/if}
 {/snippet}
 
+{#snippet porRevisar()}
+  {#if resumen?.porRevisar}
+    <button class="aviso" onclick={() => ir("postulaciones", "revisar")}>
+      <Icono nombre="revisar" tam={18} />
+      {resumen.porRevisar === 1
+        ? "1 correo de postulaciones espera que elijas su vacante"
+        : `${resumen.porRevisar} correos de postulaciones esperan que elijas su vacante`}
+    </button>
+  {/if}
+{/snippet}
+
 <div class="pagina">
   <header class="saludo">
     <p class="fecha">{larga(new Date())}</p>
@@ -141,7 +164,7 @@
     </section>
   {:else}
   <ResumenDia {ir} />
-  <div class="rejilla">
+  <div class="rejilla" class:con-trabajo={conTrabajo}>
     <Mosaico def={modulo("pendientes")} titulo="Pendientes" abrir={() => ir("pendientes", "hoy")} clase="pend">
       <Cargando carga={cPendientes} filas={6} alto={46}>
         {#if vencidos.length + deHoy.length === 0}
@@ -231,43 +254,32 @@
       </Cargando>
     </Mosaico>
 
-    <Mosaico def={modulo("postulaciones")} titulo="Postulaciones" abrir={() => ir("postulaciones", "resumen")} clase="post">
-      <Cargando carga={cResumen} filas={4} alto={44}>
-        <ol class="etapas">
-          {#each etapas as e (e.nombre)}
-            <li>
-              <span class="numero">{e.total}</span>
-              <span class="detalle">{e.nombre}</span>
-              <span class="barra" style:--p={e.total / maximo}></span>
-            </li>
-          {/each}
-        </ol>
-        {#if resumen}
-          <ul class="recientes">
-            {#each resumen.recientes.slice(0, 3) as r, i (i)}
+    {#if !conTrabajo}
+      <Mosaico def={modulo("postulaciones")} titulo="Postulaciones" abrir={() => ir("postulaciones", "resumen")} clase="post">
+        <Cargando carga={cResumen} filas={4} alto={44}>
+          <ol class="etapas">
+            {#each etapas as e (e.nombre)}
               <li>
-                <span class="titulo">{r.vacante}</span>
-                <span class="estado" style:--c={colorEstado(r.nuevo)}>{r.nuevo}</span>
+                <span class="numero">{e.total}</span>
+                <span class="detalle">{e.nombre}</span>
+                <span class="barra" style:--p={e.total / maximo}></span>
               </li>
             {/each}
-          </ul>
-        {/if}
-        {#if resumen?.ofertas}
-          <button class="aviso" onclick={() => ir("postulaciones", "ofertas")}>
-            <Icono nombre="estrella" tam={18} />
-            {resumen.ofertas === 1 ? "1 oferta que te puede convenir" : `${resumen.ofertas} ofertas que te pueden convenir`}
-          </button>
-        {/if}
-        {#if resumen?.porRevisar}
-          <button class="aviso" onclick={() => ir("postulaciones", "revisar")}>
-            <Icono nombre="revisar" tam={18} />
-            {resumen.porRevisar === 1
-              ? "1 correo de postulaciones espera que elijas su vacante"
-              : `${resumen.porRevisar} correos de postulaciones esperan que elijas su vacante`}
-          </button>
-        {/if}
-      </Cargando>
-    </Mosaico>
+          </ol>
+          {#if resumen}
+            <ul class="recientes">
+              {#each resumen.recientes.slice(0, 3) as r, i (i)}
+                <li>
+                  <span class="titulo">{r.vacante}</span>
+                  <span class="estado" style:--c={colorEstado(r.nuevo)}>{r.nuevo}</span>
+                </li>
+              {/each}
+            </ul>
+          {/if}
+          {@render porRevisar()}
+        </Cargando>
+      </Mosaico>
+    {/if}
 
     <Mosaico def={modulo("deseos")} titulo="Deseos" abrir={() => ir("deseos")} clase="deseos">
       <Cargando carga={cDeseos} filas={3} alto={36} columnas="repeat(3, 1fr)">
@@ -286,6 +298,31 @@
         {/if}
       </Cargando>
     </Mosaico>
+
+    {#if conTrabajo}
+      <Mosaico def={modulo("postulaciones")} titulo="Ofertas de trabajo" abrir={() => ir("postulaciones", "ofertas")} clase="deseos">
+        <Cargando carga={cResumen} filas={3} alto={46}>
+          {#if ofertas.length === 0}
+            <p class="vacio">Ninguna oferta nueva que te convenga.</p>
+          {:else}
+            <p class="nota">Para verlas cuando quieras, no son pendientes.</p>
+            <ul class="filas">
+              {#each ofertas.slice(0, 3) as o, i (i)}
+                <li>
+                  <div class="cuerpo">
+                    <span class="titulo">{o.puesto}</span>
+                    <span class="detalle">{o.empresa}</span>
+                  </div>
+                  <span class="cuando">{o.sueldo || "Empresa reconocida"}</span>
+                </li>
+              {/each}
+            </ul>
+            {#if ofertas.length > 3}<p class="nota">Hay {ofertas.length - 3} más en Postulaciones.</p>{/if}
+          {/if}
+          {@render porRevisar()}
+        </Cargando>
+      </Mosaico>
+    {/if}
   </div>
   {/if}
 </div>
@@ -350,6 +387,13 @@
   }
   .rejilla :global(.deseos) {
     grid-column: span 12;
+  }
+  .con-trabajo :global(.correo) {
+    grid-column: span 12;
+  }
+  .nota {
+    color: var(--texto-2);
+    font-size: var(--t-s);
   }
   ul,
   ol {

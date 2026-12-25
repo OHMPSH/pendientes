@@ -230,16 +230,16 @@ fn ofertas_solo_cuentan_en_tengo_trabajo() {
         .unwrap();
     let c = contadores(&db, HOY).unwrap();
     assert!(!c.contains_key("ofertas"));
-    assert_eq!(c["postulaciones"], 0);
-    assert_eq!(resumen(&db, HOY).unwrap().ofertas, 0);
+    assert_eq!(resumen(&db, HOY).unwrap().ofertas, None);
 
     let mut p = ofertas::preferencias(&db).unwrap();
     p.con_trabajo = true;
     ofertas::guardar_preferencias(&db, &p).unwrap();
     let c = contadores(&db, HOY).unwrap();
     assert_eq!(c["ofertas"], 1);
-    assert_eq!(c["postulaciones"], 1);
-    assert_eq!(resumen(&db, HOY).unwrap().ofertas, 1);
+    // El globo del menú es para lo que hay que atender: una oferta no lo es.
+    assert_eq!(c["postulaciones"], 0);
+    assert_eq!(resumen(&db, HOY).unwrap().ofertas, Some(1));
     assert_eq!(
         contadores_vista(&db, "postulaciones", HOY).unwrap()["ofertas"],
         1

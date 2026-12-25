@@ -68,6 +68,7 @@ pub async fn actualizar_resumen(app: AppHandle) -> Result<ResumenDia, String> {
                     ..resumen_dia::por_reglas(&d.db, ahora())?
                 },
             };
+            let r = resumen_dia::sin_postulaciones(&d.db, r)?;
             resumen_dia::guardar(&d.db, &r, ahora())?;
             Ok(r)
         })
