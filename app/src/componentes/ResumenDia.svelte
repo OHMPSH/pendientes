@@ -48,7 +48,31 @@
     else await actualizar();
   }
   empezar();
+
+  /** Vuelve a leer el guardado: sin los correos que ya se abrieron. No llama a Claude. */
+  async function releer() {
+    if (haciendo || !r) return;
+    const nuevo = await api.resumenDia().catch(() => null);
+    if (nuevo && !haciendo) r = nuevo;
+  }
+  async function abrir(p: PuntoResumen) {
+    // Pocos correos se abren directo en Gmail: pueden no estar en el módulo Correo.
+    if (!seAbre(p)) return ir(...TIPOS[p.tipo].ir);
+    await conCada(p, api.abrirCorreo);
+  }
+  const seAbre = (p: PuntoResumen) => p.correos.length > 0 && p.correos.length <= 3;
+  /** Hace algo con cada correo del punto; al quedar leídos, el punto se va. */
+  async function conCada(p: PuntoResumen, hacer: (id: number) => Promise<void>) {
+    try {
+      for (const id of p.correos) await hacer(id);
+    } catch {
+      // El motivo ya se muestra en la franja de aviso.
+    }
+    await releer();
+  }
 </script>
+
+<svelte:window onfocus={releer} />
 
 <section class="tarjeta" aria-label={titulo} aria-busy={haciendo}>
   <header>
@@ -64,10 +88,15 @@
           {#each r.puntos as p, i (i)}
             {@const t = TIPOS[p.tipo]}
             <li>
-              <button onclick={() => ir(...t.ir)}>
+              <button class="punto" title={seAbre(p) ? "Abrir en Gmail" : undefined} onclick={() => abrir(p)}>
                 <span class="icono" title={t.nombre}><Icono nombre={t.icono} tam={18} /></span>
                 <span>{p.texto}</span>
               </button>
+              {#if p.correos.length}
+                <button class="visto" aria-label="Ya lo vi: {p.texto}" onclick={() => conCada(p, api.leerCorreo)}>
+                  <Icono nombre="check" tam={16} />Ya lo vi
+                </button>
+              {/if}
             </li>
           {/each}
         </ul>
@@ -134,11 +163,17 @@
     padding: 0;
     list-style: none;
   }
-  li button {
+  li {
     display: flex;
     align-items: flex-start;
     gap: var(--esp-3);
-    width: calc(100% + 2 * var(--esp-2));
+  }
+  .punto {
+    display: flex;
+    flex: 1;
+    align-items: flex-start;
+    gap: var(--esp-3);
+    min-width: 0;
     min-height: 44px;
     margin: 0 calc(-1 * var(--esp-2));
     padding: 10px var(--esp-2);
@@ -148,8 +183,25 @@
     text-align: left;
     line-height: 1.45;
   }
-  li button:hover {
+  .punto:hover,
+  .visto:hover {
     background: var(--superficie-2);
+  }
+  .visto {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--esp-1);
+    min-height: 44px;
+    padding: 0 var(--esp-2);
+    border: 0;
+    border-radius: var(--radio-control);
+    background: none;
+    color: var(--texto-2);
+    font-size: var(--t-s);
+  }
+  .visto:hover {
+    color: var(--texto);
   }
   .icono {
     display: grid;

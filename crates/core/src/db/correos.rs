@@ -4,6 +4,7 @@ use rusqlite::{OptionalExtension, ToSql, params};
 
 use super::Db;
 use crate::error::{Error, Resultado};
+use crate::tiempo::iso;
 
 #[derive(Debug, Clone)]
 pub struct Correo {
@@ -145,6 +146,43 @@ impl Db {
             id,
             true,
         )
+    }
+
+    /// Marca como leídos los correos de la cuenta desde `desde` que ya no están en `sin_leer`.
+    /// Los de antes de tener varias cuentas no la guardaron: son de la de trabajo.
+    pub fn marcar_leidos(
+        &self,
+        cuenta_id: i64,
+        trabajo: bool,
+        desde: i64,
+        sin_leer: &[String],
+    ) -> Resultado<()> {
+        self.conn.execute(
+            "UPDATE eventos_correo SET leido = 1
+             WHERE leido = 0 AND fecha >= ?1
+               AND (cuenta_id = ?2 OR (cuenta_id IS NULL AND ?3))
+               AND gmail_id NOT IN (SELECT value FROM json_each(?4))",
+            params![
+                iso(desde),
+                cuenta_id,
+                trabajo,
+                serde_json::to_string(sin_leer).unwrap_or_else(|_| "[]".into())
+            ],
+        )?;
+        Ok(())
+    }
+
+    /// ¿Ya se abrieron (o ya no existen) todos estos correos?
+    pub fn todos_leidos(&self, ids: &[i64]) -> Resultado<bool> {
+        let mut st = self
+            .conn
+            .prepare("SELECT EXISTS (SELECT 1 FROM eventos_correo WHERE id = ?1 AND leido = 0)")?;
+        for id in ids {
+            if st.query_row([id], |f| f.get(0))? {
+                return Ok(false);
+            }
+        }
+        Ok(true)
     }
 
     /// Cuenta de la que llegó el correo (lo usa el motor al guardar).

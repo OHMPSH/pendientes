@@ -223,14 +223,17 @@ fn con_trabajo_el_resumen_no_lleva_nada_de_postulaciones() {
     )
     .unwrap();
     let d = r::datos(&db, cuando).unwrap();
-    assert_eq!(d["correos_ultimos_2_dias"].as_array().unwrap().len(), 3);
+    assert_eq!(
+        d["correos_sin_abrir_de_2_dias"].as_array().unwrap().len(),
+        3
+    );
     assert_eq!(d["pendientes"].as_array().unwrap().len(), 1);
 
     let mut p = trabajo::preferencias(&db).unwrap();
     p.con_trabajo = true;
     trabajo::guardar_preferencias(&db, &p).unwrap();
     let d = r::datos(&db, cuando).unwrap();
-    let correos = d["correos_ultimos_2_dias"].as_array().unwrap();
+    let correos = d["correos_sin_abrir_de_2_dias"].as_array().unwrap();
     assert_eq!(correos.len(), 1);
     assert_eq!(correos[0]["asunto"], "Aviso de la escuela");
     let todo = d.to_string();
@@ -248,4 +251,65 @@ fn con_trabajo_el_resumen_no_lleva_nada_de_postulaciones() {
     let puntos = r::guardado(&db, cuando).unwrap().unwrap().puntos;
     assert_eq!(puntos.len(), 1);
     assert_eq!(puntos[0].texto, "Dentista");
+}
+
+fn llega(db: &Db, id: &str, asunto: &str) {
+    db.insertar_evento(
+        &NuevoEvento {
+            gmail_id: id.into(),
+            remitente: "Google <x@accounts.google.com>".into(),
+            asunto: asunto.into(),
+            fecha: a_las(24, 7),
+            resultado: "ok".into(),
+            categoria: "seguridad".into(),
+            importante: true,
+            ..Default::default()
+        },
+        a_las(24, 8),
+    )
+    .unwrap();
+}
+
+#[test]
+fn lo_ya_abierto_no_entra_en_el_resumen() {
+    let db = Db::en_memoria().unwrap();
+    llega(&db, "1", "Alerta vieja");
+    llega(&db, "2", "Alerta nueva");
+    db.leer_correo(1).unwrap();
+    let d = r::datos(&db, a_las(24, 8)).unwrap().to_string();
+    assert!(!d.contains("Alerta vieja") && d.contains("Alerta nueva"));
+    let x = r::por_reglas(&db, a_las(24, 8)).unwrap();
+    assert_eq!(x.puntos[0].texto, "Tienes 1 correo importante sin abrir.");
+    db.leer_correo(2).unwrap();
+    assert!(r::por_reglas(&db, a_las(24, 8)).unwrap().puntos.is_empty());
+}
+
+#[test]
+fn al_abrir_el_correo_se_va_del_resumen_ya_hecho() {
+    let db = Db::en_memoria().unwrap();
+    let cuando = a_las(24, 8);
+    llega(&db, "1", "Alerta");
+    llega(&db, "2", "Otra alerta");
+    let texto = r#"{"frase":"Tienes alertas y el dentista.","puntos":[
+        {"tipo":"correo","texto":"Alertas de Google","correos":[1,2]},
+        {"tipo":"cita","texto":"Dentista","correos":"ninguno"}]}"#;
+    let hecho = r::interpretar(texto, cuando).unwrap();
+    assert_eq!(hecho.puntos[0].correos, [1, 2]);
+    r::guardar(&db, &hecho, cuando).unwrap();
+    db.leer_correo(1).unwrap();
+    // Falta uno por abrir: sigue.
+    assert_eq!(r::guardado(&db, cuando).unwrap(), Some(hecho));
+    db.leer_correo(2).unwrap();
+    let x = r::guardado(&db, cuando).unwrap().unwrap();
+    assert_eq!(x.puntos.len(), 1);
+    assert_eq!(x.puntos[0].texto, "Dentista");
+    assert!(!x.frase.contains("alertas"), "{}", x.frase);
+
+    // Si era lo único, lo dice.
+    let texto =
+        r#"{"frase":"Una alerta.","puntos":[{"tipo":"correo","texto":"Alerta","correos":[1]}]}"#;
+    r::guardar(&db, &r::interpretar(texto, cuando).unwrap(), cuando).unwrap();
+    let x = r::guardado(&db, cuando).unwrap().unwrap();
+    assert!(x.puntos.is_empty());
+    assert_eq!(x.frase, "Ya no te queda nada importante por hoy.");
 }

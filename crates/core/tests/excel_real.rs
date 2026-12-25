@@ -15,6 +15,9 @@ impl FuenteCorreo for Uno {
     fn listar_desde(&mut self, _: i64) -> Resultado<Vec<String>> {
         Ok(vec![self.0.id.clone()])
     }
+    fn sin_leer(&mut self, _: i64) -> Resultado<Vec<String>> {
+        Ok(vec![self.0.id.clone()])
+    }
     fn encabezados(&mut self, _: &str) -> Resultado<CorreoEntrante> {
         Ok(self.0.clone())
     }

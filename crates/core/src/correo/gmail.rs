@@ -62,11 +62,10 @@ impl Gmail {
             mensaje_error(&cuerpo)
         )))
     }
-}
 
-impl FuenteCorreo for Gmail {
-    fn listar_desde(&mut self, desde: i64) -> Resultado<Vec<String>> {
-        let consulta = codificar(&consulta_lista(desde, self.excluir_categorias));
+    /// Todos los ids de una búsqueda, del más nuevo al más viejo.
+    fn buscar(&mut self, consulta: &str) -> Resultado<Vec<String>> {
+        let consulta = codificar(consulta);
         let mut ids = Vec::new();
         let mut pagina: Option<String> = None;
         loop {
@@ -78,12 +77,22 @@ impl FuenteCorreo for Gmail {
             ids.extend(ids_de_lista(&r));
             match r["nextPageToken"].as_str() {
                 Some(p) => pagina = Some(p.to_string()),
-                None => break,
+                None => return Ok(ids),
             }
         }
+    }
+}
+
+impl FuenteCorreo for Gmail {
+    fn listar_desde(&mut self, desde: i64) -> Resultado<Vec<String>> {
+        let mut ids = self.buscar(&consulta_lista(desde, self.excluir_categorias))?;
         // Gmail lista del más nuevo al más viejo; se procesan en orden cronológico.
         ids.reverse();
         Ok(ids)
+    }
+
+    fn sin_leer(&mut self, desde: i64) -> Resultado<Vec<String>> {
+        self.buscar(&format!("is:unread after:{desde}"))
     }
 
     fn encabezados(&mut self, id: &str) -> Resultado<CorreoEntrante> {

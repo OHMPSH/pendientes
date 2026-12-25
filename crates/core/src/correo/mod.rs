@@ -25,6 +25,8 @@ pub struct CorreoEntrante {
 pub trait FuenteCorreo {
     /// Ids de los mensajes recibidos desde `desde` (segundos Unix), del más antiguo al más nuevo.
     fn listar_desde(&mut self, desde: i64) -> Resultado<Vec<String>>;
+    /// Ids de los recibidos desde `desde` que siguen sin abrir, en cualquier orden.
+    fn sin_leer(&mut self, desde: i64) -> Resultado<Vec<String>>;
     /// Remitente, asunto y fecha (sin cuerpo).
     fn encabezados(&mut self, id: &str) -> Resultado<CorreoEntrante>;
     /// Texto plano del cuerpo.

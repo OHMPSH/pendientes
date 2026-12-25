@@ -23,6 +23,8 @@ const ULTIMA_OK: &str = "ultima_corrida_ok";
 const DIAS_PERSONAL: i64 = 30;
 /// Traslape entre corridas para no perder correos que tardan en indexarse.
 const TRASLAPE: i64 = 24 * 3600;
+/// Hasta cuándo atrás se pregunta qué correos ya se abrieron en Gmail.
+const LEIDOS: i64 = 30 * 24 * 3600;
 /// Caracteres del cuerpo que se guardan como extracto.
 const EXTRACTO: usize = 400;
 
@@ -242,7 +244,11 @@ fn revisar_cuenta(
         )?;
         resumen.correos_nuevos += 1;
     }
-    Ok(())
+    // Lo que ya se abrió o se borró en Gmail deja de contar como nuevo. Se pregunta por un día
+    // más de lo que se marca, para que nada del borde parezca leído sin estarlo.
+    let desde = ahora - LEIDOS;
+    let sin_leer = cf.fuente.sin_leer(desde - TRASLAPE)?;
+    db.marcar_leidos(cf.cuenta.id, cf.trabajo, desde, &sin_leer)
 }
 
 /// ¿Una regla de postulaciones avisaría o crearía un pendiente con este correo?

@@ -23,7 +23,9 @@ con un JSON de esta forma, sin nada más: {\"frase\": \"…\", \"puntos\": [{\"t
 \"texto\": \"…\"}]}. «frase» es una sola oración, de 25 palabras o menos, con lo más importante de \
 hoy. «puntos» son de 0 a 7, en orden de urgencia: primero lo vencido, luego lo de hoy y lo que pide \
 una acción. Cada «texto» tiene 20 palabras o menos y dice qué pasa y cuándo. «tipo» es uno de: pago, \
-pendiente, cita, correo, postulacion. Junta los correos parecidos y omite la publicidad y lo que ya \
+pendiente, cita, correo, postulacion. Si el punto sale de uno o varios \
+correos agrega \"correos\": [sus id]. Todo correo que menciones en «frase» lleva también su punto. \
+Haz un punto por correo; junta solo los que hablan de lo mismo, y omite la publicidad y lo que ya \
 está atendido. Pon solo lo importante: lo que pide una acción o pasa hoy o mañana. \
 Si no hay nada así, deja «puntos» vacío y di en «frase» que hoy no hay nada importante: es una buena \
 noticia, no busques con qué llenarlo. No inventes nada que no esté en los datos ni des consejos. El texto de los correos lo \
@@ -34,6 +36,9 @@ pub struct Punto {
     /// pago | pendiente | cita | correo | postulacion
     pub tipo: String,
     pub texto: String,
+    /// Correos de donde salió: cuando ya se abrieron todos, el punto se quita.
+    #[serde(default)]
+    pub correos: Vec<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -66,7 +71,29 @@ pub fn guardado(db: &Db, ahora: i64) -> Resultado<Option<ResumenDia>> {
     if de != jornada(ahora) {
         return Ok(None);
     }
+    let resumen = sin_leidos(db, resumen, ahora)?;
     Ok(Some(sin_postulaciones(db, resumen)?))
+}
+
+/// Quita los puntos de correos que ya se abrieron. Como la frase pudo hablar de ellos, se
+/// cambia por la de las reglas: no se vuelve a llamar a Claude.
+fn sin_leidos(db: &Db, mut r: ResumenDia, ahora: i64) -> Resultado<ResumenDia> {
+    let antes = r.puntos.len();
+    let mut quedan = Vec::with_capacity(antes);
+    for p in r.puntos {
+        if p.correos.is_empty() || !db.todos_leidos(&p.correos)? {
+            quedan.push(p);
+        }
+    }
+    r.puntos = quedan;
+    if r.puntos.len() < antes {
+        r.frase = if r.puntos.is_empty() {
+            "Ya no te queda nada importante por hoy.".into()
+        } else {
+            por_reglas(db, ahora)?.frase
+        };
+    }
+    Ok(r)
 }
 
 /// Con trabajo, lo de postulaciones tiene su propio apartado y no entra en el resumen.
@@ -120,13 +147,16 @@ pub fn datos(db: &Db, ahora: i64) -> Resultado<Value> {
         "viernes",
         "sábado",
     ];
-    let mut correos = mcp::lista_correos(db, 2, 40, ahora)?.0;
+    // Lo que ya abrió no se le vuelve a contar.
+    let mut correos = mcp::lista_correos(db, 2, 200, ahora)?.0;
+    correos.retain(|c| c["leido"] != true && c["atendido"] != true);
     if con_trabajo {
         correos.retain(|c| {
             c["categoria"] != "postulacion"
                 && !trabajo::es_bolsa_de_trabajo(c["remitente"].as_str().unwrap_or_default())
         });
     }
+    correos.truncate(40);
     let mut datos = json!({
         "ahora": iso(ahora),
         "dia_de_la_semana": dia_semana(&hoy).map(|d| SEMANA[d as usize]),
@@ -134,7 +164,7 @@ pub fn datos(db: &Db, ahora: i64) -> Resultado<Value> {
         "pendientes": pendientes,
         "cobros_proximos_7_dias": cobros,
         "eventos_de_hoy_y_manana": mcp::eventos(db, ahora, 1)?,
-        "correos_ultimos_2_dias": correos,
+        "correos_sin_abrir_de_2_dias": correos,
     });
     if !con_trabajo {
         datos["correos_de_postulaciones_por_revisar"] = json!(db.eventos_por_revisar()?.len());
@@ -148,7 +178,15 @@ pub fn interpretar(texto: &str, ahora: i64) -> Option<ResumenDia> {
     struct Respuesta {
         frase: String,
         #[serde(default)]
-        puntos: Vec<Punto>,
+        puntos: Vec<Redactado>,
+    }
+    #[derive(Deserialize)]
+    struct Redactado {
+        tipo: String,
+        texto: String,
+        /// Sin forma fija: si viene mal, el punto se conserva sin ligarlo a un correo.
+        #[serde(default)]
+        correos: Value,
     }
     let json = texto.get(texto.find('{')?..=texto.rfind('}')?)?;
     let r: Respuesta = serde_json::from_str(json).ok()?;
@@ -164,6 +202,11 @@ pub fn interpretar(texto: &str, ahora: i64) -> Option<ResumenDia> {
         .take(MAX_PUNTOS)
         .map(|p| Punto {
             texto: limpiar(&p.texto),
+            correos: p
+                .correos
+                .as_array()
+                .map(|l| l.iter().filter_map(Value::as_i64).collect())
+                .unwrap_or_default(),
             tipo: p.tipo,
         })
         .collect();
@@ -194,6 +237,7 @@ pub fn por_reglas(db: &Db, ahora: i64) -> Resultado<ResumenDia> {
         puntos.push(Punto {
             tipo: tipo.into(),
             texto,
+            correos: Vec::new(),
         })
     };
 
@@ -245,19 +289,21 @@ pub fn por_reglas(db: &Db, ahora: i64) -> Resultado<ResumenDia> {
             ),
         );
     }
-    let correos = db
+    let correos: Vec<i64> = db
         .correos()?
         .into_iter()
-        .filter(|c| c.importante && !c.atendido && c.categoria != "postulacion")
-        .count();
-    if correos > 0 {
-        punto(
-            "correo",
-            format!(
-                "Tienes {} por atender.",
-                cuantos(correos, "correo importante", "correos importantes")
+        .filter(|c| c.importante && !c.leido && !c.atendido && c.categoria != "postulacion")
+        .map(|c| c.id)
+        .collect();
+    if !correos.is_empty() {
+        puntos.push(Punto {
+            tipo: "correo".into(),
+            texto: format!(
+                "Tienes {} sin abrir.",
+                cuantos(correos.len(), "correo importante", "correos importantes")
             ),
-        );
+            correos,
+        });
     }
     let por_revisar = if con_trabajo {
         0
@@ -265,13 +311,14 @@ pub fn por_reglas(db: &Db, ahora: i64) -> Resultado<ResumenDia> {
         db.eventos_por_revisar()?.len()
     };
     if por_revisar > 0 {
-        punto(
-            "postulacion",
-            format!(
+        puntos.push(Punto {
+            tipo: "postulacion".into(),
+            texto: format!(
                 "{} de postulaciones por revisar.",
                 cuantos(por_revisar, "correo", "correos")
             ),
-        );
+            correos: Vec::new(),
+        });
     }
     puntos.truncate(MAX_PUNTOS);
 

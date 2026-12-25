@@ -270,12 +270,12 @@ export async function actualizarResumen(): Promise<ResumenDia> {
   delDia = {
     frase: "Hoy vence el recibo de luz y tienes una entrevista a las 11:30; lo demás puede esperar.",
     puntos: [
-      { tipo: "pendiente", texto: "Renovar la credencial de la biblioteca: venció ayer." },
-      { tipo: "cita", texto: "Entrevista por videollamada, hoy a las 11:30." },
-      { tipo: "pago", texto: "El recibo de luz vence hoy." },
-      { tipo: "pago", texto: "Películas se cobra en 5 días." },
-      { tipo: "correo", texto: "Tu paquete de la tienda de electrónica llega hoy entre 14:00 y 18:00." },
-      { tipo: "postulacion", texto: "Una empresa vio tu CV y otra te pide elegir horario para una llamada." },
+      { tipo: "pendiente", texto: "Renovar la credencial de la biblioteca: venció ayer.", correos: [] },
+      { tipo: "cita", texto: "Entrevista por videollamada, hoy a las 11:30.", correos: [] },
+      { tipo: "pago", texto: "El recibo de luz vence hoy.", correos: [] },
+      { tipo: "pago", texto: "Películas se cobra en 5 días.", correos: [] },
+      { tipo: "correo", texto: "Tu paquete de la tienda de electrónica llega hoy entre 14:00 y 18:00.", correos: [] },
+      { tipo: "postulacion", texto: "Una empresa vio tu CV y otra te pide elegir horario para una llamada.", correos: [] },
     ],
     hecho: `${diaLocal()}T07:31:00`,
     conClaude: claude === "conectado",

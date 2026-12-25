@@ -214,6 +214,8 @@ export type HabitoNuevo = Omit<Habito, "id" | "hechos">;
 export interface PuntoResumen {
   tipo: "pago" | "pendiente" | "cita" | "correo" | "postulacion";
   texto: string;
+  /** Correos de donde salió; al abrirlos todos, el punto se quita. */
+  correos: number[];
 }
 
 export interface ResumenDia {

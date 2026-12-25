@@ -22,6 +22,8 @@ struct FuenteFalsa {
     correos: Vec<CorreoEntrante>,
     /// Cada `desde` con que se pidió la lista.
     desdes: Vec<i64>,
+    /// Los que ya se abrieron en Gmail.
+    leidos: Vec<String>,
     /// Si es true, listar falla como una sesión caducada.
     sin_sesion: bool,
 }
@@ -38,6 +40,15 @@ impl FuenteCorreo for FuenteFalsa {
             .filter(|c| c.fecha >= desde)
             .map(|c| c.id.clone())
             .collect())
+    }
+    fn sin_leer(&mut self, desde: i64) -> Resultado<Vec<String>> {
+        let mut ids = Vec::new();
+        for c in &self.correos {
+            if c.fecha >= desde && !self.leidos.contains(&c.id) {
+                ids.push(c.id.clone());
+            }
+        }
+        Ok(ids)
     }
     fn encabezados(&mut self, id: &str) -> Resultado<CorreoEntrante> {
         let mut c = self.correos.iter().find(|c| c.id == id).unwrap().clone();
@@ -819,4 +830,46 @@ fn con_trabajo_lo_personal_sigue_igual() {
     let c = correo("1", "Banco <b@ejemplo.mx>", "Estado de cuenta");
     correr(&e, &mut falsa(vec![c]), AHORA).unwrap();
     assert_eq!(e.db.pendientes().unwrap().len(), 1);
+}
+
+#[test]
+fn lo_que_se_abre_en_gmail_queda_leido() {
+    let e = entorno();
+    let mut fuente = falsa(vec![
+        correo("1", "Google <x@accounts.google.com>", "Security alert"),
+        correo("2", "Escuela <x@ejemplo.mx>", "Aviso"),
+    ]);
+    correr(&e, &mut fuente, AHORA).unwrap();
+    let leidos = || -> Vec<(String, bool)> {
+        let mut l: Vec<_> =
+            e.db.correos_recientes("2000", 10)
+                .unwrap()
+                .into_iter()
+                .map(|c| (c.asunto, c.leido))
+                .collect();
+        l.sort();
+        l
+    };
+    assert!(leidos().iter().all(|(_, leido)| !leido));
+    // Se abre en Gmail; la siguiente revisión se entera, aunque el correo no sea nuevo.
+    fuente.leidos.push("1".into());
+    correr(&e, &mut fuente, AHORA + 3600).unwrap();
+    assert_eq!(
+        leidos(),
+        [("Aviso".into(), false), ("Security alert".into(), true)]
+    );
+}
+
+#[test]
+fn leer_en_una_cuenta_no_marca_los_de_otra() {
+    let e = entorno();
+    correr(
+        &e,
+        &mut falsa(vec![correo("1", "A <a@ejemplo.mx>", "Uno")]),
+        AHORA,
+    )
+    .unwrap();
+    let otra = cuenta(&e, "Personal", "otra@gmail.com");
+    e.db.marcar_leidos(otra.id, false, 0, &[]).unwrap();
+    assert!(!e.db.correos_recientes("2000", 10).unwrap()[0].leido);
 }
