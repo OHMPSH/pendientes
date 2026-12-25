@@ -481,6 +481,28 @@ pub struct ModoTrabajo {
     /// El del Presupuesto (0 si no se ha escrito); al guardar no se usa.
     #[serde(default)]
     pub sueldo_actual: i64,
+    /// Días sin correos para dar una postulación por rechazada; 0 = nunca.
+    pub dias_sin_respuesta: u32,
+    /// Cuántas ya pasaron ese plazo y se cerrarán en la próxima revisión; al guardar no se usa.
+    #[serde(default)]
+    pub por_vencer: usize,
+}
+
+/// A dónde ir desde el detalle de una postulación.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Accesos {
+    pub correo: Option<CorreoLigado>,
+    /// La plataforma tiene una página de postulaciones conocida.
+    pub pagina: bool,
+}
+
+/// Último correo que llegó de una postulación.
+#[derive(Serialize)]
+pub struct CorreoLigado {
+    pub id: i64,
+    pub asunto: String,
+    pub fecha: String,
 }
 
 #[derive(Serialize)]

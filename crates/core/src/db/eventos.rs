@@ -107,6 +107,29 @@ impl Db {
         Ok(self.conn.last_insert_rowid())
     }
 
+    /// Correos con regla que quedaron sin puesto ni vacante, del más antiguo al más nuevo:
+    /// (id de Gmail, evento).
+    pub fn eventos_sin_vacante(&self, cuenta_id: i64) -> Resultado<Vec<(String, EventoRevisar)>> {
+        let mut st = self.conn.prepare(
+            "SELECT id, fecha, remitente, asunto, reglas, resultado, puesto, empresa, gmail_id
+             FROM eventos_correo
+             WHERE vacante_id IS NULL AND puesto = '' AND reglas <> ''
+               AND categoria = 'postulacion' AND (cuenta_id = ?1 OR cuenta_id IS NULL)
+             ORDER BY fecha, id",
+        )?;
+        let filas = st.query_map([cuenta_id], |f| Ok((f.get(8)?, fila_revisar(f)?)))?;
+        Ok(filas.collect::<Result<_, _>>()?)
+    }
+
+    /// Puesto que se supo después de guardar el correo.
+    pub fn fijar_puesto_evento(&self, id: i64, puesto: &str) -> Resultado<()> {
+        self.conn.execute(
+            "UPDATE eventos_correo SET puesto = ?2 WHERE id = ?1",
+            params![id, puesto],
+        )?;
+        Ok(())
+    }
+
     /// Completa el resultado y la vacante una vez decididas las acciones.
     pub fn actualizar_evento(
         &self,

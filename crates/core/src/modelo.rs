@@ -95,6 +95,20 @@ impl Plataforma {
         }
     }
 
+    /// Página donde la plataforma muestra las postulaciones hechas (pide iniciar sesión).
+    pub fn pagina_postulaciones(self) -> Option<&'static str> {
+        match self {
+            Plataforma::Computrabajo => {
+                Some("https://candidato.mx.computrabajo.com/candidate/match")
+            }
+            Plataforma::Occ => Some("https://candidato.occ.com.mx/postulaciones"),
+            Plataforma::LinkedIn => {
+                Some("https://www.linkedin.com/my-items/saved-jobs/?cardType=APPLIED")
+            }
+            Plataforma::Otra => None,
+        }
+    }
+
     pub fn desde_texto(texto: &str) -> Plataforma {
         match normalizar(texto).as_str() {
             "computrabajo" => Plataforma::Computrabajo,

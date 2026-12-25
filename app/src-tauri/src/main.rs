@@ -53,6 +53,8 @@ fn main() {
             postulaciones::resumen,
             postulaciones::vacantes,
             postulaciones::historial,
+            postulaciones::accesos,
+            postulaciones::abrir_plataforma,
             postulaciones::por_revisar,
             postulaciones::asignar,
             postulaciones::descartar,

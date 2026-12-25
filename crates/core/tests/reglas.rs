@@ -498,3 +498,22 @@ fn guia_no_toma_palabras_sueltas() {
     );
     assert_eq!(dato(&c, "Guía").as_deref(), Some("ABC12345"));
 }
+
+#[test]
+fn occ_terminado_toma_la_vacante_del_cuerpo() {
+    let de = "postulaciones@occ.com.mx";
+    let asunto = "Actualizamos el estado de tu postulación";
+    let intro = "El proceso con esta vacante terminó.\nHola, Alex\nRevisa estas nuevas vacantes que se ajustan a tu perfil.\n";
+    let otras = "Soporte en Sitio Ejemplo SA · Ciudad de México $20,000\nVer más vacantes\n";
+    let c = con_cuerpo(
+        de,
+        asunto,
+        &format!("{intro}Analista de Sistemas (Centro)\n{otras}"),
+    );
+    assert_eq!(c[0].estado, Some(Estado::Finalizado));
+    assert_eq!(c[0].puesto.as_deref(), Some("analista de sistemas centro"));
+
+    // Sin el título de la cerrada, una recomendación no se toma por ella.
+    let c = con_cuerpo(de, asunto, &format!("{intro}{otras}"));
+    assert_eq!(c[0].puesto, None);
+}

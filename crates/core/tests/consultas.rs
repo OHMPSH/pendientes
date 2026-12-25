@@ -251,6 +251,7 @@ fn con_trabajo_solo_se_ven_las_postulaciones_que_pagan_mas() {
     let p = trabajo::Preferencias {
         con_trabajo: true,
         sueldo_minimo: Some(2_000_000),
+        dias_sin_respuesta: 30,
     };
     trabajo::guardar_preferencias(&db, &p).unwrap();
     let r = resumen(&db, HOY).unwrap();

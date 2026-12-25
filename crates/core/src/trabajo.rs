@@ -13,6 +13,7 @@ use crate::texto::{contiene_palabra, normalizar};
 
 const MODO: &str = "con_trabajo";
 const SUELDO: &str = "sueldo_minimo";
+const PLAZO: &str = "dias_sin_respuesta";
 
 /// Bolsas de trabajo: casi todo lo que mandan son recomendaciones.
 const BOLSAS: [&str; 5] = [
@@ -45,17 +46,24 @@ pub struct Preferencias {
     pub con_trabajo: bool,
     /// Centavos al mes; None usa el salario del Presupuesto.
     pub sueldo_minimo: Option<i64>,
+    /// Días sin correos para dar una postulación por rechazada; 0 = nunca.
+    pub dias_sin_respuesta: u32,
 }
 
 pub fn preferencias(db: &Db) -> Resultado<Preferencias> {
     Ok(Preferencias {
         con_trabajo: con_trabajo(db)?,
         sueldo_minimo: db.ajuste(SUELDO)?.and_then(|s| s.parse().ok()),
+        dias_sin_respuesta: db
+            .ajuste(PLAZO)?
+            .and_then(|s| s.parse().ok())
+            .unwrap_or(crate::plazo::DIAS),
     })
 }
 
 pub fn guardar_preferencias(db: &Db, p: &Preferencias) -> Resultado<()> {
     db.fijar_ajuste(MODO, if p.con_trabajo { "1" } else { "0" })?;
+    db.fijar_ajuste(PLAZO, &p.dias_sin_respuesta.to_string())?;
     let sueldo = p.sueldo_minimo.filter(|s| *s > 0);
     db.fijar_ajuste(SUELDO, &sueldo.map(|s| s.to_string()).unwrap_or_default())
 }

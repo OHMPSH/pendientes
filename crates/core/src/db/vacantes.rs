@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use rusqlite::{Row, params};
+use rusqlite::{OptionalExtension, Row, params};
 
 use super::Db;
 use crate::error::Resultado;
@@ -38,6 +38,15 @@ pub struct Historial {
     pub fecha: String,
     /// Asunto del correo que lo causó ("" si no vino de un correo).
     pub detalle: String,
+}
+
+/// El correo más reciente de una vacante.
+#[derive(Debug, Clone)]
+pub struct UltimoCorreo {
+    pub id: i64,
+    pub asunto: String,
+    /// Fecha ISO del correo.
+    pub fecha: String,
 }
 
 const COLUMNAS: &str = "id, plataforma, puesto, empresa, puesto_norm, empresa_norm, estado, activa, \
@@ -102,15 +111,18 @@ impl Db {
             match previo {
                 Some((id, ..)) => tx.execute(
                     "UPDATE vacantes SET puesto=?2, empresa=?3, estado=?4, activa=?5,
-                            fila_excel=?6, actualizado_en=?7, notas=?8, sueldo=?9 WHERE id=?1",
+                            fila_excel=?6, actualizado_en=?7, notas=?8, sueldo=?9,
+                            desde = CASE WHEN activa = 0 OR estado <> ?4 THEN ?7 ELSE desde END
+                     WHERE id=?1",
                     params![
                         id, f.puesto, f.empresa, estado, activa, f.fila, fecha, f.notas, f.sueldo
                     ],
                 )?,
                 None => tx.execute(
                     "INSERT INTO vacantes (clave, plataforma, puesto, empresa, puesto_norm,
-                            empresa_norm, estado, activa, fila_excel, actualizado_en, notas, sueldo)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+                            empresa_norm, estado, activa, fila_excel, actualizado_en, notas, sueldo,
+                            desde)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?10)",
                     params![
                         clave,
                         f.plataforma,
@@ -177,6 +189,42 @@ impl Db {
         )?;
         tx.commit()?;
         Ok(true)
+    }
+
+    /// Activas sin señales desde `limite` (ISO): ni correos, ni cambios de estado, ni recién
+    /// agregadas al Excel. Un correo que no se supo de cuál era cuenta para todas las del mismo
+    /// puesto: ante la duda no se dan por perdidas.
+    pub fn sin_respuesta_desde(&self, limite: &str) -> Resultado<Vec<i64>> {
+        let mut st = self.conn.prepare(
+            "SELECT v.id FROM vacantes v
+             WHERE v.activa = 1 AND v.fila_excel IS NOT NULL AND v.desde < ?1
+               AND NOT EXISTS (
+                   SELECT 1 FROM eventos_correo e
+                   WHERE e.fecha >= ?1 AND (e.vacante_id = v.id
+                      OR (e.vacante_id IS NULL AND e.puesto <> '' AND e.puesto = v.puesto_norm)))
+             ORDER BY v.id",
+        )?;
+        let filas = st.query_map([limite], |f| f.get(0))?;
+        Ok(filas.collect::<Result<_, _>>()?)
+    }
+
+    /// El último correo que llegó de esta postulación, si hay.
+    pub fn ultimo_correo(&self, vacante_id: i64) -> Resultado<Option<UltimoCorreo>> {
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT id, asunto, fecha FROM eventos_correo WHERE vacante_id = ?1
+                 ORDER BY fecha DESC, id DESC LIMIT 1",
+                [vacante_id],
+                |f| {
+                    Ok(UltimoCorreo {
+                        id: f.get(0)?,
+                        asunto: f.get(1)?,
+                        fecha: f.get(2)?,
+                    })
+                },
+            )
+            .optional()?)
     }
 
     /// Cambios de estado de una vacante, del más antiguo al más reciente.

@@ -6,11 +6,12 @@ use std::collections::HashMap;
 use crate::calendario::{FuenteCalendario, sincronizar};
 use crate::config::Config;
 use crate::correo::{CorreoEntrante, FuenteCorreo};
-use crate::db::{Cuenta, Db, NuevoEvento, PendienteCorreo, Vacante};
+use crate::db::{Cuenta, Db, EventoRevisar, NuevoEvento, PendienteCorreo, Vacante};
 use crate::emparejar::{Emparejamiento, emparejar};
 use crate::error::{Error, Resultado};
 use crate::excel::{CambioCelda, escribir_celdas, leer_hoja};
-use crate::modelo::{Categoria, NivelAviso, Plataforma};
+use crate::modelo::{Categoria, Estado, NivelAviso, Plataforma};
+use crate::plazo::rechazar_vencidas;
 use crate::reglas::{Coincidencia, MotorReglas};
 use crate::texto::{normalizar, remitente_corto};
 use crate::tiempo::dia_mes;
@@ -25,6 +26,8 @@ const DIAS_PERSONAL: i64 = 30;
 const TRASLAPE: i64 = 24 * 3600;
 /// Hasta cuándo atrás se pregunta qué correos ya se abrieron en Gmail.
 const LEIDOS: i64 = 30 * 24 * 3600;
+/// Marca en `meta`: falta releer los cierres que se guardaron sin vacante.
+const RELEER: &str = "releer_cierres";
 /// Caracteres del cuerpo que se guardan como extracto.
 const EXTRACTO: usize = 400;
 
@@ -116,6 +119,7 @@ fn correr(
     // En el modo «Tengo trabajo», lo que hace que un correo de empleo interese.
     let criterio = Criterio::leer(db)?;
 
+    let mut correo_al_dia = false;
     // 2. Correos nuevos de cada cuenta. Si una falla, se anota y siguen las demás.
     for cf in cuentas.iter_mut() {
         match revisar_cuenta(
@@ -129,6 +133,7 @@ fn correr(
             resumen,
         ) {
             Ok(()) => {
+                correo_al_dia |= cf.trabajo;
                 db.meta_escribir(&clave_cursor(&cf.cuenta.correo), &ahora.to_string())?;
                 db.marcar_sin_sesion(&cf.cuenta.correo, false)?;
             }
@@ -152,7 +157,12 @@ fn correr(
         }
     }
 
-    // 3. Cierres pendientes → Excel (si está libre).
+    // 3. Las que nadie contestó a tiempo. Sin haber leído el correo no se sabe si contestaron.
+    if correo_al_dia {
+        resumen.acciones += rechazar_vencidas(db, ahora)?;
+    }
+
+    // 4. Cierres pendientes → Excel (si está libre).
     aplicar_cambios_excel(
         cfg,
         db,
@@ -244,6 +254,9 @@ fn revisar_cuenta(
         )?;
         resumen.correos_nuevos += 1;
     }
+    if cf.trabajo {
+        releer_cierres(db, reglas, vacantes, cf, ahora, resumen)?;
+    }
     // Lo que ya se abrió o se borró en Gmail deja de contar como nuevo. Se pregunta por un día
     // más de lo que se marca, para que nada del borde parezca leído sin estarlo.
     let desde = ahora - LEIDOS;
@@ -326,29 +339,9 @@ fn procesar_correo(
     let mut vacante_id = None;
     let mut callado = false;
     for c in coincidencias.iter().filter(|c| !c.ignorar) {
-        let emp = emparejar(
-            vacantes,
-            c.plataforma,
-            c.puesto.as_deref(),
-            c.empresa.as_deref(),
-        );
+        let emp = identificar(vacantes, c);
         let con_datos = c.puesto.is_some() || c.empresa.is_some();
         let cierre = c.estado.is_some_and(|e| e.es_cierre());
-        // Un cierre sin empresa (p. ej. Computrabajo solo da el puesto) se escribe en el
-        // Excel únicamente si el puesto coincide exacto; si no, se revisa a mano.
-        let emp = match emp {
-            Emparejamiento::Unica(id)
-                if cierre
-                    && c.empresa.is_none()
-                    && vacantes
-                        .iter()
-                        .find(|v| v.id == id)
-                        .is_none_or(|v| Some(v.puesto_norm.as_str()) != c.puesto.as_deref()) =>
-            {
-                Emparejamiento::Ambigua
-            }
-            otro => otro,
-        };
         match emp {
             Emparejamiento::Unica(id) => vacante_id = Some(id),
             // Una confirmación de postulación no cambia nada: si hay varias vacantes
@@ -362,15 +355,8 @@ fn procesar_correo(
             }
             Emparejamiento::Ninguna => {}
         }
-        if let (Some(estado), Emparejamiento::Unica(id)) = (c.estado, emp)
-            && db.aplicar_estado(id, estado, "correo", Some(evento_id), ahora)?
-        {
-            resumen.acciones += 1;
-            if estado.es_cierre() {
-                let v = db.vacante(id)?;
-                let nota = nota_cierre(&dia_mes(correo.fecha), &v.plataforma, &correo.asunto);
-                db.encolar_cambio_excel(id, estado.como_texto(), &nota, ahora)?;
-            }
+        if let (Some(estado), Emparejamiento::Unica(id)) = (c.estado, emp) {
+            aplicar(db, id, estado, evento_id, correo, ahora, resumen)?;
         }
         let vacante = vacantes.iter().find(|v| Some(v.id) == vacante_id);
         let cuerpo = correo.cuerpo.as_deref().unwrap_or_default();
@@ -393,6 +379,98 @@ fn procesar_correo(
         _ => {}
     }
     db.actualizar_evento(evento_id, resultado, vacante_id)
+}
+
+/// Vacante de la que habla el correo. Un cierre sin empresa (p. ej. Computrabajo solo da el
+/// puesto) se escribe en el Excel únicamente si el puesto coincide exacto; si no, se revisa a mano.
+fn identificar(vacantes: &[Vacante], c: &Coincidencia) -> Emparejamiento {
+    let emp = emparejar(
+        vacantes,
+        c.plataforma,
+        c.puesto.as_deref(),
+        c.empresa.as_deref(),
+    );
+    match emp {
+        Emparejamiento::Unica(id)
+            if c.estado.is_some_and(|e| e.es_cierre())
+                && c.empresa.is_none()
+                && vacantes
+                    .iter()
+                    .find(|v| v.id == id)
+                    .is_none_or(|v| Some(v.puesto_norm.as_str()) != c.puesto.as_deref()) =>
+        {
+            Emparejamiento::Ambigua
+        }
+        otro => otro,
+    }
+}
+
+/// Pone el estado que dice el correo; si es un cierre, lo deja en espera para el Excel.
+fn aplicar(
+    db: &Db,
+    vacante_id: i64,
+    estado: Estado,
+    evento_id: i64,
+    correo: &CorreoEntrante,
+    ahora: i64,
+    resumen: &mut ResumenCorrida,
+) -> Resultado<()> {
+    if db.aplicar_estado(vacante_id, estado, "correo", Some(evento_id), ahora)? {
+        resumen.acciones += 1;
+        if estado.es_cierre() {
+            let v = db.vacante(vacante_id)?;
+            let nota = nota_cierre(&dia_mes(correo.fecha), &v.plataforma, &correo.asunto);
+            db.encolar_cambio_excel(vacante_id, estado.como_texto(), &nota, ahora)?;
+        }
+    }
+    Ok(())
+}
+
+/// Los cierres guardados cuando la regla no sabía de qué vacante eran se leen otra vez, una
+/// sola: los que ahora se identifican se aplican y los demás quedan como estaban.
+fn releer_cierres(
+    db: &Db,
+    reglas: &MotorReglas,
+    vacantes: &[Vacante],
+    cf: &mut CuentaFuente,
+    ahora: i64,
+    resumen: &mut ResumenCorrida,
+) -> Resultado<()> {
+    if db.meta_leer(RELEER)?.as_deref() != Some("1") {
+        return Ok(());
+    }
+    let mut cierres = db.eventos_sin_vacante(cf.cuenta.id)?;
+    cierres.retain(|(_, ev)| {
+        reglas
+            .efecto_de(&ev.reglas)
+            .0
+            .is_some_and(Estado::es_cierre)
+    });
+    let habia = !cierres.is_empty();
+    cierres.retain(|(_, ev)| reglas.necesita_cuerpo(&ev.remitente, &ev.asunto));
+    // Con un reglas.toml anterior todavía no se sabe leerlos: se intenta en otra corrida.
+    if habia && cierres.is_empty() {
+        return Ok(());
+    }
+    for (gmail_id, EventoRevisar { id, .. }) in cierres {
+        // Uno que ya se borró en Gmail no se puede releer.
+        let Ok(mut correo) = cf.fuente.encabezados(&gmail_id) else {
+            continue;
+        };
+        correo.cuerpo = Some(cf.fuente.cuerpo(&gmail_id)?);
+        for c in reglas.evaluar(&correo) {
+            let Some(puesto) = c.puesto.as_deref().filter(|_| !c.ignorar) else {
+                continue;
+            };
+            db.fijar_puesto_evento(id, puesto)?;
+            if let (Some(estado), Emparejamiento::Unica(v)) = (c.estado, identificar(vacantes, &c))
+            {
+                aplicar(db, v, estado, id, &correo, ahora, resumen)?;
+                db.actualizar_evento(id, "ok", Some(v))?;
+            }
+        }
+    }
+    db.meta_escribir(RELEER, "0")
 }
 
 fn crear_pendiente_y_aviso(

@@ -1,6 +1,6 @@
 //! Modo «Busco trabajo» / «Tengo trabajo».
 
-use pendientes_core::trabajo;
+use pendientes_core::{plazo, tiempo, trabajo};
 use tauri::State;
 
 use crate::dto::ModoTrabajo;
@@ -14,6 +14,8 @@ pub fn modo_trabajo(st: State<'_, Estado>) -> Result<ModoTrabajo, String> {
             con_trabajo: p.con_trabajo,
             sueldo_minimo: p.sueldo_minimo,
             sueldo_actual: trabajo::sueldo_actual(&d.db)?,
+            dias_sin_respuesta: p.dias_sin_respuesta,
+            por_vencer: plazo::vencidas(&d.db, p.dias_sin_respuesta, tiempo::ahora())?.len(),
         })
     })
 }
@@ -26,6 +28,7 @@ pub fn guardar_modo_trabajo(st: State<'_, Estado>, m: ModoTrabajo) -> Result<(),
             &trabajo::Preferencias {
                 con_trabajo: m.con_trabajo,
                 sueldo_minimo: m.sueldo_minimo,
+                dias_sin_respuesta: m.dias_sin_respuesta,
             },
         )
     })

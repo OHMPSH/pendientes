@@ -42,6 +42,9 @@ Centro personal de seguimiento de postulaciones. Motor en Rust; app Tauri en la 
   las postulaciones que hizo el usuario.
 - Modo de Postulaciones (Ajustes, `trabajo.rs`): en «Tengo trabajo» solo se ven y avisan las postulaciones cuyo
   «Sueldo mensual» del Excel supera el monto elegido. Los cierres se siguen escribiendo en el Excel.
+- Postulaciones sin respuesta (`plazo.rs`): pasados los días elegidos en Ajustes (30; 0 = nunca) sin ningún correo,
+  `motor run` las pasa a Rechazado y lo anota en el Excel. No corre si falló el correo de la cuenta de trabajo.
+- Los correos que ya se abrieron en Gmail se marcan leídos en cada corrida y salen del resumen del día.
 - Calendario: `motor run` lee Google Calendar (solo lectura) de cada cuenta después de su correo.
   El grupo y la visibilidad se eligen en Ajustes; ninguna corrida los cambia.
 

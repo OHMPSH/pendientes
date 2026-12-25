@@ -32,7 +32,7 @@ pub use eventos::{EventoRevisar, NuevoEvento};
 pub use habitos::{Habito, HabitoGuardar};
 pub use pendientes::{Pendiente, PendienteCorreo, PendienteGuardar};
 pub use presupuesto::{Apartado, Movimiento, Presupuesto};
-pub use vacantes::{Historial, Vacante};
+pub use vacantes::{Historial, UltimoCorreo, Vacante};
 
 /// Migraciones en orden; la posición + 1 es la versión.
 const MIGRACIONES: &[&str] = &[
@@ -45,6 +45,7 @@ const MIGRACIONES: &[&str] = &[
     include_str!("sql/007_presupuesto.sql"),
     include_str!("sql/008_posicion_gmail.sql"),
     include_str!("sql/009_sueldo_vacantes.sql"),
+    include_str!("sql/010_plazo_respuesta.sql"),
 ];
 
 pub struct Db {

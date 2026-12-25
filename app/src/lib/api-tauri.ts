@@ -16,6 +16,7 @@ import type {
   Evento,
   Habito,
   HabitoNuevo,
+  Accesos,
   ModoTrabajo,
   Pendiente,
   PendienteNuevo,
@@ -28,6 +29,8 @@ import type {
 
 export const estadoApp = () => invoke<EstadoApp>("estado_app");
 export const vacantes = () => invoke<Vacante[]>("vacantes");
+export const accesos = (id: number) => invoke<Accesos>("accesos", { id });
+export const abrirPlataforma = (id: number) => invoke<void>("abrir_plataforma", { id });
 export const historial = (id: number) => invoke<Cambio[]>("historial", { id });
 export const pendientes = () => invoke<Pendiente[]>("pendientes");
 export const guardarPendiente = (p: PendienteNuevo | Pendiente) => invoke<Pendiente>("guardar_pendiente", { p });

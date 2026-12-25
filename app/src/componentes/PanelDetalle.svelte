@@ -3,16 +3,24 @@
   import Boton from "./Boton.svelte";
   import * as api from "../lib/api";
   import { corta } from "../lib/texto";
-  import type { Cambio, Vacante } from "../lib/tipos";
+  import type { Accesos, Cambio, Vacante } from "../lib/tipos";
 
   let { vacante, cerrar }: { vacante: Vacante; cerrar: () => void } = $props();
 
   let historial: Cambio[] = $state([]);
+  let accesos: Accesos | null = $state(null);
   $effect(() => {
-    api.historial(vacante.id).then((h) => (historial = h));
+    const id = vacante.id;
+    accesos = null;
+    // Si ya se abrió otra, la respuesta tarde no cuenta.
+    api.historial(id).then((h) => id === vacante.id && (historial = h));
+    api.accesos(id).then(
+      (a) => id === vacante.id && (accesos = a),
+      () => {},
+    );
   });
 
-  const ORIGEN = { correo: "por correo", manual: "a mano", excel: "desde el Excel" };
+  const ORIGEN = { correo: "por correo", manual: "a mano", excel: "desde el Excel", plazo: "por falta de respuesta" };
   const datos = $derived([
     ["Lugar", vacante.lugar],
     ["Sueldo", vacante.sueldo],
@@ -37,6 +45,21 @@
     <ChipEstado estado={vacante.estado} />
     {#if !vacante.activa}<span class="nota">Ya no sigue activa</span>{/if}
   </div>
+
+  {#if accesos && (accesos.correo || accesos.pagina)}
+    {@const correo = accesos.correo}
+    <div class="accesos">
+      {#if correo}
+        <Boton icono="correo" titulo={correo.asunto} onclick={() => api.abrirCorreo(correo.id).catch(() => {})}>Abrir último correo</Boton>
+      {/if}
+      {#if accesos.pagina}
+        <Boton icono="abrir" titulo="Abre tus postulaciones en {vacante.plataforma}" onclick={() => api.abrirPlataforma(vacante.id).catch(() => {})}>
+          Ver en {vacante.plataforma}
+        </Boton>
+      {/if}
+      <p>{correo ? `${corta(correo.fecha)}: ${correo.asunto}` : "Todavía no llega ningún correo de esta postulación."}</p>
+    </div>
+  {/if}
 
   <dl>
     {#each datos as [k, v] (k)}
@@ -104,6 +127,17 @@
     align-items: center;
     gap: var(--esp-3);
     margin: var(--esp-4) 0 var(--esp-5);
+  }
+  .accesos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--esp-2);
+    margin-bottom: var(--esp-5);
+  }
+  .accesos p {
+    flex-basis: 100%;
+    color: var(--texto-2);
+    font-size: var(--t-s);
   }
   .nota {
     color: var(--texto-3);

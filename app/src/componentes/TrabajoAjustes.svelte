@@ -8,6 +8,7 @@
   let m: ModoTrabajo | null = $state(null);
   let sueldo: number | null = $state(null);
   let mensaje = $state("");
+  const PLAZOS = [15, 30, 45, 60, 90];
 
   async function leer() {
     m = { ...(await api.modoTrabajo()) };
@@ -23,6 +24,7 @@
     try {
       await api.guardarModoTrabajo($state.snapshot(m));
       mensaje = texto;
+      m.porVencer = (await api.modoTrabajo()).porVencer;
       alCambiar();
       return true;
     } catch {
@@ -87,6 +89,32 @@
           />
         </label>
       {/if}
+      <label class="fila">
+        <span class="datos">
+          <span class="nombre">Rechazar las que no respondan</span>
+          <span class="ayuda">
+            {#if !m.diasSinRespuesta}
+              Siguen activas aunque no te contesten.
+            {:else if m.porVencer}
+              En la próxima revisión se {m.porVencer === 1 ? "cierra 1 postulación" : `cierran ${m.porVencer} postulaciones`}, también en tu Excel.
+            {:else}
+              Se cuenta desde el último correo. Se cierran también en tu Excel; hoy ninguna cumple el plazo.
+            {/if}
+          </span>
+        </span>
+        <select
+          class="plazo"
+          value={m.diasSinRespuesta}
+          onchange={(e) => {
+            if (!m) return;
+            m.diasSinRespuesta = Number(e.currentTarget.value);
+            guardar("Guardado.");
+          }}
+        >
+          {#each PLAZOS as d (d)}<option value={d}>A los {d} días</option>{/each}
+          <option value={0}>Nunca</option>
+        </select>
+      </label>
     </div>
     <p class="mensaje" role="status">{mensaje}</p>
   </section>
@@ -155,6 +183,15 @@
     position: absolute;
     opacity: 0;
     pointer-events: none;
+  }
+  .plazo {
+    flex: none;
+    height: 36px;
+    padding: 0 var(--esp-2);
+    border: 1px solid var(--borde);
+    border-radius: var(--radio-control);
+    background: var(--superficie);
+    color: inherit;
   }
   .sueldo {
     border: 1px solid var(--borde);

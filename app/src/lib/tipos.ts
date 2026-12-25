@@ -33,7 +33,16 @@ export interface Vacante {
   actualizado: string;
 }
 
-export type Origen = "correo" | "manual" | "excel";
+/** A dónde ir desde el detalle de una postulación. */
+export interface Accesos {
+  /** El último que llegó de esa postulación. */
+  correo: { id: number; asunto: string; fecha: string } | null;
+  /** Se conoce la página de postulaciones de su plataforma. */
+  pagina: boolean;
+}
+
+/** plazo: nadie contestó en los días elegidos en Ajustes. */
+export type Origen = "correo" | "manual" | "excel" | "plazo";
 
 export interface Cambio {
   fecha: string;
@@ -112,6 +121,10 @@ export interface ModoTrabajo {
   sueldoMinimo: number | null;
   /** Salario del Presupuesto; 0 si no se ha escrito. */
   sueldoActual: number;
+  /** Días sin correos para darla por rechazada; 0 = nunca. */
+  diasSinRespuesta: number;
+  /** Cuántas ya pasaron ese plazo y se cerrarán en la próxima revisión. */
+  porVencer: number;
 }
 
 export interface Ajustes {

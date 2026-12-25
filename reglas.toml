@@ -145,7 +145,8 @@ estado = "Postulado"
 
 # ───────────────────────── OCC ─────────────────────────
 # OCC usa la misma plataforma que Computrabajo (códigos auto_cand_Match… en los enlaces),
-# pero sus correos de estado no dicen la vacante: un cierre sin vacante queda "por revisar".
+# pero solo el correo de cierre dice la vacante (en el cuerpo); si no se encuentra, queda
+# "por revisar".
 [[regla]]
 id = "occ-preseleccionado"
 remitentes = ["occ.com.mx", "occmundial.com.mx"]
@@ -160,7 +161,9 @@ id = "occ-terminado"
 remitentes = ["occ.com.mx", "occmundial.com.mx"]
 asunto = ["el proceso con esta vacante termino", "proceso terminado", "actualizamos el estado de tu postulacion"]
 plataforma = "OCC"
-capturar = { campo = "asunto", patron = ':\s*(?P<puesto>[^(]+?)\s*(?:\((?P<empresa>[^)]+)\))?\s*$' }
+# El título de la vacante cerrada es el primer renglón de la lista, sin empresa ni lugar; los
+# que siguen («puesto empresa · ciudad») son recomendaciones.
+capturar = { campo = "cuerpo", patron = '(?m)que se ajustan a tu perfil\.?\s*\n(?P<puesto>[^·$\n]+)$' }
 estado = "Finalizado"
 
 [[regla]]

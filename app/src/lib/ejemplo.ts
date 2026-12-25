@@ -205,6 +205,8 @@ export const modoTrabajo: ModoTrabajo = {
   conTrabajo: false,
   sueldoMinimo: null,
   sueldoActual: 1_800_000,
+  diasSinRespuesta: 30,
+  porVencer: 0,
 };
 
 export const ajustes: Ajustes = {

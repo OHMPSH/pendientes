@@ -1,9 +1,13 @@
 //! Postulaciones: resumen, vacantes, historial y revisión de correos.
 
-use pendientes_core::{consultas, revision, tiempo, trabajo};
+use pendientes_core::error::Error;
+use pendientes_core::modelo::Plataforma;
+use pendientes_core::{consultas, navegador, revision, tiempo, trabajo};
 use tauri::State;
 
-use crate::dto::{Cambio, ResultadoAsignar, Resumen, Revision, Sugerencia, Vacante};
+use crate::dto::{
+    Accesos, Cambio, CorreoLigado, ResultadoAsignar, Resumen, Revision, Sugerencia, Vacante,
+};
 use crate::estado::Estado;
 
 /// Nombre para el saludo: el ajuste `nombre` o el usuario del sistema.
@@ -38,6 +42,38 @@ pub fn vacantes(st: State<'_, Estado>) -> Result<Vec<Vacante>, String> {
 #[tauri::command(async)]
 pub fn historial(st: State<'_, Estado>, id: i64) -> Result<Vec<Cambio>, String> {
     st.con(|d| Ok(d.db.historial(id)?.into_iter().map(Into::into).collect()))
+}
+
+/// Su último correo y si se puede abrir la página de la plataforma.
+#[tauri::command(async)]
+pub fn accesos(st: State<'_, Estado>, id: i64) -> Result<Accesos, String> {
+    st.con(|d| {
+        let v = d.db.vacante(id)?;
+        Ok(Accesos {
+            correo: d.db.ultimo_correo(id)?.map(|c| CorreoLigado {
+                id: c.id,
+                asunto: c.asunto,
+                fecha: c.fecha,
+            }),
+            pagina: Plataforma::desde_texto(&v.plataforma)
+                .pagina_postulaciones()
+                .is_some(),
+        })
+    })
+}
+
+/// Abre «Mis postulaciones» de la plataforma donde se hizo esta.
+#[tauri::command(async)]
+pub fn abrir_plataforma(st: State<'_, Estado>, id: i64) -> Result<(), String> {
+    st.con(|d| {
+        let v = d.db.vacante(id)?;
+        let pagina = Plataforma::desde_texto(&v.plataforma)
+            .pagina_postulaciones()
+            .ok_or_else(|| {
+                Error::NoExiste(format!("no conozco la página de «{}»", v.plataforma))
+            })?;
+        navegador::abrir(pagina, d.cfg.enlaces.navegador.as_deref())
+    })
 }
 
 #[tauri::command(async)]

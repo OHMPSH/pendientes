@@ -29,6 +29,8 @@ function de<K extends keyof Api>(nombre: K): Api[K] {
 export const estadoApp = de("estadoApp");
 export const vacantes = de("vacantes");
 export const historial = de("historial");
+export const accesos = de("accesos");
+export const abrirPlataforma = de("abrirPlataforma");
 export const pendientes = de("pendientes");
 export const guardarPendiente = de("guardarPendiente");
 export const eliminarPendiente = de("eliminarPendiente");

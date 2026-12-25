@@ -85,6 +85,11 @@ pub fn hoja_datos() -> String {
 
 /// Escribe el .xlsx de prueba en `ruta`.
 pub fn crear_excel(ruta: &Path) {
+    crear_excel_con(ruta, &hoja_datos());
+}
+
+/// Como `crear_excel`, con otra hoja Datos.
+pub fn crear_excel_con(ruta: &Path, datos: &str) {
     let archivo = std::fs::File::create(ruta).unwrap();
     let mut zip = zip::ZipWriter::new(archivo);
     let opciones = SimpleFileOptions::default();
@@ -96,7 +101,7 @@ pub fn crear_excel(ruta: &Path) {
         ("xl/styles.xml", ESTILOS.into()),
         ("xl/sharedStrings.xml", COMPARTIDAS.into()),
         ("xl/worksheets/sheet1.xml", VACANTES.into()),
-        ("xl/worksheets/sheet2.xml", hoja_datos()),
+        ("xl/worksheets/sheet2.xml", datos.into()),
     ];
     for (nombre, contenido) in partes {
         zip.start_file(nombre, opciones).unwrap();

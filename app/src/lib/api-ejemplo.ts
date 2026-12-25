@@ -7,6 +7,7 @@ import { diaLocal } from "./texto";
 import type {
   Ajustes,
   Correo,
+  Accesos,
   ModoTrabajo,
   Deseo,
   DeseoNuevo,
@@ -48,6 +49,13 @@ function postulaciones(): Vacante[] {
 export async function vacantes(): Promise<Vacante[]> {
   return postulaciones();
 }
+
+export async function accesos(id: number): Promise<Accesos> {
+  const ultimo = (await historial(id)).filter((h) => h.origen === "correo").at(-1);
+  return { correo: ultimo ? { id: 1, asunto: ultimo.detalle, fecha: ultimo.fecha } : null, pagina: true };
+}
+
+export async function abrirPlataforma(_id: number): Promise<void> {}
 
 export async function historial(id: number): Promise<Cambio[]> {
   const v = ej.vacantes.find((x) => x.id === id);

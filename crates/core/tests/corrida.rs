@@ -705,6 +705,7 @@ fn tengo_trabajo(e: &Entorno) {
     let p = trabajo::Preferencias {
         con_trabajo: true,
         sueldo_minimo: None,
+        dias_sin_respuesta: 30,
     };
     trabajo::guardar_preferencias(&e.db, &p).unwrap();
 }
@@ -872,4 +873,150 @@ fn leer_en_una_cuenta_no_marca_los_de_otra() {
     let otra = cuenta(&e, "Personal", "otra@gmail.com");
     e.db.marcar_leidos(otra.id, false, 0, &[]).unwrap();
     assert!(!e.db.correos_recientes("2000", 10).unwrap()[0].leido);
+}
+
+const DIA: i64 = 24 * 3600;
+const OCC: &str = "OCC <postulaciones@occ.com.mx>";
+
+fn cierre_occ(id: &str, puesto: &str) -> CorreoEntrante {
+    let mut c = correo(id, OCC, "Actualizamos el estado de tu postulación");
+    c.cuerpo = Some(format!(
+        "Revisa estas nuevas vacantes que se ajustan a tu perfil.\n{puesto}\nOtra Ejemplo · CDMX\n"
+    ));
+    c
+}
+
+fn plazo(e: &Entorno, dias: u32) {
+    let mut p = trabajo::preferencias(&e.db).unwrap();
+    p.dias_sin_respuesta = dias;
+    trabajo::guardar_preferencias(&e.db, &p).unwrap();
+}
+
+#[test]
+fn sin_respuesta_en_el_plazo_se_rechaza_y_se_anota_en_el_excel() {
+    let e = entorno();
+    // La fila 3 recibe un correo; la 2 no tiene ninguno.
+    let mut c = correo("1", CT, "Tu CV fue visto: Operador de monitoreo (PRISMA)");
+    c.fecha = AHORA + 20 * DIA;
+    let mut fuente = falsa(vec![]);
+    correr(&e, &mut fuente, AHORA).unwrap();
+    let id2 = e.db.vacantes().unwrap()[0].id;
+    let id3 = e.db.vacantes().unwrap()[1].id;
+    let evento = e.db.insertar_evento(
+        &pendientes_core::db::NuevoEvento {
+            gmail_id: "1".into(),
+            asunto: c.asunto.clone(),
+            fecha: c.fecha,
+            resultado: "ok".into(),
+            vacante_id: Some(id3),
+            ..Default::default()
+        },
+        AHORA,
+    );
+    evento.unwrap();
+
+    let r = correr(&e, &mut fuente, AHORA + 29 * DIA).unwrap();
+    assert_eq!(r.cambios_excel_aplicados, 0);
+
+    let r = correr(&e, &mut fuente, AHORA + 31 * DIA).unwrap();
+    assert_eq!(r.cambios_excel_aplicados, 1);
+    let f = fila(&e.excel, 2);
+    assert!(!f.activa);
+    assert_eq!(f.estado, "Rechazado");
+    assert!(f.notas.starts_with("Nota previa\n["), "{}", f.notas);
+    assert!(f.notas.ends_with("Sin respuesta en 30 días"), "{}", f.notas);
+    assert_eq!(e.db.historial(id2).unwrap()[0].origen, "plazo");
+    assert!(fila(&e.excel, 3).activa);
+
+    // Su último correo fue el día 20: vence después del 50.
+    correr(&e, &mut fuente, AHORA + 51 * DIA).unwrap();
+    assert!(!fila(&e.excel, 3).activa);
+}
+
+#[test]
+fn el_plazo_se_puede_apagar_y_no_corre_si_fallo_el_correo() {
+    let e = entorno();
+    let mut fuente = falsa(vec![]);
+    correr(&e, &mut fuente, AHORA).unwrap();
+    plazo(&e, 0);
+    correr(&e, &mut fuente, AHORA + 90 * DIA).unwrap();
+    assert!(fila(&e.excel, 2).activa);
+
+    // Sin haber leído el correo no se sabe si contestaron.
+    plazo(&e, 30);
+    fuente.sin_sesion = true;
+    correr(&e, &mut fuente, AHORA + 91 * DIA).unwrap();
+    assert!(fila(&e.excel, 2).activa);
+}
+
+#[test]
+fn una_que_se_reabre_en_el_excel_empieza_de_nuevo_el_plazo() {
+    let e = entorno();
+    let mut fuente = falsa(vec![]);
+    correr(&e, &mut fuente, AHORA).unwrap();
+    correr(&e, &mut fuente, AHORA + 31 * DIA).unwrap();
+    assert!(!fila(&e.excel, 2).activa);
+    comun::crear_excel(&e.excel);
+    correr(&e, &mut fuente, AHORA + 32 * DIA).unwrap();
+    assert!(fila(&e.excel, 2).activa);
+}
+
+#[test]
+fn cierre_de_occ_se_aplica_a_la_vacante_que_dice_el_cuerpo() {
+    let e = entorno();
+    let mut filas = leer_hoja(&e.excel, "Datos").unwrap().filas;
+    filas[1].plataforma = "OCC".into();
+    e.db.sincronizar_vacantes(&filas, AHORA).unwrap();
+    // El Excel de prueba dice Computrabajo en la fila 2 y 3; la 4 es de OCC y ya está cerrada.
+    let mut fuente = falsa(vec![cierre_occ("1", "Analista NOC")]);
+    let r = correr(&e, &mut fuente, AHORA).unwrap();
+    assert_eq!(r.revisar, 0);
+    let id =
+        e.db.vacantes()
+            .unwrap()
+            .iter()
+            .find(|v| v.puesto == "Analista NOC")
+            .unwrap()
+            .id;
+    let u = e.db.ultimo_correo(id).unwrap().unwrap();
+    assert_eq!(u.asunto, "Actualizamos el estado de tu postulación");
+}
+
+#[test]
+fn los_cierres_viejos_sin_vacante_se_releen_una_vez() {
+    let e = entorno();
+    // Como los guardaba la 0.6.8: sin saber qué vacante era, y ya descartado por el usuario.
+    let mut c = cierre_occ("1", "Operador de monitoreo");
+    c.remitente = CT.into();
+    let mut fuente = falsa(vec![]);
+    correr(&e, &mut fuente, AHORA).unwrap();
+    e.db.insertar_evento(
+        &pendientes_core::db::NuevoEvento {
+            gmail_id: "1".into(),
+            remitente: OCC.into(),
+            asunto: c.asunto.clone(),
+            fecha: c.fecha,
+            reglas: "occ-terminado".into(),
+            resultado: "descartado".into(),
+            ..Default::default()
+        },
+        AHORA,
+    )
+    .unwrap();
+    // Una vacante de OCC abierta.
+    let ruta = e.excel.clone();
+    comun::crear_excel_con(
+        &ruta,
+        &comun::hoja_datos().replacen("Computrabajo", "OCC", 2),
+    );
+    c.remitente = OCC.into();
+    fuente.correos = vec![c];
+    e.db.meta_escribir("releer_cierres", "1").unwrap();
+    let r = correr(&e, &mut fuente, AHORA + 3600).unwrap();
+    assert_eq!(r.cambios_excel_aplicados, 1);
+    assert_eq!(fila(&e.excel, 3).estado, "Finalizado");
+    assert_eq!(
+        e.db.meta_leer("releer_cierres").unwrap().as_deref(),
+        Some("0")
+    );
 }
