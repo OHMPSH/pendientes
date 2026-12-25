@@ -1,14 +1,15 @@
 <script lang="ts">
   import Boton from "./Boton.svelte";
+  import DetallePunto from "./DetallePunto.svelte";
   import Icono from "./Icono.svelte";
   import * as api from "../lib/api";
   import type { NombreIcono } from "../lib/iconos";
-  import type { Modulo } from "../lib/navegacion";
+  import type { Ir, Modulo } from "../lib/navegacion";
   import { horaDe } from "../lib/texto";
   import type { PuntoResumen, ResumenDia } from "../lib/tipos";
 
   /** Resumen de la mañana: se hace solo la primera vez que se abre la app en el día. */
-  let { ir }: { ir: (m: Modulo, vista?: string) => void } = $props();
+  let { ir }: { ir: Ir } = $props();
 
   let r: ResumenDia | null = $state(null);
   let haciendo = $state(true);
@@ -55,12 +56,19 @@
     const nuevo = await api.resumenDia().catch(() => null);
     if (nuevo && !haciendo) r = nuevo;
   }
-  async function abrir(p: PuntoResumen) {
-    // Pocos correos se abren directo en Gmail: pueden no estar en el módulo Correo.
-    if (!seAbre(p)) return ir(...TIPOS[p.tipo].ir);
-    await conCada(p, api.abrirCorreo);
+  // Texto del punto desplegado; uno a la vez.
+  let abierto: string | null = $state(null);
+  const seDespliega = (p: PuntoResumen) => p.correos.length > 0 || !!p.pendiente || !!p.dia;
+  function abrir(p: PuntoResumen) {
+    if (seDespliega(p)) abierto = abierto === p.texto ? null : p.texto;
+    else ir(...TIPOS[p.tipo].ir);
   }
-  const seAbre = (p: PuntoResumen) => p.correos.length > 0 && p.correos.length <= 3;
+  /** Abre ese correo en Gmail; al quedar leído, el punto se va. */
+  async function abrirCorreo(id: number) {
+    // El error ya se muestra en la franja de aviso.
+    await api.abrirCorreo(id).catch(() => {});
+    await releer();
+  }
   /** Hace algo con cada correo del punto; al quedar leídos, el punto se va. */
   async function conCada(p: PuntoResumen, hacer: (id: number) => Promise<void>) {
     try {
@@ -88,15 +96,17 @@
           {#each r.puntos as p, i (i)}
             {@const t = TIPOS[p.tipo]}
             <li>
-              <button class="punto" title={seAbre(p) ? "Abrir en Gmail" : undefined} onclick={() => abrir(p)}>
+              <button class="punto" aria-expanded={seDespliega(p) ? abierto === p.texto : undefined} onclick={() => abrir(p)}>
                 <span class="icono" title={t.nombre}><Icono nombre={t.icono} tam={18} /></span>
                 <span>{p.texto}</span>
+                {#if seDespliega(p)}<span class="icono flecha"><Icono nombre="derecha" tam={16} /></span>{/if}
               </button>
               {#if p.correos.length}
                 <button class="visto" aria-label="Ya lo vi: {p.texto}" onclick={() => conCada(p, api.leerCorreo)}>
                   <Icono nombre="check" tam={16} />Ya lo vi
                 </button>
               {/if}
+              {#if abierto === p.texto}<DetallePunto {p} {ir} {abrirCorreo} />{/if}
             </li>
           {/each}
         </ul>
@@ -165,6 +175,7 @@
   }
   li {
     display: flex;
+    flex-wrap: wrap;
     align-items: flex-start;
     gap: var(--esp-3);
   }
@@ -209,6 +220,12 @@
     height: 1.45em;
     place-items: center;
     color: var(--texto-2);
+  }
+  .flecha {
+    transition: transform var(--rapido) var(--curva);
+  }
+  .punto[aria-expanded="true"] .flecha {
+    transform: rotate(90deg);
   }
   .pie {
     min-height: 1.45em;

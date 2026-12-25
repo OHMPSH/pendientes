@@ -1,15 +1,16 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import Boton from "../componentes/Boton.svelte";
   import Cargando from "../componentes/Cargando.svelte";
   import { Carga } from "../lib/carga.svelte";
   import * as api from "../lib/api";
-  import { COLOR_CALENDARIO, type Modulo } from "../lib/navegacion";
+  import { COLOR_CALENDARIO, type Ir } from "../lib/navegacion";
   import { agenda, sinFecha, type Cita } from "../lib/agenda";
   import type { Pendiente } from "../lib/tipos";
   import { cuando, delDia, horario } from "../lib/calendario";
   import { cuandoVence, cuantos, diaLocal } from "../lib/texto";
 
-  let { vista, ir }: { vista: string; ir: (m: Modulo, vista?: string, correo?: number) => void } = $props();
+  let { vista, ir, dia = null }: { vista: string; ir: Ir; dia?: string | null } = $props();
 
   let eventos: Cita[] = $state([]);
   let sueltos: Pendiente[] = $state([]);
@@ -19,8 +20,9 @@
   });
 
   const hoy = diaLocal();
-  let mes = $state(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
-  let elegido = $state(hoy);
+  // Desde el resumen se abre en el día de esa cita.
+  let elegido = $state(untrack(() => dia) ?? hoy);
+  let mes = $state(untrack(() => new Date(Number(elegido.slice(0, 4)), Number(elegido.slice(5, 7)) - 1, 1)));
 
   const visibles = $derived(eventos.filter((e) => vista === "todos" || e.calendario === vista));
   const titulo = $derived(
@@ -111,7 +113,7 @@
             <span class="detalle">{e.nota ?? horario(e, elegido)}{e.lugar ? `, ${e.lugar}` : ""}{e.tarde ? ". Ya venció." : ""}</span>
             {#if e.abrir}
               {@const a = e.abrir}
-              <button class="enlace" onclick={() => ir(a.modulo, a.vista, a.correo)}>{ENLACE[a.modulo]}</button>
+              <button class="enlace" onclick={() => ir(a.modulo, a.vista, a.foco)}>{ENLACE[a.modulo]}</button>
             {:else if e.enlace}
               <button class="enlace" onclick={() => api.abrirEvento(e.enlace).catch(() => {})}>Ver en Google Calendar</button>
             {/if}

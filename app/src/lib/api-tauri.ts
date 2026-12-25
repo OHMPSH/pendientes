@@ -52,6 +52,7 @@ export const posicionGmail = (correo: string, posicion: number | null) =>
   invoke<void>("posicion_gmail", { correo, posicion });
 export const abrirExcel = () => invoke<void>("abrir_excel");
 export const correos = () => invoke<Correo[]>("correos");
+export const correosConId = (ids: number[]) => invoke<Correo[]>("correos_con_id", { ids });
 export const atenderCorreo = (id: number, atendido = true) => invoke<void>("atender_correo", { id, atendido });
 export const leerCorreo = (id: number) => invoke<void>("leer_correo", { id });
 export const pendienteDeCorreo = (id: number) => invoke<Pendiente>("pendiente_de_correo", { id });

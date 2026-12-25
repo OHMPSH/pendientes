@@ -205,6 +205,9 @@ export async function atenderCorreo(id: number, atendido = true): Promise<void> 
   if (c) c.atendido = atendido;
 }
 
+export async function correosConId(ids: number[]): Promise<Correo[]> {
+  return per.correos.filter((c) => ids.includes(c.id));
+}
 export async function leerCorreo(id: number): Promise<void> {
   const c = per.correos.find((x) => x.id === id);
   if (c) c.leido = true;

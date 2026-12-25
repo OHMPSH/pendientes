@@ -57,6 +57,12 @@ impl Db {
         Ok(lista)
     }
 
+    /// Los correos con esos id, aunque ninguna regla los haya reconocido.
+    pub fn correos_con_id(&self, ids: &[i64]) -> Resultado<Vec<Correo>> {
+        let ids = serde_json::to_string(ids).unwrap_or_else(|_| "[]".into());
+        self.leer_correos("id IN (SELECT value FROM json_each(?1))", params![ids])
+    }
+
     fn leer_correos(&self, donde: &str, valores: &[&dyn ToSql]) -> Resultado<Vec<Correo>> {
         let sql = format!(
             "SELECT id, cuenta_id,

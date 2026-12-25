@@ -11,6 +11,15 @@ pub fn correos(st: State<'_, Estado>) -> Result<Vec<Correo>, String> {
     st.con(|d| Ok(d.db.correos()?.into_iter().map(Into::into).collect()))
 }
 
+/// Correos de un punto del resumen, aunque no salgan en la lista de Correo.
+#[tauri::command(async)]
+pub fn correos_con_id(st: State<'_, Estado>, ids: Vec<i64>) -> Result<Vec<Correo>, String> {
+    st.con(|d| {
+        let lista = d.db.correos_con_id(&ids)?;
+        Ok(lista.into_iter().map(Into::into).collect())
+    })
+}
+
 #[tauri::command(async)]
 pub fn atender_correo(st: State<'_, Estado>, id: i64, atendido: bool) -> Result<(), String> {
     st.con(|d| d.db.atender_correo(id, atendido))

@@ -11,7 +11,7 @@
   import { cuantos, diaLocal } from "../lib/texto";
   import { LISTAS, type Lista, type Pendiente, type Prioridad } from "../lib/tipos";
 
-  let { vista, alCambiar }: { vista: string; alCambiar: () => void } = $props();
+  let { vista, foco, alCambiar }: { vista: string; foco?: number; alCambiar: () => void } = $props();
 
   let lista: Pendiente[] = $state([]);
   const carga = new Carga(async () => {
@@ -121,7 +121,7 @@
       <section>
         {#if s.nombre}<h2>{s.nombre} <span>{s.items.length}</span></h2>{/if}
         <ul class="tarjeta">
-          {#each s.items as p (p.id)}<FilaPendiente {p} {guardar} {eliminar} />{/each}
+          {#each s.items as p (p.id)}<FilaPendiente {p} {guardar} {eliminar} destacado={p.id === foco} />{/each}
         </ul>
       </section>
     {/if}

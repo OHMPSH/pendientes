@@ -7,7 +7,7 @@
   import Icono from "../componentes/Icono.svelte";
   import * as api from "../lib/api";
   import { Carga } from "../lib/carga.svelte";
-  import { modulo, CATEGORIA, COLOR_CALENDARIO, type Modulo } from "../lib/navegacion";
+  import { modulo, CATEGORIA, COLOR_CALENDARIO, type Ir } from "../lib/navegacion";
   import { colorEstado, ETAPAS } from "../lib/estados";
   import { agenda, type Cita } from "../lib/agenda";
   import { delDia, horario } from "../lib/calendario";
@@ -15,7 +15,7 @@
   import { cuandoVence, cuantos, diaLocal, dinero, horaDe, larga, saludo, separarRemitente } from "../lib/texto";
   import type { Correo, Deseo, EstadoApp, Habito, Pendiente, Resumen, Vacante } from "../lib/tipos";
 
-  let { ir, alCambiar }: { ir: (m: Modulo, vista?: string, correo?: number) => void; alCambiar: () => void } = $props();
+  let { ir, alCambiar }: { ir: Ir; alCambiar: () => void } = $props();
 
   const hoy = diaLocal();
   let vencidos: Pendiente[] = $state([]);
@@ -236,7 +236,7 @@
             {#each correos as c (c.id)}
               {@const cat = CATEGORIA[c.categoria]}
               <li>
-                <button class="fila" onclick={() => ir("correo", "importante", c.id)}>
+                <button class="fila" onclick={() => ir("correo", "importante", { correo: c.id })}>
                   <IconoModulo icono={cat.icono} tam={30} />
                   <div class="cuerpo">
                     <span class="titulo">{separarRemitente(c.remitente).nombre}</span>

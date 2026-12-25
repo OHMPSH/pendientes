@@ -66,6 +66,7 @@ fn main() {
             pendientes::guardar_pendiente,
             pendientes::eliminar_pendiente,
             correo::correos,
+            correo::correos_con_id,
             correo::atender_correo,
             correo::leer_correo,
             correo::abrir_correo,

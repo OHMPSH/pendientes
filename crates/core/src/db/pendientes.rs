@@ -169,15 +169,17 @@ impl Db {
         if let Some(id) = previo {
             return Ok(id);
         }
-        let (asunto, limite, categoria, vacante): (String, Option<String>, String, Option<i64>) = self
-            .conn
-            .query_row(
-                "SELECT asunto, limite, categoria, vacante_id FROM eventos_correo WHERE id = ?1",
-                [evento_id],
-                |f| Ok((f.get(0)?, f.get(1)?, f.get(2)?, f.get(3)?)),
-            )
-            .optional()?
-            .ok_or_else(|| Error::NoExiste(format!("no existe el correo #{evento_id}")))?;
+        let (asunto, limite, categoria, vacante): (String, Option<String>, String, Option<i64>) =
+            self.conn
+                .query_row(
+                    "SELECT asunto, limite,
+                        CASE resultado WHEN 'sin_regla' THEN '' ELSE categoria END, vacante_id
+                 FROM eventos_correo WHERE id = ?1",
+                    [evento_id],
+                    |f| Ok((f.get(0)?, f.get(1)?, f.get(2)?, f.get(3)?)),
+                )
+                .optional()?
+                .ok_or_else(|| Error::NoExiste(format!("no existe el correo #{evento_id}")))?;
         let lista = if categoria == "postulacion" {
             "Trabajo"
         } else {

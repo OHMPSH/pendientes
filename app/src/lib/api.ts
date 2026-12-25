@@ -50,6 +50,7 @@ export const quitarCuenta = de("quitarCuenta");
 export const posicionGmail = de("posicionGmail");
 export const abrirExcel = de("abrirExcel");
 export const correos = de("correos");
+export const correosConId = de("correosConId");
 export const atenderCorreo = de("atenderCorreo");
 export const leerCorreo = de("leerCorreo");
 export const pendienteDeCorreo = de("pendienteDeCorreo");

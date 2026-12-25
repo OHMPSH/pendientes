@@ -168,7 +168,8 @@ export interface Cuenta {
   posicion: number | null;
 }
 
-export type Categoria = "pago" | "paquete" | "cita" | "seguridad" | "postulacion";
+/** «sin_clasificar»: ninguna regla lo reconoció; solo se ve en el resumen. */
+export type Categoria = "pago" | "paquete" | "cita" | "seguridad" | "postulacion" | "sin_clasificar";
 
 export interface DatoCorreo {
   etiqueta: string;
@@ -229,6 +230,12 @@ export interface PuntoResumen {
   texto: string;
   /** Correos de donde salió; al abrirlos todos, el punto se quita. */
   correos: number[];
+  /** Pendiente del que habla; al marcarlo como hecho, el punto se quita. */
+  pendiente?: number | null;
+  /** Correo del que salió ese pendiente. */
+  correo?: number | null;
+  /** Día de la cita o del pago. */
+  dia?: string | null;
 }
 
 export interface ResumenDia {

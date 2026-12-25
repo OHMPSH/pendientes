@@ -12,7 +12,14 @@
     p,
     guardar,
     eliminar,
-  }: { p: Pendiente; guardar: (p: Pendiente) => void; eliminar: (p: Pendiente) => void } = $props();
+    destacado = false,
+  }: { p: Pendiente; guardar: (p: Pendiente) => void; eliminar: (p: Pendiente) => void; destacado?: boolean } = $props();
+
+  // El que se pulsó en el resumen queda a la vista.
+  let fila: HTMLLIElement;
+  $effect(() => {
+    if (destacado) fila.scrollIntoView({ block: "center" });
+  });
 
   let editando = $state(false);
 
@@ -21,7 +28,7 @@
   const vence = $derived(p.limite ? cuandoVence(p.limite) : { texto: "Sin fecha", tarde: false });
 </script>
 
-<li class:hecho={p.hecho}>
+<li bind:this={fila} class:hecho={p.hecho} class:destacado aria-current={destacado || undefined}>
   {#if editando}
     <EditarPendiente
       {p}
@@ -78,6 +85,12 @@
   }
   li:first-child {
     border-top: 0;
+  }
+  .destacado {
+    background: var(--superficie-2);
+  }
+  .destacado .texto {
+    white-space: normal;
   }
   .cuerpo {
     display: flex;

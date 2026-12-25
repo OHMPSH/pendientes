@@ -1,6 +1,6 @@
 // Todo lo que tiene fecha en un solo calendario: eventos de Google, pagos y pendientes.
 import * as api from "./api";
-import type { Modulo } from "./navegacion";
+import type { Foco, Modulo } from "./navegacion";
 import { pesos, proximoPago, saldo, type Deuda, type Presupuesto, type Suscripcion } from "./presupuesto";
 import { diaLocal, separarRemitente } from "./texto";
 import type { Correo, Evento, Pendiente } from "./tipos";
@@ -15,7 +15,7 @@ export interface Cita extends Omit<Evento, "id" | "calendario"> {
   /** Ya venció. */
   tarde?: boolean;
   /** Dónde se atiende. */
-  abrir?: { modulo: Modulo; vista: string; correo?: number };
+  abrir?: { modulo: Modulo; vista: string; foco?: Foco };
 }
 
 /** Cuántos meses adelante se muestran los cobros. */
@@ -97,7 +97,7 @@ export function juntar(eventos: Evento[], pendientes: Pendiente[], correos: Corr
         calendario: "pendientes",
         nota: x.lista,
         tarde: x.limite! < hoy,
-        abrir: { modulo: "pendientes", vista: "todos" },
+        abrir: { modulo: "pendientes", vista: "todos", foco: { pendiente: x.id } },
       })),
     // Correos con fecha límite que aún no son un pendiente.
     ...correos
@@ -109,7 +109,7 @@ export function juntar(eventos: Evento[], pendientes: Pendiente[], correos: Corr
         calendario: c.categoria === "pago" ? "pagos" : "pendientes",
         nota: c.categoria === "pago" ? ["Pago", c.datos[0]?.valor].filter(Boolean).join(" de ") : "Llegó por correo",
         tarde: c.limite! < hoy,
-        abrir: { modulo: "correo", vista: "importante", correo: c.id },
+        abrir: { modulo: "correo", vista: "importante", foco: { correo: c.id } },
       })),
     ...p.suscripciones.flatMap((s) => deSuscripcion(s, hasta)),
     ...p.deudas.flatMap((d) => deDeuda(p, d, hasta)),

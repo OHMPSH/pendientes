@@ -313,3 +313,80 @@ fn al_abrir_el_correo_se_va_del_resumen_ya_hecho() {
     assert!(x.puntos.is_empty());
     assert_eq!(x.frase, "Ya no te queda nada importante por hoy.");
 }
+
+#[test]
+fn cada_punto_lleva_a_su_pendiente_y_a_su_correo() {
+    let db = Db::en_memoria().unwrap();
+    let cuando = a_las(24, 8);
+    llega(&db, "1", "Renueva tu credencial");
+    let de_correo = db.pendiente_de_correo(1, cuando).unwrap();
+    pendiente(&db, "Para hoy", Some("2026-12-24"));
+    let datos = r::datos(&db, cuando).unwrap();
+    assert!(datos["pendientes"][0]["id"].is_i64());
+
+    let texto = format!(
+        r#"{{"frase":"Hola.","puntos":[
+        {{"tipo":"pendiente","texto":"Credencial","pendiente":{de_correo}}},
+        {{"tipo":"pendiente","texto":"Inventado","pendiente":999,"correos":[999]}},
+        {{"tipo":"cita","texto":"Dentista","dia":"2026-12-25"}},
+        {{"tipo":"cita","texto":"Otra","dia":"mañana"}}]}}"#
+    );
+    let x = r::ligar(&db, r::interpretar(&texto, cuando).unwrap()).unwrap();
+    assert_eq!(
+        (x.puntos[0].pendiente, x.puntos[0].correo),
+        (Some(de_correo), Some(1))
+    );
+    // Un id que no existe no liga nada, pero el punto se queda.
+    assert_eq!(
+        (x.puntos[1].pendiente, x.puntos[1].correos.len()),
+        (None, 0)
+    );
+    assert_eq!(x.puntos[2].dia.as_deref(), Some("2026-12-25"));
+    assert_eq!(x.puntos[3].dia, None);
+
+    // Al quedar hecho, sale del resumen.
+    r::guardar(&db, &x, cuando).unwrap();
+    assert_eq!(r::guardado(&db, cuando).unwrap().unwrap().puntos.len(), 4);
+    db.eliminar_pendiente(de_correo).unwrap();
+    let textos: Vec<String> = r::guardado(&db, cuando)
+        .unwrap()
+        .unwrap()
+        .puntos
+        .into_iter()
+        .map(|p| p.texto)
+        .collect();
+    assert_eq!(textos, ["Inventado", "Dentista", "Otra"]);
+}
+
+#[test]
+fn por_reglas_tambien_liga_el_pendiente() {
+    let db = Db::en_memoria().unwrap();
+    pendiente(&db, "Para hoy", Some("2026-12-24"));
+    suscripcion(&db, "Música", "2026-12-25", false);
+    let x = r::por_reglas(&db, a_las(24, 8)).unwrap();
+    assert_eq!(x.puntos[0].pendiente, Some(1));
+    assert_eq!(x.puntos[1].dia.as_deref(), Some("2026-12-25"));
+}
+
+#[test]
+fn un_correo_sin_regla_se_puede_ver_y_volver_pendiente_personal() {
+    let db = Db::en_memoria().unwrap();
+    db.insertar_evento(
+        &NuevoEvento {
+            gmail_id: "1".into(),
+            remitente: "Google <x@accounts.google.com>".into(),
+            asunto: "Security alert".into(),
+            fecha: a_las(24, 7),
+            resultado: "sin_regla".into(),
+            ..Default::default()
+        },
+        a_las(24, 8),
+    )
+    .unwrap();
+    assert!(db.correos().unwrap().is_empty());
+    let c = db.correos_con_id(&[1, 7]).unwrap();
+    assert_eq!(c.len(), 1);
+    assert_eq!(c[0].categoria, "sin_clasificar");
+    db.pendiente_de_correo(1, a_las(24, 8)).unwrap();
+    assert_eq!(db.pendientes().unwrap()[0].lista, "Personal");
+}

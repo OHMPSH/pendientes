@@ -3,6 +3,15 @@ import type { NombreIcono } from "./iconos";
 
 export type Modulo = "hoy" | "correo" | "pendientes" | "postulaciones" | "deseos" | "rutina" | "presupuesto" | "calendario" | "ajustes";
 
+/** Lo que se pulsó en otra pantalla, para abrir justo eso. */
+export interface Foco {
+  correo?: number;
+  pendiente?: number;
+  /** AAAA-MM-DD */
+  dia?: string;
+}
+export type Ir = (m: Modulo, vista?: string, foco?: Foco) => void;
+
 export interface Vista {
   id: string;
   nombre: string;

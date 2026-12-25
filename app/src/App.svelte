@@ -15,7 +15,7 @@
   import Aviso from "./componentes/Aviso.svelte";
   import Confirmar from "./componentes/Confirmar.svelte";
   import * as api from "./lib/api";
-  import { modulo, type Modulo, type Vista } from "./lib/navegacion";
+  import { modulo, type Foco, type Modulo, type Vista } from "./lib/navegacion";
   import type { Cuenta } from "./lib/tipos";
 
   let actual = $state<Modulo>("hoy");
@@ -63,12 +63,12 @@
   // Cambia para volver a leer la pantalla aunque ya estuviera abierta (un día nuevo).
   let vuelta = $state(0);
 
-  // Correo que se pulsó en Hoy, para abrir ese y no el primero de la lista.
-  let correoInicial: number | null = $state(null);
+  // Lo que se pulsó en Hoy o en Calendario, para abrir justo eso.
+  let foco: Foco = $state({});
 
-  function ir(m: Modulo, vista?: string, correo: number | null = null) {
+  function ir(m: Modulo, vista?: string, a: Foco = {}) {
     actual = m;
-    correoInicial = correo;
+    foco = a;
     if (vista) vistas[m] = vista;
   }
 
@@ -96,9 +96,9 @@
         {#if actual === "hoy"}
           <Hoy {ir} alCambiar={actualizar} />
         {:else if actual === "correo"}
-          <Correo vista={vistas.correo} {cuentas} inicial={correoInicial} alCambiar={actualizar} />
+          <Correo vista={vistas.correo} {cuentas} inicial={foco.correo ?? null} alCambiar={actualizar} />
         {:else if actual === "pendientes"}
-          <Pendientes vista={vistas.pendientes} alCambiar={actualizar} />
+          <Pendientes vista={vistas.pendientes} foco={foco.pendiente} alCambiar={actualizar} />
         {:else if actual === "postulaciones"}
           <Postulaciones vista={vistas.postulaciones} ir={(v) => (vistas.postulaciones = v)} alCambiar={actualizar} />
         {:else if actual === "deseos"}
@@ -108,7 +108,7 @@
         {:else if actual === "presupuesto"}
           <Presupuesto vista={vistas.presupuesto} ir={(v) => (vistas.presupuesto = v)} />
         {:else if actual === "calendario"}
-          <Calendario vista={vistas.calendario} {ir} />
+          <Calendario vista={vistas.calendario} {ir} dia={foco.dia} />
         {:else}
           <Ajustes alCambiar={actualizar} />
         {/if}
