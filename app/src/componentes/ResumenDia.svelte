@@ -90,8 +90,11 @@
 
   {#if r}
     <div class="contenido" class:viejo={haciendo}>
+      {#each r.explicacion.filter((x) => x.importante) as x, i (i)}
+        <p class="frase importante"><strong>IMPORTANTE:</strong> {x.texto}</p>
+      {/each}
       <p class="frase">{r.frase}</p>
-      {#each r.explicacion as x, i (i)}<p class="explicacion">{x.texto}</p>{/each}
+      {#each r.explicacion.filter((x) => !x.importante) as x, i (i)}<p class="explicacion">{x.texto}</p>{/each}
       {#if r.puntos.length}
         <h3>Para revisar</h3>
         <ul>
@@ -166,6 +169,12 @@
     font-size: var(--t-l);
     line-height: 1.45;
     text-wrap: pretty;
+  }
+  .importante {
+    margin-bottom: var(--esp-3);
+  }
+  .importante strong {
+    color: var(--acento-claro);
   }
   .explicacion {
     max-width: 80ch;

@@ -281,9 +281,8 @@ export async function actualizarResumen(): Promise<ResumenDia> {
   delDia = {
     frase: "Hoy vence el recibo de luz y tienes una entrevista a las 11:30; lo demás puede esperar.",
     explicacion: [
-      { texto: "La compañía de luz mandó tu recibo y vence hoy.", correos: [] },
+      { texto: "La compañía de luz mandó tu recibo y vence hoy.", correos: [], importante: true },
       { texto: "Tu paquete de la tienda de electrónica llega hoy por la tarde; no tienes que hacer nada.", correos: [] },
-      { texto: "Lo demás es publicidad.", correos: [] },
     ],
     puntos: [
       { tipo: "pendiente", texto: "Renovar la credencial de la biblioteca: venció ayer.", correos: [] },

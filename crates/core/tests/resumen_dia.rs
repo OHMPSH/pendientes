@@ -132,7 +132,8 @@ fn a_claude_no_le_llegan_montos_ni_codigos() {
     )
     .unwrap();
     let t = r::datos(&db, a_las(24, 8)).unwrap().to_string();
-    assert!(t.contains("Música"));
+    // Los pagos los pone la app: Claude no los recibe.
+    assert!(!t.contains("Música"));
     assert!(!t.contains("987") && !t.contains("98765"));
     assert!(!t.contains("445566"));
 }
@@ -476,7 +477,38 @@ fn sin_claude_tambien_cuenta_lo_que_llego() {
         llega(&db, &n.to_string(), &format!("Asunto {n}"));
     }
     let x = r::por_reglas(&db, a_las(24, 8)).unwrap();
-    assert_eq!(x.explicacion.len(), 8);
+    assert_eq!(x.explicacion.len(), 6);
     assert_eq!(x.explicacion[0].texto, "Google te escribió: «Asunto 9».");
-    assert_eq!(x.explicacion[7].texto, "Hay 2 correos más sin abrir.");
+    assert_eq!(x.explicacion[5].texto, "Hay 4 correos más sin abrir.");
+}
+
+#[test]
+fn lo_importante_va_primero_y_los_pagos_se_cuentan_una_vez() {
+    let db = Db::en_memoria().unwrap();
+    let cuando = a_las(24, 8);
+    suscripcion(&db, "Música", "2026-12-25", false);
+    let texto = r#"{"explicacion":[{"texto":"Llega tu pedido."},
+        {"texto":"Alguien entró a tu cuenta.","importante":true}],"puntos":[]}"#;
+    let x = r::con_pagos(&db, r::interpretar(texto, cuando).unwrap(), cuando).unwrap();
+    let x = r::con_pagos(&db, x, cuando).unwrap();
+    let textos: Vec<&str> = x.explicacion.iter().map(|p| p.texto.as_str()).collect();
+    assert_eq!(
+        textos,
+        [
+            "Alguien entró a tu cuenta.",
+            "Llega tu pedido.",
+            "Música se cobra mañana."
+        ]
+    );
+    assert_eq!(x.frase, "Tienes 1 pago esta semana.");
+}
+
+#[test]
+fn sin_nada_importante_solo_lo_dice() {
+    let db = Db::en_memoria().unwrap();
+    let cuando = a_las(24, 8);
+    let x = r::interpretar(r#"{"explicacion":[],"puntos":[]}"#, cuando).unwrap();
+    let x = r::con_pagos(&db, x, cuando).unwrap();
+    assert_eq!(x.frase, "No tienes nada importante por ahora.");
+    assert!(x.explicacion.is_empty() && x.puntos.is_empty());
 }

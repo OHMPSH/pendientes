@@ -242,7 +242,7 @@ export interface PuntoResumen {
 export interface ResumenDia {
   frase: string;
   /** Lo que llegó, contado en texto, un párrafo por tema. */
-  explicacion: { texto: string; correos: number[] }[];
+  explicacion: { texto: string; correos: number[]; importante?: boolean }[];
   puntos: PuntoResumen[];
   /** Cuándo se hizo. */
   hecho: string;
