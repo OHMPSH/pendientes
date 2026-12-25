@@ -512,3 +512,36 @@ fn sin_nada_importante_solo_lo_dice() {
     assert_eq!(x.frase, "No tienes nada importante por ahora.");
     assert!(x.explicacion.is_empty() && x.puntos.is_empty());
 }
+
+#[test]
+fn el_motor_guarda_el_resumen_y_el_celular_no_lleva_montos() {
+    use pendientes_core::redactar;
+    let db = Db::en_memoria().unwrap();
+    pendiente(&db, "Pagar $1,500 de luz", Some("2026-12-24"));
+    suscripcion(&db, "Música", "2026-12-24", false);
+    let ahora = a_las(24, 8);
+    let mut x = redactar::terminar(&db, None, ahora).unwrap();
+    assert_eq!(r::guardado(&db, ahora).unwrap().unwrap(), x);
+
+    let corto = redactar::para_celular(&x, false);
+    assert_eq!(corto, "Tienes 1 pendiente para hoy y 1 pago esta semana.");
+    x.explicacion.push(r::Parte {
+        texto: "La luz vence hoy: son $1,500.".into(),
+        ..Default::default()
+    });
+    let completo = redactar::para_celular(&x, true);
+    assert!(
+        completo.contains("La luz vence hoy: son [monto]."),
+        "{completo}"
+    );
+    assert!(!completo.contains("1,500") && !completo.contains("987"));
+}
+
+#[test]
+fn si_claude_falla_sale_de_las_reglas_y_dice_por_que() {
+    let db = Db::en_memoria().unwrap();
+    let falla = Some(Err("La sesión caducó.".to_string()));
+    let x = pendientes_core::redactar::terminar(&db, falla, a_las(24, 8)).unwrap();
+    assert!(!x.con_claude);
+    assert_eq!(x.nota.as_deref(), Some("La sesión caducó."));
+}

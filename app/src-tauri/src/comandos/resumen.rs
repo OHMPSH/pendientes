@@ -6,6 +6,7 @@ use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use pendientes_core::claude::Claude;
+use pendientes_core::redactar::{self, AJUSTE};
 use pendientes_core::resumen_dia::{self, ResumenDia};
 use pendientes_core::tiempo::{ahora, iso};
 use tauri::{AppHandle, Manager, State};
@@ -13,11 +14,9 @@ use tauri::{AppHandle, Manager, State};
 use super::ajustes::motor;
 use crate::estado::Estado;
 
-const AJUSTE: &str = "resumen_claude";
 /// Con una revisión más reciente que esto no se vuelve a pedir el correo.
 const CORREO_RECIENTE: i64 = 120;
 const ESPERA_CORREO: Duration = Duration::from_secs(40);
-const ESPERA_CLAUDE: Duration = Duration::from_secs(90);
 
 /// Uno a la vez: dos clics no gastan dos veces.
 static EN_CURSO: Mutex<()> = Mutex::new(());
@@ -56,45 +55,13 @@ pub async fn actualizar_resumen(app: AppHandle) -> Result<ResumenDia, String> {
         })?;
         let redactado = if activo {
             let datos = st.con(|d| resumen_dia::datos(&d.db, ahora()))?.to_string();
-            Some(redactar(programa.as_deref(), &modelo, &datos))
+            Some(redactar::con_claude(programa.as_deref(), &modelo, &datos))
         } else {
             None
         };
-        st.con(|d| {
-            let r = match redactado {
-                Some(Ok(r)) => r,
-                otro => ResumenDia {
-                    nota: otro.and_then(Result::err),
-                    ..resumen_dia::por_reglas(&d.db, ahora())?
-                },
-            };
-            let r = resumen_dia::ligar(&d.db, r)?;
-            let r = resumen_dia::con_pagos(&d.db, r, ahora())?;
-            let r = resumen_dia::sin_postulaciones(&d.db, r)?;
-            resumen_dia::guardar(&d.db, &r, ahora())?;
-            Ok(r)
-        })
+        st.con(|d| redactar::terminar(&d.db, redactado, ahora()))
     })
     .await
-}
-
-fn redactar(
-    programa: Option<&std::path::Path>,
-    modelo: &str,
-    datos: &str,
-) -> Result<ResumenDia, String> {
-    let claude = Claude::buscar(programa).ok_or("No encontré Claude en esta computadora.")?;
-    let texto = claude
-        .preguntar(modelo, resumen_dia::INSTRUCCIONES, datos, ESPERA_CLAUDE)
-        .map_err(|e| {
-            if claude.con_sesion() {
-                format!("{e}.")
-            } else {
-                "La sesión de Claude caducó. Conéctala de nuevo en Ajustes.".into()
-            }
-        })?;
-    resumen_dia::interpretar(&texto, ahora())
-        .ok_or_else(|| "Claude contestó algo que no se pudo leer.".into())
 }
 
 /// Pide una revisión y espera a que termine, si la última ya no es reciente. Sin red o sin

@@ -19,6 +19,8 @@ ruta = 'C:\Users\TuUsuario\Desktop\Vacantes.xlsx'
 hoja = "Datos"
 # Cuántos respaldos conservar antes de cada modificación.
 respaldos = 5
+# En la Raspberry el Excel no existe: quita `ruta` y deja que los cierres esperen a la laptop.
+# remoto = true
 
 # Opcional: avisos urgentes al celular con ntfy (gratis, sin registro).
 # 1. Instala la app "ntfy" en tu celular.  2. Suscríbete a un tema con un nombre largo
@@ -27,6 +29,9 @@ respaldos = 5
 # [avisos]
 # ntfy_tema = "pendientes-cambia-esto-por-algo-aleatorio"
 # ntfy_servidor = "https://ntfy.sh"
+# Resumen del día al celular (`motor resumen`): "corto" (solo cuántas cosas hay),
+# "completo" (también qué dice cada correo, sin montos) o "no".
+# resumen = "corto"
 
 # Opcional: navegador para abrir los correos en Gmail. Sin esto se usa el predeterminado.
 # [enlaces]

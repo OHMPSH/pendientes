@@ -5,6 +5,8 @@
 //!   motor logout [correo]  quita una cuenta (sin correo: la de trabajo)
 //!   motor sin-regla [días] remitentes frecuentes sin regla (30 días por defecto)
 //!   motor run      una corrida y termina (Programador de tareas)
+//!   motor resumen  una corrida, el resumen del día y su aviso al celular (Raspberry)
+//!   motor exportar-sesiones  accesos de Google para la Raspberry (solo hacia otro programa)
 //!   motor estado   resumen de la última corrida
 //!   motor reprocesar  vuelve a revisar los últimos días con las reglas actuales
 //!   motor excel    abre el Excel
@@ -30,7 +32,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 const AYUDA: &str =
-    "Uso: motor <init|run|estado|excel|reprocesar|probar-aviso|cuentas> [--config RUTA]
+    "Uso: motor <init|run|resumen|estado|excel|reprocesar|probar-aviso|cuentas> [--config RUTA]
        motor login [--nombre TEXTO] | motor logout [correo] | motor sin-regla [días]
        motor revisar | motor asignar <#correo> <fila> | motor descartar <#correo>";
 
@@ -71,6 +73,8 @@ fn main() -> ExitCode {
         Some("cuentas") => cuentas::cuentas(&config),
         Some("sin-regla") => cuentas::sin_regla(&config, &extra),
         Some("run") => comandos::run(&config),
+        Some("resumen") => comandos::resumen(&config),
+        Some("exportar-sesiones") => cuentas::exportar_sesiones(&config),
         Some("estado") => comandos::estado(&config),
         Some("logout") => cuentas::logout(&config, &extra),
         Some("excel") => comandos::excel(&config),

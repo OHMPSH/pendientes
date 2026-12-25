@@ -1,0 +1,10 @@
+[Unit]
+Description=Pendientes: revisar cada hora, de 8:00 a 23:00
+
+[Timer]
+# A las 7:00 revisa pendientes-resumen.
+OnCalendar=*-*-* 08..23:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

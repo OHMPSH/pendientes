@@ -1,5 +1,26 @@
 //! Normalización de texto para comparar sin importar acentos, mayúsculas ni signos.
 
+use std::sync::LazyLock;
+
+use regex::Regex;
+
+/// Una cantidad de dinero: "$1,234.50", "US$ 20", "€15", "500 pesos", "2 mil MXN".
+static MONTO: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"(?ix) (?:\b(?:us|mxn?|usd|eur)\s?)? [$€£]\s?\d(?:[\d.,]*\d)? (?:\s?(?:mil|k)\b)?
+                (?:\s?(?:mxn|usd|eur|pesos|d[oó]lares|euros)\b)?
+              | \b(?:mxn|usd|eur)\s?\d(?:[\d.,]*\d)?
+              | \b\d(?:[\d.,]*\d)?\s?(?:mil\s)?(?:€|(?:mxn|usd|eur|pesos|d[oó]lares|euros)\b)",
+    )
+    .unwrap()
+});
+
+/// El texto con cada monto cambiado por «[monto]»: lo que va al celular pasa por un servicio
+/// externo y nunca lleva cantidades de dinero.
+pub fn sin_montos(texto: &str) -> String {
+    MONTO.replace_all(texto, "[monto]").into_owned()
+}
+
 /// Convierte a minúsculas, quita acentos y deja solo letras, números y un espacio
 /// entre palabras. Ej.: "  Soporte Técnico, N1 " → "soporte tecnico n1".
 pub fn normalizar(texto: &str) -> String {
@@ -78,5 +99,28 @@ pub fn remitente_corto(remitente: &str) -> String {
     {
         Some(nombre) if !nombre.is_empty() => nombre.to_string(),
         _ => remitente.trim_matches(['<', '>']).to_string(),
+    }
+}
+
+#[cfg(test)]
+mod pruebas {
+    #[test]
+    fn quita_los_montos_y_deja_lo_demas() {
+        for (de, a) in [
+            ("Tu recibo de $1,234.50 vence", "Tu recibo de [monto] vence"),
+            ("Cobro de US$ 20", "Cobro de [monto]"),
+            ("Pagaste 500 pesos hoy", "Pagaste [monto] hoy"),
+            ("Son MXN 350.00", "Son [monto]"),
+            ("Total: $99 MXN.", "Total: [monto]."),
+            ("Son $1,500.", "Son [monto]."),
+            ("Son €15 o 15 €", "Son [monto] o [monto]"),
+            ("Cita el 28 a las 10:30", "Cita el 28 a las 10:30"),
+            (
+                "Tienes 2 pendientes y 3 pagos",
+                "Tienes 2 pendientes y 3 pagos",
+            ),
+        ] {
+            assert_eq!(super::sin_montos(de), a);
+        }
     }
 }

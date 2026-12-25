@@ -57,6 +57,16 @@ powershell -ExecutionPolicy Bypass -File despliegue\windows\instalar-tarea.ps1 -
 - No tiene firma digital: Windows puede avisar que el editor es desconocido.
 - Antes de desinstalar, quita la revisión de cada hora con `instalar-tarea.ps1 -Quitar`.
 
+## Raspberry (en preparación)
+
+El motor también corre en Linux ARM (`despliegue/raspberry/`): systemd lo llama cada hora y, a las
+7:00, `motor resumen` hace el resumen del día y manda un aviso al celular, siempre sin montos.
+
+- `[excel] remoto = true` en config.toml: el Excel se queda en la laptop y los cierres esperan.
+- Los accesos de Google se leen de `/etc/pendientes/google.cred`, cifrado con `systemd-creds`. Se
+  conectan en la laptop; `motor exportar-sesiones` los entrega solo a otro programa, nunca a la pantalla.
+- `instalar.sh` copia el motor y las unidades sin activarlas; `quitar.sh` lo deshace sin borrar datos.
+
 ## Varias cuentas
 
 - La cuenta de `[google].correo` en `config.toml` es la de trabajo: postulaciones y Excel.

@@ -1,5 +1,6 @@
 //! Cuentas de Gmail: conectar, listar, quitar y ver remitentes sin regla.
 
+use std::io::{IsTerminal, Write};
 use std::path::Path;
 
 use pendientes_core::config::Config;
@@ -129,6 +130,26 @@ pub fn logout(config: &Path, extra: &[String]) -> Resultado<()> {
         )),
         Err(e) => return Err(e),
     }
+    Ok(())
+}
+
+/// `motor exportar-sesiones`: los accesos de las cuentas activas, en el formato que lee la
+/// Raspberry. Solo hacia otro programa (`| ssh … systemd-creds encrypt`), nunca a la pantalla.
+pub fn exportar_sesiones(config: &Path) -> Resultado<()> {
+    let mut salida = std::io::stdout();
+    if salida.is_terminal() {
+        return Err(Error::Secretos(
+            "los accesos no se muestran en pantalla; mándalos a otro programa con «|»".into(),
+        ));
+    }
+    let cfg = Config::cargar(config)?;
+    let db = Db::abrir_lectura(&cfg.ruta_base_datos())?;
+    let correos: Vec<String> = db
+        .cuentas_activas()?
+        .into_iter()
+        .map(|c| c.correo)
+        .collect();
+    salida.write_all(secretos::exportar(&correos)?.as_bytes())?;
     Ok(())
 }
 

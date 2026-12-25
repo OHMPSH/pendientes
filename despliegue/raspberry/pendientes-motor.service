@@ -1,0 +1,19 @@
+[Unit]
+Description=Pendientes: revisar correo y calendario
+Wants=network-online.target
+After=network-online.target time-sync.target
+
+[Service]
+Type=oneshot
+User=pi
+# Una corrida a la vez: si la otra sigue, espera a que termine.
+ExecStart=/usr/bin/flock -w 600 /run/lock/pendientes.lock /usr/local/bin/motor run
+# Accesos de Google cifrados con la clave de esta Raspberry; systemd los descifra en memoria.
+LoadCredentialEncrypted=google:/etc/pendientes/google.cred
+TimeoutStartSec=20min
+# Antes que el video de la tele, y con un tope de memoria.
+CPUWeight=500
+MemoryMax=1G
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full

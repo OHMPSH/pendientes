@@ -4,14 +4,14 @@ use std::path::Path;
 
 use pendientes_core::avisos::ntfy;
 use pendientes_core::calendario::google::GoogleCalendar;
-use pendientes_core::config::Config;
+use pendientes_core::config::{AvisoResumen, Config};
 use pendientes_core::correo::gmail::Gmail;
 use pendientes_core::correo::google::ClienteGoogle;
 use pendientes_core::corrida::CuentaFuente;
 use pendientes_core::db::Db;
 use pendientes_core::modelo::NivelAviso;
 use pendientes_core::reglas::MotorReglas;
-use pendientes_core::{Error, Resultado, corrida, navegador, secretos, tiempo};
+use pendientes_core::{Error, Resultado, corrida, navegador, redactar, secretos, texto, tiempo};
 
 use crate::{cuentas, notificar, registro};
 
@@ -41,6 +41,30 @@ pub fn init(config: &Path) -> Resultado<()> {
 
 pub fn run(config: &Path) -> Resultado<()> {
     corrida_completa(config, true)
+}
+
+/// Una corrida, el resumen del día y su aviso al celular. Lo llama systemd en la Raspberry a la
+/// hora fijada. Si el correo falla, el resumen se hace con lo que ya hay.
+pub fn resumen(config: &Path) -> Resultado<()> {
+    if let Err(e) = corrida_completa(config, true) {
+        registro::error(&format!("{e}"));
+    }
+    let cfg = Config::cargar(config)?;
+    let db = Db::abrir(&cfg.ruta_base_datos())?;
+    let r = redactar::hacer(&cfg, &db, tiempo::ahora())?;
+    if let Some(nota) = &r.nota {
+        registro::error(nota);
+    }
+    registro::info("Resumen del día listo.");
+    let Some(tema) = &cfg.avisos.ntfy_tema else {
+        return Ok(());
+    };
+    if cfg.avisos.resumen == AvisoResumen::No {
+        return Ok(());
+    }
+    let completo = cfg.avisos.resumen == AvisoResumen::Completo;
+    let mensaje = ntfy::mensaje_resumen(tema, &redactar::para_celular(&r, completo));
+    ntfy::publicar(&cfg.avisos.ntfy_servidor, &mensaje)
 }
 
 /// Vuelve a revisar los últimos días con las reglas actuales: respalda la base,
@@ -214,9 +238,10 @@ fn corrida_completa(config: &Path, notificar_urgentes: bool) -> Resultado<()> {
             let cuerpo = if a.enlace.is_empty() {
                 "Los detalles están en Pendientes."
             } else {
-                &a.cuerpo
+                &texto::sin_montos(&a.cuerpo)
             };
-            if let Err(e) = ntfy::enviar(&cfg.avisos.ntfy_servidor, tema, &a.titulo, cuerpo) {
+            let titulo = texto::sin_montos(&a.titulo);
+            if let Err(e) = ntfy::enviar(&cfg.avisos.ntfy_servidor, tema, &titulo, cuerpo) {
                 registro::error(&format!("{e}"));
             }
         }

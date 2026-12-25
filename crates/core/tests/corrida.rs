@@ -1021,3 +1021,48 @@ fn los_cierres_viejos_sin_vacante_se_releen_una_vez() {
         Some("0")
     );
 }
+
+/// Raspberry: el Excel no está; los cierres esperan y la laptop los escribe sin tocar nada más.
+#[test]
+fn con_excel_remoto_el_cierre_espera_y_la_laptop_lo_escribe() {
+    let mut e = entorno();
+    let hoja = leer_hoja(&e.excel, "Datos").unwrap();
+    e.db.sincronizar_vacantes(&hoja.filas, AHORA).unwrap();
+    let antes = std::fs::read(&e.excel).unwrap();
+
+    let laptop = e.cfg.clone();
+    e.cfg.excel.remoto = true;
+    e.cfg.excel.ruta = PathBuf::new();
+    let mut fuente = falsa(vec![correo(
+        "1",
+        CT,
+        "Proceso finalizado: Operador de monitoreo (PRISMA)",
+    )]);
+    let r = correr(&e, &mut fuente, AHORA).unwrap();
+    assert_eq!((r.correos_nuevos, r.cambios_excel_aplicados), (1, 0));
+    assert!(r.errores.is_empty(), "{:?}", r.errores);
+    assert_eq!(e.db.cambios_excel_pendientes().unwrap().len(), 1);
+    assert_eq!(std::fs::read(&e.excel).unwrap(), antes);
+
+    // La laptop manda sus filas otra vez: el cierre en espera no se pierde.
+    e.db.sincronizar_vacantes(&hoja.filas, AHORA).unwrap();
+    let r = pendientes_core::corrida::escribir_cambios_en_espera(&laptop, &e.db, AHORA).unwrap();
+    assert_eq!(r.cambios_excel_aplicados, 1);
+    assert_eq!(fila(&e.excel, 3).estado, "Finalizado");
+    assert!(fila(&e.excel, 2).activa);
+    assert_eq!(
+        comun::leer_entrada(&e.excel, "xl/worksheets/sheet1.xml"),
+        comun::VACANTES
+    );
+}
+
+#[test]
+fn sin_ruta_de_excel_solo_vale_si_es_remoto() {
+    let texto = |excel: &str| {
+        format!(
+            "[google]\nclient_id='x'\nclient_secret='y'\ncorreo='yo@gmail.com'\n[excel]\n{excel}"
+        )
+    };
+    assert!(Config::desde_toml(&texto(""), Path::new(".")).is_err());
+    assert!(Config::desde_toml(&texto("remoto = true"), Path::new(".")).is_ok());
+}

@@ -128,6 +128,9 @@ pub fn postulaciones(db: &Db) -> Resultado<Vec<Vacante>> {
 /// Recién actualizada, la base no tiene los sueldos: se leen del Excel sin esperar a la
 /// siguiente revisión del correo.
 pub fn completar_sueldos(cfg: &Config, db: &Db, ahora: i64) -> Resultado<()> {
+    if cfg.excel.remoto {
+        return Ok(());
+    }
     let lista = db.vacantes()?;
     if !lista.is_empty() && lista.iter().all(|v| v.sueldo.is_empty()) {
         let hoja = leer_hoja(&cfg.excel.ruta, &cfg.excel.hoja)?;

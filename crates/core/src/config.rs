@@ -52,7 +52,12 @@ fn dias_por_defecto() -> u32 {
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct ConfigExcel {
+    /// Vacía si el Excel vive en otra computadora (`remoto`).
+    #[serde(default)]
     pub ruta: PathBuf,
+    /// El Excel está en la laptop: aquí no se abre y los cierres quedan en espera.
+    #[serde(default)]
+    pub remoto: bool,
     #[serde(default = "hoja_por_defecto")]
     pub hoja: String,
     #[serde(default = "respaldos_por_defecto")]
@@ -73,6 +78,20 @@ pub struct ConfigAvisos {
     pub ntfy_tema: Option<String>,
     #[serde(default = "ntfy_por_defecto")]
     pub ntfy_servidor: String,
+    /// Cuánto del resumen del día se manda al celular (`motor resumen`).
+    #[serde(default)]
+    pub resumen: AvisoResumen,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum AvisoResumen {
+    /// Solo cuántas cosas hay: "Tienes 2 pendientes para hoy".
+    #[default]
+    Corto,
+    /// También lo que se explica de cada correo, sin montos.
+    Completo,
+    No,
 }
 
 impl Default for ConfigAvisos {
@@ -80,6 +99,7 @@ impl Default for ConfigAvisos {
         ConfigAvisos {
             ntfy_tema: None,
             ntfy_servidor: ntfy_por_defecto(),
+            resumen: AvisoResumen::default(),
         }
     }
 }
@@ -145,6 +165,12 @@ impl Config {
             ruta: carpeta.into(),
             detalle: e.to_string(),
         })?;
+        if !cfg.excel.remoto && cfg.excel.ruta.as_os_str().is_empty() {
+            return Err(Error::Config {
+                ruta: carpeta.into(),
+                detalle: "falta la ruta del Excel en [excel]".into(),
+            });
+        }
         cfg.carpeta = carpeta.to_path_buf();
         Ok(cfg)
     }

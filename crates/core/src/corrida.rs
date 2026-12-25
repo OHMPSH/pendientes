@@ -112,9 +112,15 @@ fn correr(
     ahora: i64,
     resumen: &mut ResumenCorrida,
 ) -> Resultado<()> {
-    // 1. El Excel manda: reflejarlo en la base.
-    let hoja = leer_hoja(&cfg.excel.ruta, &cfg.excel.hoja)?;
-    db.sincronizar_vacantes(&hoja.filas, ahora)?;
+    // 1. El Excel manda: reflejarlo en la base. Si vive en la laptop, valen las vacantes de la
+    // última vez que ella las mandó.
+    let hoja = if cfg.excel.remoto {
+        None
+    } else {
+        let hoja = leer_hoja(&cfg.excel.ruta, &cfg.excel.hoja)?;
+        db.sincronizar_vacantes(&hoja.filas, ahora)?;
+        Some(hoja)
+    };
     let vacantes = db.vacantes()?;
     // En el modo «Tengo trabajo», lo que hace que un correo de empleo interese.
     let criterio = Criterio::leer(db)?;
@@ -163,15 +169,17 @@ fn correr(
     }
 
     // 4. Cierres pendientes → Excel (si está libre).
-    aplicar_cambios_excel(
-        cfg,
-        db,
-        &hoja.col_activa,
-        &hoja.col_estado,
-        &hoja.col_notas,
-        ahora,
-        resumen,
-    )?;
+    if let Some(hoja) = hoja {
+        aplicar_cambios_excel(
+            cfg,
+            db,
+            &hoja.col_activa,
+            &hoja.col_estado,
+            &hoja.col_notas,
+            ahora,
+            resumen,
+        )?;
+    }
 
     Ok(())
 }
@@ -530,8 +538,14 @@ pub fn nota_cierre(dia: &str, plataforma: &str, asunto: &str) -> String {
 }
 
 /// Escribe en el Excel los cierres en espera (fuera de una corrida, p. ej. tras `motor asignar`).
-/// Si el Excel está abierto quedan para la siguiente corrida (`excel_bloqueado`).
+/// Si el Excel está abierto o en la laptop quedan para después (`excel_bloqueado`).
 pub fn escribir_cambios_en_espera(cfg: &Config, db: &Db, ahora: i64) -> Resultado<ResumenCorrida> {
+    if cfg.excel.remoto {
+        return Ok(ResumenCorrida {
+            excel_bloqueado: true,
+            ..Default::default()
+        });
+    }
     let hoja = leer_hoja(&cfg.excel.ruta, &cfg.excel.hoja)?;
     let mut resumen = ResumenCorrida::default();
     aplicar_cambios_excel(

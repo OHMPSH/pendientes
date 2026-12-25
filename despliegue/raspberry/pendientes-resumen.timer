@@ -1,0 +1,10 @@
+[Unit]
+Description=Pendientes: resumen de la mañana
+
+[Timer]
+OnCalendar=*-*-* 07:00:00
+# Si estaba apagada a esa hora, lo hace al encender.
+Persistent=true
+
+[Install]
+WantedBy=timers.target
