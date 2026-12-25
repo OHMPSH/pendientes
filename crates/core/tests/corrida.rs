@@ -11,8 +11,8 @@ use pendientes_core::corrida::{CuentaFuente, ResumenCorrida, ejecutar};
 use pendientes_core::db::{Cuenta, Db};
 use pendientes_core::excel::leer_hoja;
 use pendientes_core::modelo::NivelAviso;
-use pendientes_core::ofertas;
 use pendientes_core::reglas::MotorReglas;
+use pendientes_core::trabajo;
 use pendientes_core::{Error, Resultado};
 
 const AHORA: i64 = 1_797_000_000;
@@ -691,63 +691,83 @@ const INDEED: &str = "Indeed <alertas@jobalert.indeed.com>";
 
 fn tengo_trabajo(e: &Entorno) {
     e.db.guardar_salario(1_000_000, "quincena").unwrap();
-    let p = ofertas::Preferencias {
+    let p = trabajo::Preferencias {
         con_trabajo: true,
         sueldo_minimo: None,
-        empresas: "Banorte, Empresa Prisma".into(),
     };
-    ofertas::guardar_preferencias(&e.db, &p).unwrap();
+    trabajo::guardar_preferencias(&e.db, &p).unwrap();
 }
 
-fn alerta(id: &str, cuerpo: &str) -> CorreoEntrante {
-    let mut c = correo(id, INDEED, "Alerta de empleo: 2 empleos nuevos");
-    c.cuerpo = Some(cuerpo.into());
-    c
+/// Los avisos urgentes que se mostrarían.
+fn urgentes(e: &Entorno) -> usize {
+    e.db.avisos_sin_notificar(NivelAviso::Urgente)
+        .unwrap()
+        .len()
 }
-
-const DOS_VACANTES: &str = "Analista\nTienda Ejemplo - CDMX\n$30,000 por mes\nhttps://ejemplo.mx\nTécnico\nOtra Ejemplo - CDMX\n$12,000 por mes";
 
 #[test]
-fn con_trabajo_muestra_la_oferta_que_paga_mas_y_avisa_sin_monto() {
+fn las_recomendaciones_no_se_registran_en_ningun_modo() {
+    for con_trabajo in [false, true] {
+        let e = entorno();
+        if con_trabajo {
+            tengo_trabajo(&e);
+        }
+        let mut alerta = correo("1", INDEED, "Analista en Ejemplo y 2 empleos más");
+        alerta.cuerpo = Some("Analista\nTienda Ejemplo - CDMX\n$90,000 por mes".into());
+        let mut fuente = falsa(vec![
+            alerta,
+            correo("2", CT, "Tienes postulaciones pendientes de enviar"),
+            correo("3", CT, "Alex, tu candidatura avanza en algo sin regla"),
+        ]);
+        correr(&e, &mut fuente, AHORA).unwrap();
+        assert_eq!(urgentes(&e), 0);
+        assert!(e.db.correos().unwrap().is_empty());
+        // Lo que habla de una postulación propia sí queda, para poder escribirle una regla.
+        let vistos = e.db.correos_recientes("2000", 10).unwrap();
+        assert_eq!(vistos.len(), 1);
+        assert!(vistos[0].asunto.contains("tu candidatura"));
+    }
+}
+
+/// Un estado con aviso, para una vacante del Excel de prueba.
+const FINALISTA: &str = r#"
+[[regla]]
+id = "finalista"
+asunto = ["finalista"]
+plataforma = "Computrabajo"
+capturar = { campo = "asunto", patron = 'finalista:\s*(?P<puesto>.+?)\s*$' }
+estado = "Finalista"
+aviso = "urgente"
+"#;
+
+#[test]
+fn recien_actualizada_lee_los_sueldos_del_excel() {
     let e = entorno();
+    let mut filas = leer_hoja(&e.excel, "Datos").unwrap().filas;
+    filas.iter_mut().for_each(|f| f.sueldo.clear());
+    e.db.sincronizar_vacantes(&filas, AHORA).unwrap();
     tengo_trabajo(&e);
-    correr(&e, &mut falsa(vec![alerta("1", DOS_VACANTES)]), AHORA).unwrap();
-    let lista = e.db.ofertas().unwrap();
+    assert!(trabajo::postulaciones(&e.db).unwrap().is_empty());
+    trabajo::completar_sueldos(&e.cfg, &e.db, AHORA).unwrap();
+    let lista = trabajo::postulaciones(&e.db).unwrap();
     assert_eq!(lista.len(), 1);
-    assert_eq!(lista[0].ofertas.len(), 1);
-    assert_eq!(lista[0].ofertas[0].puesto, "Analista");
-    assert!(lista[0].ofertas[0].paga_mas);
-    let avisos = e.db.avisos_sin_notificar(NivelAviso::Urgente).unwrap();
-    assert_eq!(avisos.len(), 1);
-    assert!(!format!("{} {}", avisos[0].titulo, avisos[0].cuerpo).contains('$'));
-
-    // La misma vacante en la alerta del día siguiente ya no sale.
-    let r = correr(&e, &mut falsa(vec![alerta("2", DOS_VACANTES)]), AHORA + 60).unwrap();
-    assert_eq!(r.correos_nuevos, 1);
-    assert_eq!(e.db.ofertas().unwrap().len(), 1);
-
-    let id = lista[0].id;
-    e.db.marcar_oferta_vista(id, true).unwrap();
-    assert!(e.db.ofertas().unwrap().is_empty());
-    e.db.marcar_oferta_vista(id, false).unwrap();
-    assert_eq!(e.db.ofertas().unwrap().len(), 1);
+    assert_eq!(lista[0].empresa, "PRISMA");
 }
 
 #[test]
-fn buscando_trabajo_las_alertas_se_siguen_ignorando() {
-    let e = entorno();
-    correr(&e, &mut falsa(vec![alerta("1", DOS_VACANTES)]), AHORA).unwrap();
-    assert!(e.db.ofertas().unwrap().is_empty());
-
-    // Al activar el modo se repasan las alertas de los últimos días, sin notificar.
+fn con_trabajo_solo_avisa_si_la_postulacion_paga_mas() {
+    let mut e = entorno();
+    e.reglas = MotorReglas::desde_toml(FINALISTA).unwrap();
     tengo_trabajo(&e);
-    correr(&e, &mut falsa(vec![alerta("1", DOS_VACANTES)]), AHORA + 60).unwrap();
-    assert_eq!(e.db.ofertas().unwrap().len(), 1);
-    assert!(
-        e.db.avisos_sin_notificar(NivelAviso::Urgente)
-            .unwrap()
-            .is_empty()
-    );
+    // Dice «A convenir» en el Excel; el sueldo del correo es de otra vacante recomendada.
+    let mut c = correo("1", CT, "Finalista: Ingeniero de Soporte N1");
+    c.cuerpo = Some("Otras vacantes\nTécnico\n$90,000 por mes".into());
+    correr(&e, &mut falsa(vec![c]), AHORA).unwrap();
+    assert_eq!(urgentes(&e), 0);
+    // Esta dice hasta $30,000 en el Excel.
+    let c = correo("2", CT, "Finalista: Operador de monitoreo");
+    correr(&e, &mut falsa(vec![c]), AHORA + 60).unwrap();
+    assert_eq!(urgentes(&e), 1);
 }
 
 #[test]

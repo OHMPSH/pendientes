@@ -3,7 +3,7 @@
 use pendientes_core::consultas::{contadores, contadores_vista, resumen};
 use pendientes_core::db::{Db, DeseoGuardar, HabitoGuardar, NuevoEvento, PendienteGuardar};
 use pendientes_core::modelo::{Estado, FilaDatos};
-use pendientes_core::ofertas;
+use pendientes_core::trabajo;
 
 const AHORA: i64 = 1_797_000_000;
 const HOY: &str = "2026-12-18"; // viernes
@@ -17,6 +17,7 @@ fn fila(n: u32, puesto: &str, estado: &str, activa: bool) -> FilaDatos {
         plataforma: "OCC".into(),
         estado: estado.into(),
         notas: String::new(),
+        sueldo: String::new(),
     }
 }
 
@@ -224,24 +225,38 @@ fn dia_local_tiene_formato_iso() {
 }
 
 #[test]
-fn ofertas_solo_cuentan_en_tengo_trabajo() {
+fn con_trabajo_solo_se_ven_las_postulaciones_que_pagan_mas() {
     let db = Db::en_memoria().unwrap();
-    db.insertar_evento(&evento("g1", "Alerta de empleo", "oferta"), AHORA)
-        .unwrap();
-    let c = contadores(&db, HOY).unwrap();
-    assert!(!c.contains_key("ofertas"));
-    assert_eq!(resumen(&db, HOY).unwrap().ofertas, None);
+    let mut filas = [
+        fila(2, "Paga más", "Postulado", true),
+        fila(3, "Paga igual", "Postulado", true),
+        fila(4, "No lo dice", "Postulado", true),
+        fila(5, "Pagaba más", "Rechazado", false),
+    ];
+    for (f, sueldo) in filas
+        .iter_mut()
+        .zip(["$18,000–$25,000", "$20,000", "A convenir", "$30,000"])
+    {
+        f.sueldo = sueldo.into();
+    }
+    db.sincronizar_vacantes(&filas, AHORA).unwrap();
+    for v in db.vacantes().unwrap() {
+        db.aplicar_estado(v.id, Estado::CvVisto, "correo", None, AHORA)
+            .unwrap();
+    }
+    let r = resumen(&db, HOY).unwrap();
+    assert_eq!((r.con_trabajo, r.activas, r.cerradas), (false, 3, 1));
+    assert_eq!(r.recientes.len(), 3);
 
-    let mut p = ofertas::preferencias(&db).unwrap();
-    p.con_trabajo = true;
-    ofertas::guardar_preferencias(&db, &p).unwrap();
-    let c = contadores(&db, HOY).unwrap();
-    assert_eq!(c["ofertas"], 1);
-    // El globo del menú es para lo que hay que atender: una oferta no lo es.
-    assert_eq!(c["postulaciones"], 0);
-    assert_eq!(resumen(&db, HOY).unwrap().ofertas, Some(1));
-    assert_eq!(
-        contadores_vista(&db, "postulaciones", HOY).unwrap()["ofertas"],
-        1
-    );
+    let p = trabajo::Preferencias {
+        con_trabajo: true,
+        sueldo_minimo: Some(2_000_000),
+    };
+    trabajo::guardar_preferencias(&db, &p).unwrap();
+    let r = resumen(&db, HOY).unwrap();
+    assert_eq!((r.con_trabajo, r.activas, r.cerradas), (true, 1, 1));
+    assert_eq!(r.recientes.len(), 1);
+    assert_eq!(r.recientes[0].puesto, "Paga más");
+    let n = contadores_vista(&db, "postulaciones", HOY).unwrap();
+    assert_eq!((n["activas"], n["todas"]), (1, 2));
 }

@@ -5,12 +5,12 @@
 pub mod ajustes;
 pub mod calendario;
 pub mod correo;
-pub mod ofertas;
 pub mod pendientes;
 pub mod personal;
 pub mod postulaciones;
 pub mod presupuesto;
 pub mod resumen;
+pub mod trabajo;
 
 use pendientes_core::tiempo::dia_local;
 use tauri::State;

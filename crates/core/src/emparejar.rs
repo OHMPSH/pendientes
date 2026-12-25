@@ -127,6 +127,7 @@ mod pruebas {
             activa: true,
             fila_excel: Some(id as u32 + 1),
             notas: String::new(),
+            sueldo: String::new(),
             actualizado_en: String::new(),
         }
     }

@@ -100,8 +100,8 @@ export interface Resumen {
   vencidos: Pendiente[];
   recientes: CambioReciente[];
   porRevisar: number;
-  /** Ofertas por ver; null en «Busco trabajo». */
-  ofertas: number | null;
+  /** «Tengo trabajo»: las vacantes que llegan son solo las que pagan más. */
+  conTrabajo: boolean;
   ultimaRevision: string;
 }
 
@@ -110,17 +110,8 @@ export interface ModoTrabajo {
   conTrabajo: boolean;
   /** null: se usa el salario del Presupuesto. */
   sueldoMinimo: number | null;
-  /** Empresas reconocidas, separadas por comas. */
-  empresas: string;
   /** Salario del Presupuesto; 0 si no se ha escrito. */
   sueldoActual: number;
-}
-
-export interface CorreoOferta {
-  id: number;
-  fecha: string;
-  remitente: string;
-  ofertas: { puesto: string; empresa: string; sueldo: string; pagaMas: boolean }[];
 }
 
 export interface Ajustes {

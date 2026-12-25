@@ -117,6 +117,8 @@ pub struct FilaDatos {
     pub plataforma: String,
     pub estado: String,
     pub notas: String,
+    /// Columna "Sueldo mensual", como está escrita ("" si no hay columna).
+    pub sueldo: String,
 }
 
 /// Importancia de un aviso.

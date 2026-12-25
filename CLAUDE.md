@@ -38,8 +38,10 @@ Centro personal de seguimiento de postulaciones. Motor en Rust; app Tauri en la 
   · `motor asignar <#> <fila>` · `motor descartar <#>` · `motor probar-aviso` · `motor mcp`.
 - Varias cuentas de Gmail: la de `[google].correo` es la de trabajo (postulaciones y Excel);
   las demás son personales (pagos, paquetes, citas, seguridad). Un token por cuenta en keyring.
-- Modo de Postulaciones (Ajustes, `ofertas.rs`): en «Tengo trabajo» solo avisan las ofertas que pagan más que
-  el sueldo o de empresas reconocidas; van a la vista Ofertas. Los cierres se siguen escribiendo en el Excel.
+- Las recomendaciones de vacantes (alertas de Indeed, LinkedIn, OCC, Computrabajo) nunca se muestran: solo interesan
+  las postulaciones que hizo el usuario.
+- Modo de Postulaciones (Ajustes, `trabajo.rs`): en «Tengo trabajo» solo se ven y avisan las postulaciones cuyo
+  «Sueldo mensual» del Excel supera el monto elegido. Los cierres se siguen escribiendo en el Excel.
 - Calendario: `motor run` lee Google Calendar (solo lectura) de cada cuenta después de su correo.
   El grupo y la visibilidad se eligen en Ajustes; ninguna corrida los cambia.
 

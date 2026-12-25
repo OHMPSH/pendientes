@@ -21,6 +21,7 @@ fn fila(
         plataforma: plataforma.into(),
         estado: estado.into(),
         notas: String::new(),
+        sueldo: String::new(),
     }
 }
 
@@ -49,10 +50,10 @@ fn migracion_deja_ultima_version_y_es_idempotente() {
     let dir = tempfile::tempdir().unwrap();
     let ruta = dir.path().join("sub").join("p.db");
     let db = Db::abrir(&ruta).unwrap();
-    assert_eq!(db.version().unwrap(), 8);
+    assert_eq!(db.version().unwrap(), 9);
     drop(db);
     let db = Db::abrir(&ruta).unwrap();
-    assert_eq!(db.version().unwrap(), 8);
+    assert_eq!(db.version().unwrap(), 9);
 }
 
 #[test]
@@ -262,7 +263,7 @@ fn meta_y_ejecuciones() {
 #[test]
 fn migracion_002_agrega_puesto_y_empresa() {
     let db = Db::en_memoria().unwrap();
-    assert_eq!(db.version().unwrap(), 8);
+    assert_eq!(db.version().unwrap(), 9);
     let ev = NuevoEvento {
         gmail_id: "x1".into(),
         remitente: "jobs-noreply@linkedin.com".into(),
@@ -286,4 +287,100 @@ fn migracion_002_agrega_puesto_y_empresa() {
     db.cerrar_revision(id, "descartado", None).unwrap();
     assert!(db.eventos_por_revisar().unwrap().is_empty());
     assert_eq!(db.evento(id).unwrap().unwrap().resultado, "descartado");
+}
+
+#[test]
+fn migracion_009_limpia_las_recomendaciones() {
+    let dir = tempfile::tempdir().unwrap();
+    let ruta = dir.path().join("vieja.db");
+    let casos = [
+        ("a", "Indeed <x@jobalert.indeed.com>", "Analista", "oferta"),
+        (
+            "b",
+            "LinkedIn <jobs-noreply@linkedin.com>",
+            "NOC",
+            "oferta_vista",
+        ),
+        (
+            "c",
+            "OCC <no-reply@occ.com.mx>",
+            "Tu próximo trabajo",
+            "sin_regla",
+        ),
+        (
+            "d",
+            "CT <p@computrabajo.com>",
+            "Tu candidatura avanza",
+            "sin_regla",
+        ),
+        (
+            "e",
+            "LinkedIn <security-noreply@linkedin.com>",
+            "Acceso",
+            "sin_regla",
+        ),
+        ("f", "Escuela <x@ejemplo.mx>", "Aviso", "sin_regla"),
+        ("g", "OCC <info@occ.com.mx>", "Tu CV fue visto", "ok"),
+    ];
+    {
+        // Una base de la versión 8, con un aviso por correo.
+        let conn = rusqlite::Connection::open(&ruta).unwrap();
+        for (i, sql) in [
+            include_str!("../src/db/sql/001_inicial.sql"),
+            include_str!("../src/db/sql/002_captura.sql"),
+            include_str!("../src/db/sql/003_centro_personal.sql"),
+            include_str!("../src/db/sql/004_lista_trabajo.sql"),
+            include_str!("../src/db/sql/005_cuentas_activas.sql"),
+            include_str!("../src/db/sql/006_calendarios.sql"),
+            include_str!("../src/db/sql/007_presupuesto.sql"),
+            include_str!("../src/db/sql/008_posicion_gmail.sql"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            conn.execute_batch(sql).unwrap();
+            conn.pragma_update(None, "user_version", i as i32 + 1)
+                .unwrap();
+        }
+        for (id, de, asunto, resultado) in casos {
+            conn.execute(
+                "INSERT INTO eventos_correo (gmail_id, remitente, asunto, fecha, resultado, procesado_en)
+                 VALUES (?1, ?2, ?3, '2026-12-20', ?4, 'x')",
+                [id, de, asunto, resultado],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO avisos (nivel, titulo, evento_id, creado_en) VALUES ('urgente', ?1, ?2, 'x')",
+                rusqlite::params![id, conn.last_insert_rowid()],
+            )
+            .unwrap();
+        }
+    }
+    let db = Db::abrir(&ruta).unwrap();
+    let mut quedan: Vec<_> = db
+        .correos_recientes("2000", 20)
+        .unwrap()
+        .into_iter()
+        .map(|c| c.asunto)
+        .collect();
+    quedan.sort();
+    assert_eq!(
+        quedan,
+        [
+            "Acceso",
+            "Aviso",
+            "Tu CV fue visto",
+            "Tu candidatura avanza"
+        ]
+    );
+    let mut avisos: Vec<_> = db
+        .avisos_sin_notificar(NivelAviso::Urgente)
+        .unwrap()
+        .into_iter()
+        .map(|a| a.titulo)
+        .collect();
+    avisos.sort();
+    assert_eq!(avisos, ["d", "e", "f", "g"]);
+    // El registro se conserva: esos correos no se vuelven a leer.
+    assert!(db.existe_evento("a").unwrap() && db.existe_evento("c").unwrap());
 }

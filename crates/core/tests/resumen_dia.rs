@@ -1,8 +1,8 @@
 //! Pruebas del resumen de la mañana.
 
 use pendientes_core::db::{Db, Deuda, NuevoEvento, PendienteCorreo, PendienteGuardar, Suscripcion};
-use pendientes_core::ofertas;
 use pendientes_core::resumen_dia as r;
+use pendientes_core::trabajo;
 
 /// 2026-12-24 a la hora indicada, hora local.
 fn a_las(dia: u32, hora: u32) -> i64 {
@@ -193,7 +193,7 @@ fn con_trabajo_el_resumen_no_lleva_nada_de_postulaciones() {
             "4",
             "Indeed <x@jobalert.indeed.com>",
             "Analista en Ejemplo",
-            "oferta",
+            "ignorado",
         ),
     ] {
         db.insertar_evento(
@@ -203,11 +203,6 @@ fn con_trabajo_el_resumen_no_lleva_nada_de_postulaciones() {
                 asunto: asunto.into(),
                 fecha: cuando,
                 resultado: resultado.into(),
-                datos: if resultado == "oferta" {
-                    r#"[{"etiqueta":"Ejemplo","valor":"Analista, $43,210","puesto":"Analista","empresa":"Ejemplo","sueldo":"$43,210","paga_mas":true,"reconocida":false,"clave":"x"}]"#.into()
-                } else {
-                    "[]".into()
-                },
                 ..Default::default()
             },
             cuando,
@@ -228,12 +223,12 @@ fn con_trabajo_el_resumen_no_lleva_nada_de_postulaciones() {
     )
     .unwrap();
     let d = r::datos(&db, cuando).unwrap();
-    assert_eq!(d["correos_ultimos_2_dias"].as_array().unwrap().len(), 4);
+    assert_eq!(d["correos_ultimos_2_dias"].as_array().unwrap().len(), 3);
     assert_eq!(d["pendientes"].as_array().unwrap().len(), 1);
 
-    let mut p = ofertas::preferencias(&db).unwrap();
+    let mut p = trabajo::preferencias(&db).unwrap();
     p.con_trabajo = true;
-    ofertas::guardar_preferencias(&db, &p).unwrap();
+    trabajo::guardar_preferencias(&db, &p).unwrap();
     let d = r::datos(&db, cuando).unwrap();
     let correos = d["correos_ultimos_2_dias"].as_array().unwrap();
     assert_eq!(correos.len(), 1);

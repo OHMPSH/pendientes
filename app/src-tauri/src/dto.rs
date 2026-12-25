@@ -19,9 +19,10 @@ pub struct Vacante {
     pub puesto: String,
     pub empresa: String,
     pub plataforma: String,
-    /// La hoja Datos que lee el motor no trae lugar, sueldo, modalidad ni requisitos.
-    pub lugar: String,
+    /// Como está escrito en el Excel.
     pub sueldo: String,
+    /// El motor no lee estas columnas del Excel.
+    pub lugar: String,
     pub modalidad: String,
     pub requisitos: String,
     pub estado: String,
@@ -39,7 +40,7 @@ impl From<db::Vacante> for Vacante {
             empresa: v.empresa,
             plataforma: v.plataforma,
             lugar: String::new(),
-            sueldo: String::new(),
+            sueldo: v.sueldo,
             modalidad: String::new(),
             requisitos: String::new(),
             estado: v.estado,
@@ -200,7 +201,7 @@ pub struct Resumen {
     pub vencidos: Vec<Pendiente>,
     pub recientes: Vec<Reciente>,
     pub por_revisar: i64,
-    pub ofertas: Option<i64>,
+    pub con_trabajo: bool,
     pub ultima_revision: String,
 }
 
@@ -215,7 +216,7 @@ impl Resumen {
             vencidos: r.vencidos.into_iter().map(Into::into).collect(),
             recientes: r.recientes.into_iter().map(Into::into).collect(),
             por_revisar: r.por_revisar,
-            ofertas: r.ofertas,
+            con_trabajo: r.con_trabajo,
             ultima_revision: r.ultima_revision.unwrap_or_default(),
         }
     }
@@ -477,48 +478,9 @@ pub struct Ajustes {
 pub struct ModoTrabajo {
     pub con_trabajo: bool,
     pub sueldo_minimo: Option<i64>,
-    pub empresas: String,
     /// El del Presupuesto (0 si no se ha escrito); al guardar no se usa.
     #[serde(default)]
     pub sueldo_actual: i64,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Oferta {
-    pub puesto: String,
-    pub empresa: String,
-    pub sueldo: String,
-    pub paga_mas: bool,
-}
-
-/// Un correo con una o varias ofertas que interesan.
-#[derive(Serialize)]
-pub struct CorreoOferta {
-    pub id: i64,
-    pub fecha: String,
-    pub remitente: String,
-    pub ofertas: Vec<Oferta>,
-}
-
-impl From<db::CorreoOferta> for CorreoOferta {
-    fn from(c: db::CorreoOferta) -> Self {
-        CorreoOferta {
-            id: c.id,
-            fecha: c.fecha,
-            remitente: c.remitente,
-            ofertas: c
-                .ofertas
-                .into_iter()
-                .map(|o| Oferta {
-                    puesto: o.puesto,
-                    empresa: o.empresa,
-                    sueldo: o.sueldo,
-                    paga_mas: o.paga_mas,
-                })
-                .collect(),
-        }
-    }
 }
 
 #[derive(Serialize)]

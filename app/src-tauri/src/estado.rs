@@ -6,7 +6,7 @@ use std::sync::Mutex;
 use pendientes_core::config::{Config, carpeta_config};
 use pendientes_core::db::Db;
 use pendientes_core::reglas::MotorReglas;
-use pendientes_core::{Error, Resultado};
+use pendientes_core::{Error, Resultado, tiempo, trabajo};
 
 /// Color de la cuenta principal (la del motor) en la lista de cuentas.
 const COLOR_TRABAJO: &str = "#b7a6d9";
@@ -50,5 +50,7 @@ pub fn abrir() -> Resultado<Datos> {
     let reglas = MotorReglas::desde_toml(&texto)?;
     let db = Db::abrir(&cfg.ruta_base_datos())?;
     db.asegurar_cuenta("Trabajo", &cfg.google.correo, COLOR_TRABAJO)?;
+    // Si el Excel no se puede leer ahora, la siguiente revisión lo hace.
+    let _ = trabajo::completar_sueldos(&cfg, &db, tiempo::ahora());
     Ok(Datos { cfg, db, reglas })
 }

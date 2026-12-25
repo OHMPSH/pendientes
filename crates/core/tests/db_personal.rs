@@ -57,7 +57,7 @@ fn migra_bases_v2_a_v3() {
         .unwrap();
     }
     let db = Db::abrir(&ruta).unwrap();
-    assert_eq!(db.version().unwrap(), 8);
+    assert_eq!(db.version().unwrap(), 9);
     let p = db.pendientes().unwrap();
     assert_eq!(p.len(), 1);
     // Los pendientes viejos del motor son de postulaciones: van a Trabajo.

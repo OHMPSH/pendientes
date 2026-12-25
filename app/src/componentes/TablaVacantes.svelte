@@ -29,6 +29,7 @@
     <span role="columnheader">{compacta ? "Puesto y empresa" : "Puesto"}</span>
     {#if !compacta}
       <span role="columnheader">Empresa</span>
+      <span role="columnheader">Sueldo</span>
       <span role="columnheader">Plataforma</span>
     {/if}
     <span role="columnheader">Estado</span>
@@ -53,6 +54,7 @@
           </span>
           {#if !compacta}
             <span role="cell" title={v.empresa}>{v.empresa}</span>
+            <span role="cell" title={v.sueldo}>{v.sueldo}</span>
             <span role="cell" class="plataforma">{v.plataforma}</span>
           {/if}
           <span role="cell"><ChipEstado estado={v.estado} /></span>
@@ -76,7 +78,7 @@
   }
   .fila {
     display: grid;
-    grid-template-columns: minmax(0, 2.4fr) minmax(0, 1.4fr) 120px 150px 96px;
+    grid-template-columns: minmax(0, 2.4fr) minmax(0, 1.4fr) minmax(0, 1.1fr) 110px 150px 96px;
     align-items: center;
     gap: var(--esp-4);
     width: 100%;

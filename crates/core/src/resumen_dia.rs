@@ -7,8 +7,8 @@ use serde_json::{Value, json};
 use crate::db::{Db, Pendiente};
 use crate::error::Resultado;
 use crate::mcp;
-use crate::ofertas;
 use crate::tiempo::{dia_de, dia_mes_iso, dia_semana, iso};
+use crate::trabajo;
 
 const DIA: i64 = 86_400;
 /// El día empieza a las 5:00: lo que se abre de madrugada cuenta como la noche anterior.
@@ -71,7 +71,7 @@ pub fn guardado(db: &Db, ahora: i64) -> Resultado<Option<ResumenDia>> {
 
 /// Con trabajo, lo de postulaciones tiene su propio apartado y no entra en el resumen.
 pub fn sin_postulaciones(db: &Db, mut r: ResumenDia) -> Resultado<ResumenDia> {
-    if ofertas::con_trabajo(db)? {
+    if trabajo::con_trabajo(db)? {
         r.puntos.retain(|p| p.tipo != "postulacion");
     }
     Ok(r)
@@ -96,7 +96,7 @@ fn dias_despues(ahora: i64, dias: i64) -> String {
 pub fn datos(db: &Db, ahora: i64) -> Resultado<Value> {
     let hoy = dias_despues(ahora, 0);
     let semana = dias_despues(ahora, 7);
-    let con_trabajo = ofertas::con_trabajo(db)?;
+    let con_trabajo = trabajo::con_trabajo(db)?;
     let pendientes: Vec<Value> = abiertos(db, con_trabajo)?
         .into_iter()
         .filter(|p| p.fecha_limite.as_ref().is_none_or(|l| *l <= semana))
@@ -124,7 +124,7 @@ pub fn datos(db: &Db, ahora: i64) -> Resultado<Value> {
     if con_trabajo {
         correos.retain(|c| {
             c["categoria"] != "postulacion"
-                && !ofertas::es_bolsa_de_trabajo(c["remitente"].as_str().unwrap_or_default())
+                && !trabajo::es_bolsa_de_trabajo(c["remitente"].as_str().unwrap_or_default())
         });
     }
     let mut datos = json!({
@@ -197,7 +197,7 @@ pub fn por_reglas(db: &Db, ahora: i64) -> Resultado<ResumenDia> {
         })
     };
 
-    let con_trabajo = ofertas::con_trabajo(db)?;
+    let con_trabajo = trabajo::con_trabajo(db)?;
     let abiertos = abiertos(db, con_trabajo)?;
     let sin_fecha = abiertos.iter().filter(|p| p.fecha_limite.is_none()).count();
     let mut con_fecha: Vec<(String, String)> = abiertos

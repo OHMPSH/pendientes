@@ -1,6 +1,6 @@
 //! Postulaciones: resumen, vacantes, historial y revisión de correos.
 
-use pendientes_core::{consultas, revision, tiempo};
+use pendientes_core::{consultas, revision, tiempo, trabajo};
 use tauri::State;
 
 use crate::dto::{Cambio, ResultadoAsignar, Resumen, Revision, Sugerencia, Vacante};
@@ -24,9 +24,15 @@ pub fn resumen(st: State<'_, Estado>) -> Result<Resumen, String> {
     })
 }
 
+/// Con trabajo, solo las que pagan más.
 #[tauri::command(async)]
 pub fn vacantes(st: State<'_, Estado>) -> Result<Vec<Vacante>, String> {
-    st.con(|d| Ok(d.db.vacantes()?.into_iter().map(Into::into).collect()))
+    st.con(|d| {
+        Ok(trabajo::postulaciones(&d.db)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    })
 }
 
 #[tauri::command(async)]

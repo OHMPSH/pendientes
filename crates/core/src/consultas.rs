@@ -1,16 +1,17 @@
 //! Consultas que alimentan la app: resumen de postulaciones y contadores del riel y de
 //! las vistas. Las reglas de conteo son las mismas que usa `app/src/lib/api.ts`.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use crate::db::{Db, Pendiente};
 use crate::error::Resultado;
-use crate::ofertas;
 use crate::tiempo::dia_semana;
+use crate::trabajo;
 
 /// Un cambio de estado reciente de una vacante.
 #[derive(Debug, Clone)]
 pub struct CambioReciente {
+    pub vacante_id: i64,
     pub puesto: String,
     pub empresa: String,
     pub anterior: Option<String>,
@@ -18,7 +19,8 @@ pub struct CambioReciente {
     pub fecha: String,
 }
 
-/// Datos de la pantalla Resumen de Postulaciones y de Hoy.
+/// Datos de la pantalla Resumen de Postulaciones y de Hoy. Con trabajo, lo de vacantes solo
+/// cuenta las que pagan más.
 #[derive(Debug, Clone)]
 pub struct Resumen {
     /// Vacantes activas por estado.
@@ -27,8 +29,7 @@ pub struct Resumen {
     pub cerradas: i64,
     pub recientes: Vec<CambioReciente>,
     pub por_revisar: i64,
-    /// Ofertas por ver; `None` si busca trabajo.
-    pub ofertas: Option<i64>,
+    pub con_trabajo: bool,
     /// Inicio de la última corrida del motor (ISO), si hubo.
     pub ultima_revision: Option<String>,
     /// Pendientes sin hacer cuyo día límite ya pasó.
@@ -40,18 +41,12 @@ pub struct Resumen {
 /// Cuántos cambios recientes se muestran.
 const RECIENTES: i64 = 6;
 
-/// Ofertas por ver, o `None` en el modo «Busco trabajo».
-pub fn ofertas_por_ver(db: &Db) -> Resultado<Option<i64>> {
-    if !ofertas::con_trabajo(db)? {
-        return Ok(None);
-    }
-    Ok(Some(db.ofertas()?.len() as i64))
-}
-
 pub fn resumen(db: &Db, hoy: &str) -> Resultado<Resumen> {
     let mut por_estado = HashMap::new();
     let (mut activas, mut cerradas) = (0, 0);
-    for v in db.vacantes()? {
+    let vacantes = trabajo::postulaciones(db)?;
+    let ids: HashSet<i64> = vacantes.iter().map(|v| v.id).collect();
+    for v in vacantes {
         if v.activa {
             activas += 1;
             *por_estado.entry(v.estado).or_insert(0) += 1;
@@ -66,13 +61,17 @@ pub fn resumen(db: &Db, hoy: &str) -> Resultado<Resumen> {
         .cloned()
         .collect();
     let evaluaciones = abiertos.into_iter().filter(|p| p.prioridad == 3).collect();
+    let con_trabajo = trabajo::con_trabajo(db)?;
+    let mut recientes = db.cambios_recientes(if con_trabajo { -1 } else { RECIENTES })?;
+    recientes.retain(|c| ids.contains(&c.vacante_id));
+    recientes.truncate(RECIENTES as usize);
     Ok(Resumen {
         por_estado,
         activas,
         cerradas,
-        recientes: db.cambios_recientes(RECIENTES)?,
+        recientes,
         por_revisar: db.eventos_por_revisar()?.len() as i64,
-        ofertas: ofertas_por_ver(db)?,
+        con_trabajo,
         ultima_revision: db.ultima_ejecucion()?.map(|(inicio, ..)| inicio),
         vencidos,
         evaluaciones,
@@ -80,8 +79,7 @@ pub fn resumen(db: &Db, hoy: &str) -> Resultado<Resumen> {
 }
 
 /// Contadores del riel: correo importante sin atender, pendientes vencidos o de hoy y
-/// correos de postulaciones por revisar. La clave `ofertas` solo
-/// está en el modo «Tengo trabajo»: con ella la app sabe si muestra esa vista.
+/// correos de postulaciones por revisar.
 pub fn contadores(db: &Db, hoy: &str) -> Resultado<HashMap<&'static str, i64>> {
     let correo = db
         .correos()?
@@ -94,15 +92,11 @@ pub fn contadores(db: &Db, hoy: &str) -> Resultado<HashMap<&'static str, i64>> {
         .filter(|p| !p.hecho && p.fecha_limite.as_deref().is_some_and(|l| l <= hoy))
         .count() as i64;
     let postulaciones = db.eventos_por_revisar()?.len() as i64;
-    let mut n = HashMap::from([
+    Ok(HashMap::from([
         ("correo", correo),
         ("pendientes", pendientes),
         ("postulaciones", postulaciones),
-    ]);
-    if let Some(por_ver) = ofertas_por_ver(db)? {
-        n.insert("ofertas", por_ver);
-    }
-    Ok(n)
+    ]))
 }
 
 /// Contadores de las vistas de un módulo (barra secundaria).
@@ -137,13 +131,12 @@ pub fn contadores_vista(db: &Db, modulo: &str, hoy: &str) -> Resultado<HashMap<S
             }
         }
         "postulaciones" => {
-            let vacantes = db.vacantes()?;
+            let vacantes = trabajo::postulaciones(db)?;
             let activas = vacantes.iter().filter(|v| v.activa).count() as i64;
             let revisar = db.eventos_por_revisar()?.len() as i64;
             n.insert("activas".into(), activas);
             n.insert("todas".into(), vacantes.len() as i64);
             n.insert("revisar".into(), revisar);
-            n.insert("ofertas".into(), ofertas_por_ver(db)?.unwrap_or(0));
         }
         "deseos" => {
             for d in db.deseos()? {

@@ -11,11 +11,10 @@ use crate::emparejar::{Emparejamiento, emparejar};
 use crate::error::{Error, Resultado};
 use crate::excel::{CambioCelda, escribir_celdas, leer_hoja};
 use crate::modelo::{Categoria, NivelAviso, Plataforma};
-use crate::ofertas::{Criterio, puede_traer_ofertas};
-use crate::ofertas_corrida;
 use crate::reglas::{Coincidencia, MotorReglas};
 use crate::texto::{normalizar, remitente_corto};
 use crate::tiempo::dia_mes;
+use crate::trabajo::{Criterio, es_bolsa_de_trabajo, es_recomendacion};
 
 /// Clave vieja en `meta` con el inicio de la última corrida exitosa (segundos Unix), de
 /// cuando había una sola cuenta. Solo la usa la cuenta de trabajo la primera vez.
@@ -219,23 +218,19 @@ fn revisar_cuenta(
         Some(u) => u - TRASLAPE,
         None => ahora - dias * 24 * 3600,
     };
-    // Las ofertas solo se buscan en la cuenta de trabajo.
-    let de_ofertas = criterio.filter(|_| cf.trabajo);
-    if let Some(k) = de_ofertas {
-        ofertas_corrida::repasar(db, k, cf.cuenta.id, cf.fuente, ahora)?;
-    }
     for gmail_id in cf.fuente.listar_desde(desde)? {
         if db.existe_evento(&gmail_id)? {
             continue;
         }
         let mut correo = cf.fuente.encabezados(&gmail_id)?;
         if reglas.necesita_cuerpo(&correo.remitente, &correo.asunto)
-            || (de_ofertas.is_some() && puede_traer_ofertas(&correo))
-            || (criterio.is_some() && avisaria_de_postulacion(reglas, &correo))
+            || (criterio.is_some()
+                && !es_bolsa_de_trabajo(&correo.remitente)
+                && avisaria_de_postulacion(reglas, &correo))
         {
             correo.cuerpo = Some(cf.fuente.cuerpo(&gmail_id)?);
         }
-        let evento_id = procesar_correo(
+        procesar_correo(
             db,
             reglas,
             vacantes,
@@ -245,10 +240,6 @@ fn revisar_cuenta(
             ahora,
             resumen,
         )?;
-        if let (Some(k), Some(id)) = (de_ofertas, evento_id) {
-            let nuevas = ofertas_corrida::registrar(db, k, &correo, id, ahora)?;
-            ofertas_corrida::avisar(db, &nuevas, id, ahora)?;
-        }
         resumen.correos_nuevos += 1;
     }
     Ok(())
@@ -263,17 +254,14 @@ fn avisaria_de_postulacion(reglas: &MotorReglas, correo: &CorreoEntrante) -> boo
     })
 }
 
-/// Con trabajo, una postulación solo interesa si es de una empresa reconocida o si el
-/// correo dice un sueldo mayor.
-fn interesa(k: &Criterio, c: &Coincidencia, vacante: Option<&Vacante>, cuerpo: &str) -> bool {
-    // Las confirmaciones de envío traen sueldos de otras vacantes.
-    let confirmacion = c.estado.is_some_and(|e| e.rango() <= 1);
-    c.empresa.as_deref().is_some_and(|e| k.es_reconocida(e))
-        || vacante.is_some_and(|v| k.es_reconocida(&v.empresa))
-        || (!confirmacion && k.cuerpo_paga_mas(cuerpo))
+/// Con trabajo, una postulación solo interesa si paga más: según el Excel o, si alguien
+/// escribe directo, según el correo. Los de las bolsas traen sueldos de otras vacantes.
+fn interesa(k: &Criterio, vacante: Option<&Vacante>, remitente: &str, cuerpo: &str) -> bool {
+    vacante.is_some_and(|v| k.paga_mas(v))
+        || (!es_bolsa_de_trabajo(remitente) && k.cuerpo_paga_mas(cuerpo))
 }
 
-/// Guarda el correo y aplica sus reglas. Devuelve su id si ninguna regla lo tomó en cuenta.
+/// Guarda el correo y aplica sus reglas.
 #[allow(clippy::too_many_arguments)]
 fn procesar_correo(
     db: &Db,
@@ -284,12 +272,13 @@ fn procesar_correo(
     cuenta_id: i64,
     ahora: i64,
     resumen: &mut ResumenCorrida,
-) -> Resultado<Option<i64>> {
+) -> Resultado<()> {
     let coincidencias = reglas.evaluar(correo);
     // Categoría y fecha límite de la primera regla que no ignora; datos de todas.
     let principal = coincidencias.iter().find(|c| !c.ignorar);
     let datos: Vec<_> = coincidencias.iter().flat_map(|c| c.datos.iter()).collect();
     let mut resultado = match coincidencias.first() {
+        None if es_recomendacion(&correo.remitente, &correo.asunto) => "ignorado",
         None => "sin_regla",
         Some(c) if c.ignorar => "ignorado",
         Some(_) => "ok",
@@ -380,7 +369,7 @@ fn procesar_correo(
         let vacante = vacantes.iter().find(|v| Some(v.id) == vacante_id);
         let cuerpo = correo.cuerpo.as_deref().unwrap_or_default();
         if c.categoria == Categoria::Postulacion
-            && criterio.is_some_and(|k| !interesa(k, c, vacante, cuerpo))
+            && criterio.is_some_and(|k| !interesa(k, vacante, &correo.remitente, cuerpo))
         {
             callado = true;
             continue;
@@ -397,8 +386,7 @@ fn procesar_correo(
         "sin_coincidencia" => resumen.sin_coincidencia += 1,
         _ => {}
     }
-    db.actualizar_evento(evento_id, resultado, vacante_id)?;
-    Ok(matches!(resultado, "ignorado" | "sin_regla").then_some(evento_id))
+    db.actualizar_evento(evento_id, resultado, vacante_id)
 }
 
 fn crear_pendiente_y_aviso(

@@ -11,7 +11,6 @@ mod deseos;
 mod ejecuciones;
 mod eventos;
 mod habitos;
-mod ofertas;
 mod pendientes;
 mod presupuesto;
 mod vacantes;
@@ -31,7 +30,6 @@ pub use cuentas::{COLORES_CUENTA, Cuenta};
 pub use deseos::{Deseo, DeseoGuardar};
 pub use eventos::{EventoRevisar, NuevoEvento};
 pub use habitos::{Habito, HabitoGuardar};
-pub use ofertas::{CorreoOferta, OfertaGuardada};
 pub use pendientes::{Pendiente, PendienteCorreo, PendienteGuardar};
 pub use presupuesto::{Apartado, Movimiento, Presupuesto};
 pub use vacantes::{Historial, Vacante};
@@ -46,6 +44,7 @@ const MIGRACIONES: &[&str] = &[
     include_str!("sql/006_calendarios.sql"),
     include_str!("sql/007_presupuesto.sql"),
     include_str!("sql/008_posicion_gmail.sql"),
+    include_str!("sql/009_sueldo_vacantes.sql"),
 ];
 
 pub struct Db {

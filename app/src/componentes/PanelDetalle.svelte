@@ -19,7 +19,7 @@
     ["Horario", vacante.modalidad],
     ["Plataforma", vacante.plataforma],
     ["Fila del Excel", String(vacante.fila)],
-  ]);
+  ].filter(([, v]) => v));
 </script>
 
 <svelte:window onkeydown={(e) => e.key === "Escape" && cerrar()} />
@@ -45,8 +45,10 @@
     {/each}
   </dl>
 
-  <h3>Lo que piden</h3>
-  <p class="texto">{vacante.requisitos}</p>
+  {#if vacante.requisitos}
+    <h3>Lo que piden</h3>
+    <p class="texto">{vacante.requisitos}</p>
+  {/if}
 
   {#if vacante.notas}
     <h3>Notas</h3>

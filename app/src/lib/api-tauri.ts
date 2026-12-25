@@ -9,7 +9,6 @@ import type {
   CalendarioCuenta,
   Cambio,
   Correo,
-  CorreoOferta,
   Deseo,
   DeseoNuevo,
   EstadoApp,
@@ -38,8 +37,6 @@ export const asignar = (evento: number, fila: number) => invoke<ResultadoAsignar
 export const descartar = (evento: number) => invoke<void>("descartar", { evento });
 export const descartarTodos = (eventos: number[]) => invoke<number[]>("descartar_todos", { eventos });
 export const recuperar = (evento: number, motivo: Revision["motivo"]) => invoke<void>("recuperar", { evento, motivo });
-export const ofertas = () => invoke<CorreoOferta[]>("ofertas");
-export const ofertaVista = (id: number, vista: boolean) => invoke<void>("oferta_vista", { id, vista });
 export const modoTrabajo = () => invoke<ModoTrabajo>("modo_trabajo");
 export const guardarModoTrabajo = (m: ModoTrabajo) => invoke<void>("guardar_modo_trabajo", { m });
 export const resumen = () => invoke<Resumen>("resumen");

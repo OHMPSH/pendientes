@@ -1,7 +1,6 @@
 <script lang="ts">
   import PostulacionesResumen from "./PostulacionesResumen.svelte";
   import PostulacionesLista from "./PostulacionesLista.svelte";
-  import Ofertas from "./Ofertas.svelte";
   import PorRevisar from "./PorRevisar.svelte";
 
   let { vista, ir, alCambiar }: { vista: string; ir: (vista: string) => void; alCambiar: () => void } = $props();
@@ -21,8 +20,6 @@
       ir("activas");
     }}
   />
-{:else if vista === "ofertas"}
-  <Ofertas {alCambiar} />
 {:else if vista === "revisar"}
   <PorRevisar {alCambiar} />
 {:else}

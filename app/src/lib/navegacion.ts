@@ -68,7 +68,6 @@ export const MODULOS: DefModulo[] = [
       { id: "resumen", nombre: "Resumen", icono: "resumen" },
       { id: "activas", nombre: "Activas", icono: "postulaciones" },
       { id: "todas", nombre: "Todas", icono: "todos" },
-      { id: "ofertas", nombre: "Ofertas", icono: "estrella" },
       { id: "revisar", nombre: "Por revisar", icono: "revisar" },
     ],
   },

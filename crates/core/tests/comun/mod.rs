@@ -66,10 +66,11 @@ pub fn hoja_datos() -> String {
         celda("J2", "Nota previa"),
     );
     let fila3 = format!(
-        r#"<row r="3"><c r="A3" s="5" t="inlineStr"><is><t>S&#237;</t></is></c>{}{}{}{}<c r="K3"><f>IF(B3="","",ROW())</f><v>3</v></c></row>"#,
+        r#"<row r="3"><c r="A3" s="5" t="inlineStr"><is><t>S&#237;</t></is></c>{}{}{}{}{}<c r="K3"><f>IF(B3="","",ROW())</f><v>3</v></c></row>"#,
         celda("B3", "Operador de monitoreo"),
         celda("C3", "PRISMA"),
         celda("D3", "Computrabajo"),
+        celda("F3", "$28,000 a $30,000"),
         celda("I3", "CV Visto"),
     );
     let fila4 = format!(

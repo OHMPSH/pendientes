@@ -7,7 +7,6 @@ import { diaLocal } from "./texto";
 import type {
   Ajustes,
   Correo,
-  CorreoOferta,
   ModoTrabajo,
   Deseo,
   DeseoNuevo,
@@ -39,8 +38,15 @@ export async function estadoApp(): Promise<EstadoApp> {
   return { listo: true, error: null, prueba: false };
 }
 
+/** Con trabajo, solo las que pagan más; los sueldos de ejemplo son "$18,000" o "A convenir". */
+function postulaciones(): Vacante[] {
+  const { conTrabajo, sueldoMinimo, sueldoActual } = ej.modoTrabajo;
+  if (!conTrabajo) return ej.vacantes;
+  return ej.vacantes.filter((v) => Number(v.sueldo.replace(/\D/g, "")) * 100 > (sueldoMinimo ?? sueldoActual));
+}
+
 export async function vacantes(): Promise<Vacante[]> {
-  return ej.vacantes;
+  return postulaciones();
 }
 
 export async function historial(id: number): Promise<Cambio[]> {
@@ -116,9 +122,9 @@ export const eliminarHabito = async (id: number): Promise<void> => quitarDe(per.
 
 export async function resumen(): Promise<Resumen> {
   const porEstado: Partial<Record<Estado, number>> = {};
-  for (const v of ej.vacantes) if (v.activa) porEstado[v.estado] = (porEstado[v.estado] ?? 0) + 1;
+  for (const v of postulaciones()) if (v.activa) porEstado[v.estado] = (porEstado[v.estado] ?? 0) + 1;
   const abiertos = ej.pendientes.filter((p) => !p.hecho);
-  const recientes = ej.vacantes
+  const recientes = postulaciones()
     .filter((v) => v.estado !== "Postulado" && v.estado !== "Postulado (antes)")
     .sort((a, b) => b.actualizado.localeCompare(a.actualizado))
     .slice(0, 6)
@@ -132,27 +138,15 @@ export async function resumen(): Promise<Resumen> {
   return {
     nombre: "Alex",
     porEstado,
-    activas: ej.vacantes.filter((v) => v.activa).length,
-    cerradas: ej.vacantes.filter((v) => !v.activa).length,
+    activas: postulaciones().filter((v) => v.activa).length,
+    cerradas: postulaciones().filter((v) => !v.activa).length,
     evaluaciones: abiertos.filter((p) => p.prioridad === 3),
     vencidos: abiertos.filter((p) => p.limite !== null && p.limite < hoy()),
     recientes,
     porRevisar: ej.revisiones.length,
-    ofertas: ej.modoTrabajo.conTrabajo ? porVer().length : null,
+    conTrabajo: ej.modoTrabajo.conTrabajo,
     ultimaRevision: ej.ultimaRevision,
   };
-}
-
-const ofertasVistas = new Set<number>();
-const porVer = () => ej.ofertas.filter((o) => !ofertasVistas.has(o.id));
-
-export async function ofertas(): Promise<CorreoOferta[]> {
-  return porVer();
-}
-
-export async function ofertaVista(id: number, vista: boolean): Promise<void> {
-  if (vista) ofertasVistas.add(id);
-  else ofertasVistas.delete(id);
 }
 
 export async function modoTrabajo(): Promise<ModoTrabajo> {
@@ -321,7 +315,6 @@ export async function contadores(): Promise<Record<string, number>> {
     correo: per.correos.filter((c) => c.importante && !c.atendido).length,
     pendientes: ej.pendientes.filter((p) => !p.hecho && p.limite !== null && p.limite <= h).length,
     postulaciones: ej.revisiones.length,
-    ...(ej.modoTrabajo.conTrabajo ? { ofertas: porVer().length } : {}),
   };
 }
 
@@ -347,10 +340,9 @@ export async function contadoresVista(modulo: string): Promise<Record<string, nu
       if (p.prioridad === 3) sumar("alta");
     }
   } else if (modulo === "postulaciones") {
-    n.activas = ej.vacantes.filter((v) => v.activa).length;
-    n.todas = ej.vacantes.length;
+    n.activas = postulaciones().filter((v) => v.activa).length;
+    n.todas = postulaciones().length;
     n.revisar = ej.revisiones.length;
-    n.ofertas = porVer().length;
   } else if (modulo === "deseos") {
     for (const d of per.deseos) {
       if (d.cumplido) sumar("cumplidos");

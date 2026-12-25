@@ -13,7 +13,7 @@
   import { delDia, horario } from "../lib/calendario";
   import { racha, tocaEn } from "../lib/rutina";
   import { cuandoVence, cuantos, diaLocal, dinero, horaDe, larga, saludo, separarRemitente } from "../lib/texto";
-  import type { Correo, CorreoOferta, Deseo, EstadoApp, Habito, Pendiente, Resumen } from "../lib/tipos";
+  import type { Correo, Deseo, EstadoApp, Habito, Pendiente, Resumen, Vacante } from "../lib/tipos";
 
   let { ir, alCambiar }: { ir: (m: Modulo, vista?: string, correo?: number) => void; alCambiar: () => void } = $props();
 
@@ -25,7 +25,7 @@
   let correos: Correo[] = $state([]);
   let deseos: Deseo[] = $state([]);
   let resumen: Resumen | null = $state(null);
-  let ofertas: CorreoOferta["ofertas"] = $state([]);
+  let pagan: Vacante[] = $state([]);
 
   let proximos: Pendiente[] = $state([]);
   /** Todos los pendientes abiertos, tengan fecha o no. */
@@ -76,15 +76,15 @@
   const cResumen = cargar(
     async () => {
       const r = await api.resumen();
-      return { r, o: r.ofertas ? await api.ofertas() : [] };
+      return { r, v: r.conTrabajo ? await api.vacantes() : [] };
     },
-    ({ r, o }) => {
+    ({ r, v }) => {
       resumen = r;
-      ofertas = o.flatMap((c) => c.ofertas);
+      pagan = v.filter((x) => x.activa).sort((a, b) => b.actualizado.localeCompare(a.actualizado));
     },
   );
-  // Con trabajo, Postulaciones baja al final y solo muestra ofertas.
-  const conTrabajo = $derived((resumen as Resumen | null)?.ofertas != null);
+  // Con trabajo, Postulaciones baja al final y solo muestra las que pagan más.
+  const conTrabajo = $derived((resumen as Resumen | null)?.conTrabajo ?? false);
 
   const hechos = $derived(habitos.filter((h) => h.hechos.includes(hoy)).length);
   const ahora = Date.now();
@@ -300,24 +300,23 @@
     </Mosaico>
 
     {#if conTrabajo}
-      <Mosaico def={modulo("postulaciones")} titulo="Ofertas de trabajo" abrir={() => ir("postulaciones", "ofertas")} clase="deseos">
+      <Mosaico def={modulo("postulaciones")} titulo="Postulaciones que pagan más" abrir={() => ir("postulaciones", "activas")} clase="deseos">
         <Cargando carga={cResumen} filas={3} alto={46}>
-          {#if ofertas.length === 0}
-            <p class="vacio">Ninguna oferta nueva que te convenga.</p>
+          {#if pagan.length === 0}
+            <p class="vacio">Ninguna de tus postulaciones activas dice pagar más que tu monto de Ajustes.</p>
           {:else}
-            <p class="nota">Para verlas cuando quieras, no son pendientes.</p>
             <ul class="filas">
-              {#each ofertas.slice(0, 3) as o, i (i)}
+              {#each pagan.slice(0, 3) as v (v.id)}
                 <li>
                   <div class="cuerpo">
-                    <span class="titulo">{o.puesto}</span>
-                    <span class="detalle">{o.empresa}</span>
+                    <span class="titulo">{v.puesto}</span>
+                    <span class="detalle">{v.empresa}</span>
                   </div>
-                  <span class="cuando">{o.sueldo || "Empresa reconocida"}</span>
+                  <span class="cuando">{v.sueldo}</span>
                 </li>
               {/each}
             </ul>
-            {#if ofertas.length > 3}<p class="nota">Hay {ofertas.length - 3} más en Postulaciones.</p>{/if}
+            {#if pagan.length > 3}<p class="nota">Hay {pagan.length - 3} más en Postulaciones.</p>{/if}
           {/if}
           {@render porRevisar()}
         </Cargando>

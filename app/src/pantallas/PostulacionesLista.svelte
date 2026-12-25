@@ -14,8 +14,11 @@
   let { soloActivas, etapa = $bindable("") }: { soloActivas: boolean; etapa?: string } = $props();
 
   let todas: Vacante[] = $state([]);
+  let conTrabajo = $state(false);
   const carga = new Carga(async () => {
-    todas = await api.vacantes();
+    const [v, m] = await Promise.all([api.vacantes(), api.modoTrabajo()]);
+    todas = v;
+    conTrabajo = m.conTrabajo;
   });
 
   let busqueda = $state("");
@@ -44,7 +47,9 @@
 
 <div class="contenedor">
   <div class="pagina">
-    <Encabezado titulo={soloActivas ? "Activas" : "Todas"} subtitulo="{activas} activas de {todas.length} en tu Excel." />
+    <Encabezado titulo={soloActivas ? "Activas" : "Todas"} subtitulo={conTrabajo
+        ? `Solo las que pagan más: ${activas} activas de ${todas.length}. Las demás siguen en tu Excel; el monto se cambia en Ajustes.`
+        : `${activas} activas de ${todas.length} en tu Excel.`} />
 
     <Cargando {carga} filas={9} alto={44}>
     <div class="filtros">

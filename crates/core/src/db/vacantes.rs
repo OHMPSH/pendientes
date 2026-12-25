@@ -23,6 +23,8 @@ pub struct Vacante {
     pub fila_excel: Option<u32>,
     /// Notas de la columna J del Excel.
     pub notas: String,
+    /// Columna «Sueldo mensual» del Excel, como está escrita.
+    pub sueldo: String,
     /// Fecha ISO del último cambio.
     pub actualizado_en: String,
 }
@@ -39,7 +41,7 @@ pub struct Historial {
 }
 
 const COLUMNAS: &str = "id, plataforma, puesto, empresa, puesto_norm, empresa_norm, estado, activa, \
-                        fila_excel, notas, actualizado_en";
+                        fila_excel, notas, actualizado_en, sueldo";
 
 fn vacante_desde(f: &Row) -> rusqlite::Result<Vacante> {
     Ok(Vacante {
@@ -54,6 +56,7 @@ fn vacante_desde(f: &Row) -> rusqlite::Result<Vacante> {
         fila_excel: f.get(8)?,
         notas: f.get(9)?,
         actualizado_en: f.get(10)?,
+        sueldo: f.get(11)?,
     })
 }
 
@@ -99,15 +102,15 @@ impl Db {
             match previo {
                 Some((id, ..)) => tx.execute(
                     "UPDATE vacantes SET puesto=?2, empresa=?3, estado=?4, activa=?5,
-                            fila_excel=?6, actualizado_en=?7, notas=?8 WHERE id=?1",
+                            fila_excel=?6, actualizado_en=?7, notas=?8, sueldo=?9 WHERE id=?1",
                     params![
-                        id, f.puesto, f.empresa, estado, activa, f.fila, fecha, f.notas
+                        id, f.puesto, f.empresa, estado, activa, f.fila, fecha, f.notas, f.sueldo
                     ],
                 )?,
                 None => tx.execute(
                     "INSERT INTO vacantes (clave, plataforma, puesto, empresa, puesto_norm,
-                            empresa_norm, estado, activa, fila_excel, actualizado_en, notas)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+                            empresa_norm, estado, activa, fila_excel, actualizado_en, notas, sueldo)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
                     params![
                         clave,
                         f.plataforma,
@@ -119,7 +122,8 @@ impl Db {
                         activa,
                         f.fila,
                         fecha,
-                        f.notas
+                        f.notas,
+                        f.sueldo
                     ],
                 )?,
             };
@@ -194,13 +198,14 @@ impl Db {
         Ok(filas.collect::<Result<_, _>>()?)
     }
 
-    /// Los últimos cambios de estado de cualquier vacante, del más nuevo al más viejo.
+    /// Los cambios de estado de cualquier vacante, del más nuevo al más viejo.
+    /// Con `limite` negativo, todos.
     pub fn cambios_recientes(
         &self,
         limite: i64,
     ) -> Resultado<Vec<crate::consultas::CambioReciente>> {
         let mut st = self.conn.prepare(
-            "SELECT v.puesto, v.empresa, h.estado_anterior, h.estado_nuevo, h.fecha
+            "SELECT v.puesto, v.empresa, h.estado_anterior, h.estado_nuevo, h.fecha, v.id
              FROM historial_vacante h JOIN vacantes v ON v.id = h.vacante_id
              WHERE h.estado_anterior IS NOT NULL
              ORDER BY h.fecha DESC, h.id DESC LIMIT ?1",
@@ -212,6 +217,7 @@ impl Db {
                 anterior: f.get(2)?,
                 nuevo: f.get(3)?,
                 fecha: f.get(4)?,
+                vacante_id: f.get(5)?,
             })
         })?;
         Ok(filas.collect::<Result<_, _>>()?)

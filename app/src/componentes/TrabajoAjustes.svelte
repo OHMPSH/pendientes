@@ -37,11 +37,10 @@
       if (!(await guardar("Listo: vuelves a ver todo lo de tus postulaciones."))) m.conTrabajo = true;
       return;
     }
-    if (!(await guardar("Listo. Busco ofertas en tus correos de los últimos 7 días; aparecerán en Postulaciones."))) {
+    if (!(await guardar("Listo: en Postulaciones ves solo las que pagan más."))) {
       m.conTrabajo = false;
       return;
     }
-    await api.revisarAhora().catch(() => {});
   }
 </script>
 
@@ -54,7 +53,7 @@
           <span class="nombre" id="modo-trabajo">Situación</span>
           <span class="ayuda">
             {m.conTrabajo
-              ? "Solo te aviso de ofertas que pagan más o de empresas reconocidas. Los cierres se siguen anotando en tu Excel."
+              ? "Ves y te aviso solo de tus postulaciones que pagan más. Los cierres se siguen anotando en tu Excel."
               : "Te aviso de todo lo que pase con tus postulaciones."}
           </span>
         </div>
@@ -70,9 +69,9 @@
       {#if m.conTrabajo}
         <label class="fila">
           <span class="datos">
-            <span class="nombre">Avisarme si pagan más de</span>
+            <span class="nombre">Mostrar las que pagan más de</span>
             <span class="ayuda">
-              Pesos al mes. {m.sueldoActual
+              Pesos al mes, según «Sueldo mensual» de tu Excel. Las que no lo dicen no aparecen. {m.sueldoActual
                 ? `Vacío: uso tu salario de Presupuesto, ${pesos(m.sueldoActual)}.`
                 : "Escríbelo aquí o anota tu salario en Presupuesto."}
             </span>
@@ -84,19 +83,8 @@
             step="500"
             placeholder={m.sueldoActual ? String(Math.round(m.sueldoActual / 100)) : ""}
             bind:value={sueldo}
-            onchange={() => guardar("Guardado. Cuenta para los correos que lleguen desde ahora.")}
+            onchange={() => guardar("Guardado.")}
           />
-        </label>
-        <label class="fila columna">
-          <span class="datos">
-            <span class="nombre">Empresas reconocidas</span>
-            <span class="ayuda">Separadas por comas. Sus ofertas aparecen aunque no digan el sueldo.</span>
-          </span>
-          <textarea
-            rows="5"
-            bind:value={m.empresas}
-            onchange={() => guardar("Guardado. Cuenta para los correos que lleguen desde ahora.")}
-          ></textarea>
         </label>
       {/if}
     </div>
@@ -124,11 +112,6 @@
   }
   .fila:first-child {
     border-top: 0;
-  }
-  .columna {
-    flex-direction: column;
-    align-items: stretch;
-    gap: var(--esp-2);
   }
   .datos {
     display: flex;
@@ -173,8 +156,7 @@
     opacity: 0;
     pointer-events: none;
   }
-  .sueldo,
-  textarea {
+  .sueldo {
     border: 1px solid var(--borde);
     border-radius: var(--radio-control);
     background: rgba(0, 0, 0, 0.22);
@@ -183,12 +165,6 @@
     width: 130px;
     height: 34px;
     padding: 0 var(--esp-2);
-  }
-  textarea {
-    padding: var(--esp-2) var(--esp-3);
-    font: inherit;
-    line-height: 1.5;
-    resize: none;
   }
   .mensaje {
     min-height: 1.45em;

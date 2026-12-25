@@ -49,6 +49,9 @@ pub fn leer_hoja(ruta: &Path, nombre: &str) -> Resultado<HojaDatos> {
         indice("notas")?,
     );
 
+    // Es opcional: el motor funciona aunque el usuario quite la columna.
+    let i_sue = encabezado.iter().position(|h| h == "sueldo mensual");
+
     let texto = |fila: &[Data], i: usize| {
         fila.get(i)
             .map(|c| c.to_string().trim().to_string())
@@ -67,6 +70,7 @@ pub fn leer_hoja(ruta: &Path, nombre: &str) -> Resultado<HojaDatos> {
                 plataforma: texto(fila, i_pla),
                 estado: texto(fila, i_est),
                 notas: texto(fila, i_not),
+                sueldo: i_sue.map(|i| texto(fila, i)).unwrap_or_default(),
             })
         })
         .collect();
