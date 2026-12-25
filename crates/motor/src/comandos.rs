@@ -4,18 +4,23 @@ use std::path::Path;
 
 use pendientes_core::avisos::ntfy;
 use pendientes_core::calendario::google::GoogleCalendar;
+use pendientes_core::claude::Claude;
 use pendientes_core::config::{AvisoResumen, Config};
 use pendientes_core::correo::gmail::Gmail;
 use pendientes_core::correo::google::ClienteGoogle;
 use pendientes_core::corrida::CuentaFuente;
-use pendientes_core::db::Db;
+use pendientes_core::db::{Aviso, Db};
 use pendientes_core::modelo::NivelAviso;
+use pendientes_core::raspberry::{self, Raspberry};
 use pendientes_core::reglas::MotorReglas;
+use pendientes_core::resumen_dia::ResumenDia;
 use pendientes_core::{Error, Resultado, corrida, navegador, redactar, secretos, texto, tiempo};
 
 use crate::{cuentas, notificar, registro};
 
 const CONFIG_EJEMPLO: &str = include_str!("../../../config.ejemplo.toml");
+/// Hasta qué aviso se ha mostrado en esta pantalla; es de cada computadora.
+const EN_PANTALLA: &str = "avisos_en_pantalla";
 const REGLAS: &str = include_str!("../../../reglas.toml");
 
 /// Crea config.toml y reglas.toml junto a la ruta indicada si no existen.
@@ -39,23 +44,177 @@ pub fn init(config: &Path) -> Resultado<()> {
     Ok(())
 }
 
+/// Con `[raspberry]` en config.toml, esta computadora solo se pone al día con ella; el correo lo
+/// revisa aquí si no la encuentra.
 pub fn run(config: &Path) -> Resultado<()> {
-    corrida_completa(config, true)
+    let cfg = Config::cargar(config)?;
+    match &cfg.raspberry {
+        Some(r) if ponerse_al_dia(&cfg, r, false)? => Ok(()),
+        _ => corrida_completa(config, true),
+    }
+}
+
+/// `motor sincronizar`: igual, pero sin revisar el correo aquí si no la encuentra.
+pub fn sincronizar(config: &Path) -> Resultado<()> {
+    let cfg = Config::cargar(config)?;
+    if let Some(r) = &cfg.raspberry {
+        ponerse_al_dia(&cfg, r, false)?;
+    }
+    Ok(())
+}
+
+/// `motor revisar-ahora`: lo pide el usuario. La Raspberry revisa el correo en ese momento.
+pub fn revisar_ahora(config: &Path) -> Resultado<()> {
+    let cfg = Config::cargar(config)?;
+    match &cfg.raspberry {
+        Some(r) if ponerse_al_dia(&cfg, r, true)? => Ok(()),
+        _ => corrida_completa(config, true),
+    }
+}
+
+/// Devuelve false si la Raspberry no contestó y toca que trabaje esta computadora.
+fn ponerse_al_dia(cfg: &Config, r: &Raspberry, revisar: bool) -> Resultado<bool> {
+    let ahora = tiempo::ahora();
+    // Lo que ya se mostró aquí mientras trabajó sola.
+    let vistos: Vec<_> = {
+        let db = Db::abrir(&cfg.ruta_base_datos())?;
+        if raspberry::trabaja_sola(&db)? {
+            let avisos = db.avisos_desde(NivelAviso::Urgente, "")?;
+            avisos.into_iter().map(que_es).collect()
+        } else {
+            Vec::new()
+        }
+    };
+    let hecho = raspberry::revisar(cfg, r, revisar, ahora, |e| registro::error(&e.to_string()))?;
+    let Some(x) = hecho else {
+        registro::info("Sin conexión con la Raspberry: trabaja esta computadora.");
+        return Ok(false);
+    };
+    registro::info(&format!(
+        "Al día con la Raspberry; {} cierres escritos en el Excel.",
+        x.cambios_excel_aplicados
+    ));
+    for e in &x.errores {
+        registro::error(e);
+    }
+    mostrar_los_de_la_raspberry(cfg, &vistos, ahora)?;
+    Ok(true)
+}
+
+/// Correo, título y texto: iguales en las dos computadoras.
+type QueEs = (Option<String>, String, String);
+
+fn que_es(a: Aviso) -> QueEs {
+    (a.gmail_id, a.titulo, a.cuerpo)
+}
+
+/// Los avisos urgentes que creó la Raspberry también salen en esta pantalla, una vez.
+fn mostrar_los_de_la_raspberry(cfg: &Config, vistos: &[QueEs], ahora: i64) -> Resultado<()> {
+    let db = Db::abrir(&cfg.ruta_base_datos())?;
+    let Some(desde) = db.meta_leer(EN_PANTALLA)? else {
+        // La primera vez solo se anota desde cuándo.
+        return db.meta_escribir(EN_PANTALLA, &tiempo::iso(ahora));
+    };
+    let avisos = db.avisos_desde(NivelAviso::Urgente, &desde)?;
+    let Some(ultimo) = avisos.iter().map(|a| &a.creado_en).max() else {
+        return Ok(());
+    };
+    db.meta_escribir(EN_PANTALLA, ultimo)?;
+    let avisos: Vec<_> = avisos
+        .into_iter()
+        .filter(|a| !vistos.contains(&que_es(a.clone())))
+        .collect();
+    let en_pantalla = notificar::urgentes(&para_mostrar(&db, &avisos));
+    drop(db);
+    abrir_los_pulsados(cfg, en_pantalla);
+    Ok(())
+}
+
+fn para_mostrar(db: &Db, avisos: &[Aviso]) -> Vec<notificar::Aviso> {
+    avisos
+        .iter()
+        .map(|a| notificar::Aviso {
+            titulo: a.titulo.clone(),
+            cuerpo: a.cuerpo.clone(),
+            enlace: a
+                .evento_id
+                .and_then(|id| db.enlace_gmail(id).ok())
+                .unwrap_or_default(),
+        })
+        .collect()
+}
+
+/// El clic en una notificación abre su correo.
+fn abrir_los_pulsados(cfg: &Config, en_pantalla: notificar::EnPantalla) {
+    en_pantalla.atender_clics(|url| {
+        if let Err(e) = navegador::abrir(url, cfg.enlaces.navegador.as_deref()) {
+            registro::error(&format!("no se pudo abrir el correo: {e}"));
+        }
+    });
+}
+
+/// Manda al celular los que no hayan salido ya desde la otra computadora. Un fallo de red solo
+/// se registra; si no se puede comprobar, se mandan: es peor perder un aviso que repetirlo.
+fn al_celular(cfg: &Config, avisos: &[Aviso]) {
+    let Some(tema) = cfg.avisos.ntfy_tema.as_ref().filter(|_| !avisos.is_empty()) else {
+        return;
+    };
+    let servidor = &cfg.avisos.ntfy_servidor;
+    let ya = ntfy::recientes(servidor, tema).unwrap_or_else(|e| {
+        registro::error(&format!("no se pudo ver qué avisos ya salieron: {e}"));
+        Vec::new()
+    });
+    for a in avisos {
+        // Los montos del presupuesto no salen de la computadora.
+        let (cuerpo, clave) = match &a.gmail_id {
+            Some(g) => (texto::sin_montos(&a.cuerpo), g.as_str()),
+            None => (
+                "Los detalles están en Pendientes.".into(),
+                a.creado_en.get(..10).unwrap_or_default(),
+            ),
+        };
+        let id = ntfy::id_de(&[clave, &a.titulo, &a.cuerpo]);
+        if ya.contains(&id) {
+            continue;
+        }
+        let titulo = texto::sin_montos(&a.titulo);
+        if let Err(e) = ntfy::enviar(servidor, tema, &id, &titulo, &cuerpo) {
+            registro::error(&format!("{e}"));
+        }
+    }
+}
+
+/// `motor redactar`: revisa el correo y rehace el resumen, sin mandarlo al celular. Lo pide la
+/// app de la laptop.
+pub fn redactar(config: &Path) -> Resultado<()> {
+    hacer_resumen(config).map(|_| ())
+}
+
+/// `motor claude`: si Claude tiene sesión en esta computadora, para la app de la laptop.
+pub fn claude(config: &Path) -> Resultado<()> {
+    let cfg = Config::cargar(config)?;
+    println!(
+        "{}",
+        match Claude::buscar(cfg.resumen.programa.as_deref()) {
+            Some(c) if c.con_sesion() => "conectado",
+            Some(_) => "desconectado",
+            None => "no_instalado",
+        }
+    );
+    Ok(())
+}
+
+/// `motor intercambiar`: aplica los cambios que manda la laptop y le contesta con la base.
+pub fn intercambiar(config: &Path) -> Resultado<()> {
+    let cfg = Config::cargar(config)?;
+    let mut db = Db::abrir(&cfg.ruta_base_datos())?;
+    raspberry::atender(&mut db, std::io::stdin().lock(), std::io::stdout().lock())
 }
 
 /// Una corrida, el resumen del día y su aviso al celular. Lo llama systemd en la Raspberry a la
 /// hora fijada. Si el correo falla, el resumen se hace con lo que ya hay.
 pub fn resumen(config: &Path) -> Resultado<()> {
-    if let Err(e) = corrida_completa(config, true) {
-        registro::error(&format!("{e}"));
-    }
-    let cfg = Config::cargar(config)?;
-    let db = Db::abrir(&cfg.ruta_base_datos())?;
-    let r = redactar::hacer(&cfg, &db, tiempo::ahora())?;
-    if let Some(nota) = &r.nota {
-        registro::error(nota);
-    }
-    registro::info("Resumen del día listo.");
+    let (cfg, r) = hacer_resumen(config)?;
     let Some(tema) = &cfg.avisos.ntfy_tema else {
         return Ok(());
     };
@@ -67,10 +226,29 @@ pub fn resumen(config: &Path) -> Resultado<()> {
     ntfy::publicar(&cfg.avisos.ntfy_servidor, &mensaje)
 }
 
+fn hacer_resumen(config: &Path) -> Resultado<(Config, ResumenDia)> {
+    if let Err(e) = corrida_completa(config, true) {
+        registro::error(&format!("{e}"));
+    }
+    let cfg = Config::cargar(config)?;
+    let db = Db::abrir(&cfg.ruta_base_datos())?;
+    let r = redactar::hacer(&cfg, &db, tiempo::ahora())?;
+    if let Some(nota) = &r.nota {
+        registro::error(nota);
+    }
+    registro::info("Resumen del día listo.");
+    Ok((cfg, r))
+}
+
 /// Vuelve a revisar los últimos días con las reglas actuales: respalda la base,
 /// empieza una nueva y no muestra notificaciones de correos viejos.
 pub fn reprocesar(config: &Path) -> Resultado<()> {
     let cfg = Config::cargar(config)?;
+    if cfg.raspberry.is_some() {
+        return Err(Error::Raspberry(
+            "la base principal está allá; corre ahí «motor reprocesar»".into(),
+        ));
+    }
     let db = cfg.ruta_base_datos();
     // Las cuentas conectadas y lo elegido en sus calendarios pasan a la base nueva.
     let (cuentas_previas, calendarios_previos) = if db.exists() {
@@ -108,6 +286,7 @@ pub fn probar_aviso(config: &Path) -> Resultado<()> {
     ntfy::enviar(
         &cfg.avisos.ntfy_servidor,
         tema,
+        "pendientes-prueba",
         "Pendientes: prueba",
         "Si ves esto, los avisos urgentes llegarán a tu celular.",
     )?;
@@ -219,40 +398,14 @@ fn corrida_completa(config: &Path, notificar_urgentes: bool) -> Resultado<()> {
         db.marcar_avisos_notificados(&avisos.iter().map(|a| a.id).collect::<Vec<_>>())?;
         return Ok(());
     }
-    let pares = avisos
-        .iter()
-        .map(|a| notificar::Aviso {
-            titulo: a.titulo.clone(),
-            cuerpo: a.cuerpo.clone(),
-            enlace: a
-                .evento_id
-                .and_then(|id| db.enlace_gmail(id).ok())
-                .unwrap_or_default(),
-        })
-        .collect::<Vec<_>>();
-    let en_pantalla = notificar::urgentes(&pares);
-    // Al celular: un fallo de red solo se registra, la corrida sigue.
-    if let Some(tema) = &cfg.avisos.ntfy_tema {
-        for a in &pares {
-            // Los montos del presupuesto no salen de la computadora.
-            let cuerpo = if a.enlace.is_empty() {
-                "Los detalles están en Pendientes."
-            } else {
-                &texto::sin_montos(&a.cuerpo)
-            };
-            let titulo = texto::sin_montos(&a.titulo);
-            if let Err(e) = ntfy::enviar(&cfg.avisos.ntfy_servidor, tema, &titulo, cuerpo) {
-                registro::error(&format!("{e}"));
-            }
-        }
+    let en_pantalla = notificar::urgentes(&para_mostrar(&db, &avisos));
+    if let Some(ultimo) = avisos.iter().map(|a| &a.creado_en).max() {
+        db.meta_escribir(EN_PANTALLA, ultimo)?;
     }
+    al_celular(&cfg, &avisos);
     db.marcar_avisos_notificados(&avisos.iter().map(|a| a.id).collect::<Vec<_>>())?;
-    // Al final, para no retrasar nada: el clic en una notificación abre su correo.
-    en_pantalla.atender_clics(|url| {
-        if let Err(e) = navegador::abrir(url, cfg.enlaces.navegador.as_deref()) {
-            registro::error(&format!("no se pudo abrir el correo: {e}"));
-        }
-    });
+    // Al final, para no retrasar nada.
+    abrir_los_pulsados(&cfg, en_pantalla);
     Ok(())
 }
 

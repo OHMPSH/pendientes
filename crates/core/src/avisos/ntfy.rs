@@ -6,10 +6,12 @@ use serde_json::{Value, json};
 use crate::correo::http::agente;
 use crate::error::{Error, Resultado};
 
-/// Mensaje en el formato JSON de publicación de ntfy.
-pub fn mensaje(tema: &str, titulo: &str, cuerpo: &str) -> Value {
+/// Mensaje en el formato JSON de publicación de ntfy. `id` es el mismo en la laptop y en la
+/// Raspberry: si las dos lo mandan, el teléfono cambia uno por otro en vez de sumar dos.
+pub fn mensaje(tema: &str, id: &str, titulo: &str, cuerpo: &str) -> Value {
     json!({
         "topic": tema,
+        "sequence_id": id,
         "title": titulo,
         "message": cuerpo,
         "priority": 4,
@@ -29,8 +31,8 @@ pub fn mensaje_resumen(tema: &str, cuerpo: &str) -> Value {
 }
 
 /// Publica un aviso urgente. `servidor` es la raíz, p. ej. "https://ntfy.sh".
-pub fn enviar(servidor: &str, tema: &str, titulo: &str, cuerpo: &str) -> Resultado<()> {
-    publicar(servidor, &mensaje(tema, titulo, cuerpo))
+pub fn enviar(servidor: &str, tema: &str, id: &str, titulo: &str, cuerpo: &str) -> Resultado<()> {
+    publicar(servidor, &mensaje(tema, id, titulo, cuerpo))
 }
 
 pub fn publicar(servidor: &str, mensaje: &Value) -> Resultado<()> {
@@ -46,9 +48,19 @@ pub fn publicar(servidor: &str, mensaje: &Value) -> Resultado<()> {
     }
 }
 
-/// Título y texto de lo que salió en el canal en las últimas 12 horas (lo que ntfy conserva).
+/// Identificador de un aviso a partir de lo que lo distingue (FNV-1a, igual en todos lados).
+/// No deja ver el contenido.
+pub fn id_de(partes: &[&str]) -> String {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for b in partes.join("\u{1f}").bytes() {
+        h = (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3);
+    }
+    format!("pendientes-{h:016x}")
+}
+
+/// Identificadores de lo que salió en el canal en las últimas 12 horas (lo que ntfy conserva).
 /// Sirve para no repetir lo que ya mandó la otra computadora.
-pub fn recientes(servidor: &str, tema: &str) -> Resultado<Vec<(String, String)>> {
+pub fn recientes(servidor: &str, tema: &str) -> Resultado<Vec<String>> {
     let url = format!(
         "{}/{}/json?poll=1&since=12h",
         servidor.trim_end_matches('/'),
@@ -69,15 +81,12 @@ pub fn recientes(servidor: &str, tema: &str) -> Resultado<Vec<(String, String)>>
 }
 
 /// Un mensaje JSON por línea.
-fn leer_recientes(texto: &str) -> Vec<(String, String)> {
+fn leer_recientes(texto: &str) -> Vec<String> {
     texto
         .lines()
         .filter_map(|l| serde_json::from_str::<Value>(l).ok())
         .filter(|m| m["event"] == "message")
-        .map(|m| {
-            let campo = |c: &str| m[c].as_str().unwrap_or_default().to_string();
-            (campo("title"), campo("message"))
-        })
+        .filter_map(|m| m["sequence_id"].as_str().map(str::to_string))
         .collect()
 }
 
@@ -87,14 +96,23 @@ mod pruebas {
 
     #[test]
     fn lee_lo_que_ya_salio() {
-        let t = "{\"event\":\"open\"}\n{\"event\":\"message\",\"title\":\"Entrevista\",\"message\":\"NEXO\"}\n";
-        assert_eq!(leer_recientes(t), [("Entrevista".into(), "NEXO".into())]);
+        let t = "{\"event\":\"open\"}\n{\"event\":\"message\",\"sequence_id\":\"pendientes-1\"}\n{\"event\":\"message\",\"id\":\"sin\"}\n";
+        assert_eq!(leer_recientes(t), ["pendientes-1"]);
+    }
+
+    #[test]
+    fn el_id_distingue_avisos_y_ntfy_lo_acepta() {
+        let a = id_de(&["18c", "Entrevista"]);
+        assert_eq!(a, id_de(&["18c", "Entrevista"]));
+        assert_ne!(a, id_de(&["18cE", "ntrevista"]));
+        assert!(a.len() <= 64 && a.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-'));
     }
 
     #[test]
     fn mensaje_ntfy_tiene_tema_titulo_y_prioridad() {
         let m = mensaje(
             "pendientes-abc",
+            "x1",
             "Entrevista: Técnico RF 📞",
             "Soporte — NEXO",
         );

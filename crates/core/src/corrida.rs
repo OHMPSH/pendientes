@@ -602,6 +602,11 @@ fn aplicar_cambios_excel(
             ));
             continue;
         }
+        // La laptop ya lo escribió cuando trabajó sin la Raspberry: no se agrega otra nota.
+        if !f.activa && f.estado == cambio.estado {
+            db.marcar_cambio_aplicado(cambio.id, ahora)?;
+            continue;
+        }
         let notas = notas_nuevas
             .entry(f.fila)
             .or_insert_with(|| f.notas.clone());

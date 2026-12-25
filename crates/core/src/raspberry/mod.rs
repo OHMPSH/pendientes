@@ -18,8 +18,8 @@ use crate::excel::leer_hoja;
 use crate::secretos;
 
 pub use sola::{
-    automatico, con_base, fijar_automatico, revisar, sin_juntar, trabaja_sola, traer,
-    visto_sin_juntar,
+    accesos_por_mandar, automatico, con_base, empezar_sola, fijar_automatico, revisar, sin_juntar,
+    trabaja_sola, visto_sin_juntar,
 };
 
 /// Veces que se rehace un cambio si la Raspberry tenía algo más nuevo.
@@ -102,22 +102,40 @@ impl Raspberry {
 
     /// Corre ahora un servicio de la Raspberry (`run` o `redactar`) y espera a que termine.
     pub fn servicio(&self, cual: &str) -> Resultado<()> {
-        self.ssh(
-            &format!("sudo -n systemctl start pendientes@{cual}.service"),
-            Vec::new(),
-        )
-        .map(|_| ())
+        let orden = match &self.config {
+            // Base de prueba: sin systemd ni los accesos de verdad.
+            Some(_) => self.motor(cual),
+            None => format!("sudo -n systemctl start pendientes@{cual}.service"),
+        };
+        self.ssh(&orden, Vec::new()).map(|_| ())
     }
 
     /// Manda los accesos de Google de esas cuentas. Viajan por SSH y se cifran al llegar; nunca
     /// quedan escritos en claro.
-    pub fn mandar_accesos(&self, cuentas: &[String]) -> Resultado<()> {
+    fn mandar_accesos(&self, cuentas: &[String]) -> Resultado<()> {
+        if self.config.is_some() {
+            return Ok(());
+        }
         let json = secretos::exportar(cuentas)?;
+        // Se cifra aparte y se cambia de nombre al final: un corte no deja el archivo a medias.
         self.ssh(
-            "sudo -n systemd-creds encrypt --name=google - /etc/pendientes/google.cred",
+            "sudo -n sh -c 'umask 077 && cd /etc/pendientes && \
+             systemd-creds encrypt --name=google - google.nuevo && mv google.nuevo google.cred'",
             json.into_bytes(),
         )
         .map(|_| ())
+    }
+
+    /// Orden que abre el inicio de sesión de Claude en la Raspberry, para una consola.
+    pub fn sesion_de_claude(&self) -> String {
+        let clave = match &self.clave {
+            Some(c) => format!("-i \"{}\" ", c.display()),
+            None => String::new(),
+        };
+        format!(
+            "ssh -t {clave}{} .local/bin/claude auth login --claudeai",
+            self.destino
+        )
     }
 
     /// ¿Claude tiene sesión en la Raspberry? None si no está instalado.

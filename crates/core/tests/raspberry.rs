@@ -308,3 +308,37 @@ fn apagado_solo_deja_consultar() {
     assert!(matches!(r, Err(Error::SinRaspberry)));
     assert!(titulos(&laptop).is_empty());
 }
+
+/// La laptop ya escribió el cierre cuando trabajó sola: el de la Raspberry no agrega otra nota.
+#[test]
+fn un_cierre_repetido_no_toca_el_excel() {
+    let dir = tempfile::tempdir().unwrap();
+    let excel = dir.path().join("Vacantes.xlsx");
+    comun::crear_excel(&excel);
+    let cfg = Config::desde_toml(
+        &format!(
+            "[google]\nclient_id='x'\nclient_secret='y'\ncorreo='yo@gmail.com'\n[excel]\nruta='{}'\n[rutas]\nrespaldos='{}'",
+            excel.display(),
+            dir.path().join("r").display()
+        ),
+        dir.path(),
+    )
+    .unwrap();
+    let db = Db::en_memoria().unwrap();
+    excel_al_dia(&cfg, &db, AHORA).unwrap();
+    let v = db.vacantes().unwrap();
+    let v = v.iter().find(|v| v.fila_excel == Some(3)).unwrap().id;
+    for nota in [
+        "[25 dic] Sin respuesta en 30 días",
+        "[27 dic] Sin respuesta en 30 días",
+    ] {
+        db.encolar_cambio_excel(v, "Rechazado", nota, AHORA)
+            .unwrap();
+        excel_al_dia(&cfg, &db, AHORA).unwrap();
+        assert!(db.cambios_excel_pendientes().unwrap().is_empty());
+        let hoja = leer_hoja(&excel, "Datos").unwrap();
+        let f = hoja.filas.iter().find(|f| f.fila == 3).unwrap();
+        assert!(!f.notas.contains("27 dic"), "{}", f.notas);
+        assert!(f.notas.contains("25 dic"));
+    }
+}

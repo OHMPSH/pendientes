@@ -8,7 +8,7 @@ use pendientes_core::correo::gmail::Gmail;
 use pendientes_core::correo::oauth;
 use pendientes_core::corrida::clave_cursor;
 use pendientes_core::db::{COLORES_CUENTA, Db};
-use pendientes_core::{Error, Resultado, secretos, tiempo};
+use pendientes_core::{Error, Resultado, raspberry, secretos, tiempo};
 
 use crate::comandos::abrir_navegador;
 use crate::registro;
@@ -53,29 +53,37 @@ pub fn login(config: &Path, extra: &[String]) -> Resultado<()> {
     let correo = Gmail::conectar(&cfg.google, refresh.clone(), false)?.perfil()?;
     secretos::guardar_token(&correo, &refresh)?;
 
-    let db = Db::abrir(&cfg.ruta_base_datos())?;
     let trabajo = es_trabajo(&cfg, &correo);
-    let existe = db.cuentas()?.into_iter().find(|c| c.correo == correo);
-    let por_defecto = match (&existe, trabajo) {
-        (Some(c), _) => c.nombre.clone(),
-        (None, true) => "Trabajo".into(),
-        (None, false) => db.siguiente_nombre_personal()?,
-    };
-    let color = if trabajo {
-        COLORES_CUENTA[0]
-    } else {
-        COLORES_CUENTA[db.cuentas()?.len() % COLORES_CUENTA.len()]
-    };
-    db.asegurar_cuenta(nombre.as_deref().unwrap_or(&por_defecto), &correo, color)?;
-    db.marcar_sin_sesion(&correo, false)?;
-    if let Some(n) = &nombre {
-        db.renombrar_cuenta(&correo, n)?;
+    let puesto = raspberry::con_base(&cfg, |db| {
+        let existe = db.cuentas()?.into_iter().find(|c| c.correo == correo);
+        let por_defecto = match (&existe, trabajo) {
+            (Some(c), _) => c.nombre.clone(),
+            (None, true) => "Trabajo".into(),
+            (None, false) => db.siguiente_nombre_personal()?,
+        };
+        let color = if trabajo {
+            COLORES_CUENTA[0]
+        } else {
+            COLORES_CUENTA[db.cuentas()?.len() % COLORES_CUENTA.len()]
+        };
+        db.asegurar_cuenta(nombre.as_deref().unwrap_or(&por_defecto), &correo, color)?;
+        db.marcar_sin_sesion(&correo, false)?;
+        if let Some(n) = &nombre {
+            db.renombrar_cuenta(&correo, n)?;
+        }
+        Ok(nombre.clone().unwrap_or(por_defecto))
+    })?;
+    registro::info(&format!("Cuenta conectada: {puesto} ({correo})."));
+    accesos_a_la_raspberry(config, &cfg)
+}
+
+/// Los accesos cambiaron: se mandan ya, o en la siguiente conexión.
+fn accesos_a_la_raspberry(config: &Path, cfg: &Config) -> Resultado<()> {
+    if cfg.raspberry.is_none() {
+        return Ok(());
     }
-    registro::info(&format!(
-        "Cuenta conectada: {} ({correo}).",
-        nombre.unwrap_or(por_defecto)
-    ));
-    Ok(())
+    raspberry::accesos_por_mandar(&Db::abrir(&cfg.ruta_base_datos())?)?;
+    crate::comandos::sincronizar(config)
 }
 
 /// `motor cuentas`: una línea por cuenta con su sesión y su última revisión.
@@ -120,8 +128,7 @@ pub fn logout(config: &Path, extra: &[String]) -> Resultado<()> {
         .cloned()
         .unwrap_or_else(|| cfg.google.correo.clone());
     secretos::borrar_token(&correo)?;
-    let db = Db::abrir(&cfg.ruta_base_datos())?;
-    match db.quitar_cuenta(&correo) {
+    match raspberry::con_base(&cfg, |db| db.quitar_cuenta(&correo)) {
         Ok(()) => registro::info(&format!(
             "Cuenta {correo} quitada; sus correos guardados se quedan."
         )),
@@ -130,7 +137,7 @@ pub fn logout(config: &Path, extra: &[String]) -> Resultado<()> {
         )),
         Err(e) => return Err(e),
     }
-    Ok(())
+    accesos_a_la_raspberry(config, &cfg)
 }
 
 /// `motor exportar-sesiones`: los accesos de las cuentas activas, en el formato que lee la

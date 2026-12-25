@@ -7,6 +7,7 @@ use crate::db::{Db, EventoRevisar, Vacante};
 use crate::emparejar::sugerencias;
 use crate::error::{Error, Resultado};
 use crate::modelo::Estado;
+use crate::raspberry::{con_base, excel_al_dia};
 use crate::reglas::MotorReglas;
 use crate::tiempo::dia_mes_iso;
 
@@ -113,6 +114,35 @@ pub fn asignar(
         r.escrito_en_excel = escrito.cambios_excel_aplicados > 0;
         r.en_espera = escrito.excel_bloqueado;
         r.errores = escrito.errores;
+    }
+    Ok(r)
+}
+
+/// `asignar` sobre la base que corresponda. Con la Raspberry el cierre se anota primero allá y
+/// luego se escribe en el Excel, que vive en la laptop.
+pub fn asignar_en_base(
+    cfg: &Config,
+    reglas: &MotorReglas,
+    evento_id: i64,
+    fila: u32,
+    ahora: i64,
+) -> Resultado<Asignacion> {
+    if cfg.raspberry.is_none() {
+        let db = Db::abrir(&cfg.ruta_base_datos())?;
+        return asignar(cfg, &db, reglas, evento_id, fila, ahora);
+    }
+    let mut sin_excel = cfg.clone();
+    sin_excel.excel.remoto = true;
+    let mut r = con_base(cfg, |db| {
+        asignar(&sin_excel, db, reglas, evento_id, fila, ahora)
+    })?;
+    // Si no se puede escribir ahora, queda en espera para la siguiente vez.
+    if r.en_espera
+        && let Ok(x) = con_base(cfg, |db| excel_al_dia(cfg, db, ahora))
+    {
+        r.escrito_en_excel = x.cambios_excel_aplicados > 0;
+        r.en_espera = x.excel_bloqueado;
+        r.errores = x.errores;
     }
     Ok(r)
 }

@@ -17,7 +17,7 @@ use crate::error::{Error, Resultado};
 
 const AJUSTE: &str = "respaldo_laptop";
 const SOLA: &str = "trabajo_sola";
-const LOTE: &str = "lote";
+const ACCESOS: &str = "accesos_por_mandar";
 const SIN_JUNTAR: &str = "sin_juntar";
 const INTENTOS: usize = 4;
 
@@ -131,64 +131,47 @@ pub fn cambiar<T>(
     ))
 }
 
-/// Lleva la bitácora a la Raspberry y deja la copia al día.
+/// Lleva la bitácora a la Raspberry y deja la copia al día. La copia de la laptop no se toca
+/// hasta el final: si algo falla, sigue como estaba.
 pub fn juntar(db: &mut Db, enviar: impl Fn(&[Cambio]) -> Resultado<Vec<u8>>) -> Resultado<()> {
     let bitacora: Vec<Entrada> = lista(db, BITACORA)?;
-    let laptop = db.clon()?;
-    // El mismo número en cada intento: si la respuesta se pierde, no se aplica dos veces.
-    let lote = match db.meta_leer(LOTE)?.filter(|l| !l.is_empty()) {
-        Some(l) => l,
-        None => {
-            let l = nuevo_id()?;
-            db.meta_escribir(LOTE, &l)?;
-            l
-        }
-    };
-    // Primero su base de ahora: la de la laptop trae lo que hizo su propio motor.
-    super::recibir(db, &enviar(&[])?)?;
+    // Su base de ahora: la de la laptop trae lo que hizo su propio motor.
+    let mut suya = Db::en_memoria()?;
+    super::recibir(&mut suya, &enviar(&[])?)?;
     let mut fuera = Vec::new();
-    if !bitacora.is_empty() {
-        fuera = cambiar_con(db, enviar, &lote, |d| {
+    if let Some(ultima) = bitacora.last() {
+        fuera = cambiar_con(&mut suya, enviar, &ultima.id, |d| {
+            // Lo que ya llegó antes de que se cortara la conexión no se repite.
             let ultimo = d.meta_leer(ULTIMO)?;
-            if ultimo.as_ref() == Some(&lote) {
-                return Ok(Vec::new());
-            }
-            // El primero pudo llegar antes de que se cortara la conexión.
-            let cambios: Vec<Cambio> = bitacora
+            let hechas = bitacora
                 .iter()
-                .filter(|e| ultimo.as_ref() != Some(&e.id))
+                .position(|e| ultimo.as_ref() == Some(&e.id))
+                .map_or(0, |i| i + 1);
+            let cambios: Vec<Cambio> = bitacora[hechas..]
+                .iter()
                 .flat_map(|e| e.cambios.clone())
                 .collect();
-            d.juntar(&laptop, &cambios)
-        })
-        .inspect_err(|_| {
-            // Se vuelve a la copia de la laptop: la bitácora sigue en espera.
-            let _ = db.reemplazar(&laptop);
+            d.juntar(db, &cambios)
         })?;
     }
+    db.reemplazar(&suya)?;
     if !fuera.is_empty() {
         let mut todos = sin_juntar(db)?;
         todos.extend(fuera);
         db.meta_escribir(SIN_JUNTAR, &texto(&todos)?)?;
     }
-    for (clave, valor) in [(BITACORA, "[]"), (LOTE, ""), (SOLA, "0")] {
-        db.meta_escribir(clave, valor)?;
-    }
-    Ok(())
+    db.meta_escribir(BITACORA, "[]")?;
+    db.meta_escribir(SOLA, "0")
 }
 
-/// Actualiza la copia si la Raspberry contesta. Lo que hizo la laptop sola no se pisa.
-pub fn traer(cfg: &Config) -> Resultado<()> {
-    let Some(r) = &cfg.raspberry else {
-        return Ok(());
-    };
-    let _candado = candado(cfg)?;
-    let mut db = Db::abrir(&cfg.ruta_base_datos())?;
-    if trabaja_sola(&db)? {
-        return Ok(());
-    }
-    guardar_anterior(cfg, &db)?;
-    r.traer(&mut db)
+/// Las cuentas de Google cambiaron en la laptop: se mandan en la siguiente conexión.
+pub fn accesos_por_mandar(db: &Db) -> Resultado<()> {
+    db.meta_escribir(ACCESOS, "1")
+}
+
+/// Para la app, cuando otra orden acaba de descubrir que no hay conexión.
+pub fn empezar_sola(db: &Db) -> Resultado<()> {
+    db.meta_escribir(SOLA, "1")
 }
 
 /// Lo que hace la laptop cada hora: se junta con la Raspberry y pone al día el Excel. Con
@@ -204,6 +187,15 @@ pub fn revisar(
     let mut db = Db::abrir(&cfg.ruta_base_datos())?;
     let sola = trabaja_sola(&db)?;
     let resultado = (|| {
+        if db.meta_leer(ACCESOS)?.as_deref() == Some("1") {
+            let activas: Vec<String> = db
+                .cuentas_activas()?
+                .into_iter()
+                .map(|c| c.correo)
+                .collect();
+            r.mandar_accesos(&activas)?;
+            db.meta_escribir(ACCESOS, "0")?;
+        }
         if sola || ahora_mismo {
             // Que falle su revisión (por ejemplo, sin internet) no impide juntarse.
             match r.servicio("run") {
@@ -224,7 +216,7 @@ pub fn revisar(
     match resultado {
         Ok(x) => Ok(Some(x)),
         Err(Error::SinRaspberry) if automatico(&db)? => {
-            db.meta_escribir(SOLA, "1")?;
+            empezar_sola(&db)?;
             Ok(None)
         }
         Err(e) => Err(e),

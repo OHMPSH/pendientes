@@ -5,7 +5,7 @@ use std::path::Path;
 use pendientes_core::config::Config;
 use pendientes_core::db::Db;
 use pendientes_core::reglas::MotorReglas;
-use pendientes_core::{Error, Resultado, revision, tiempo};
+use pendientes_core::{Error, Resultado, raspberry, revision, tiempo};
 
 use crate::registro;
 
@@ -67,8 +67,8 @@ pub fn asignar(config: &Path, args: &[String]) -> Resultado<()> {
     };
     let evento = numero(evento)?;
     let fila = numero(fila)? as u32;
-    let (cfg, db, reglas) = abrir(config)?;
-    let r = revision::asignar(&cfg, &db, &reglas, evento, fila, tiempo::ahora())?;
+    let (cfg, _, reglas) = abrir(config)?;
+    let r = revision::asignar_en_base(&cfg, &reglas, evento, fila, tiempo::ahora())?;
     let estado = r.estado.map_or("sin cambio de estado".to_string(), |e| {
         format!("estado {}", e.como_texto())
     });
@@ -94,8 +94,8 @@ pub fn descartar(config: &Path, args: &[String]) -> Resultado<()> {
         return Err(Error::Revision("uso: motor descartar <#correo>".into()));
     };
     let evento = numero(evento)?;
-    let (_, db, _) = abrir(config)?;
-    revision::descartar(&db, evento)?;
+    let cfg = Config::cargar(config)?;
+    raspberry::con_base(&cfg, |db| revision::descartar(db, evento))?;
     registro::info(&format!("Correo #{evento} descartado."));
     Ok(())
 }

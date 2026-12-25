@@ -13,7 +13,7 @@ use super::{Db, MIGRACIONES};
 use crate::error::{Error, Resultado};
 
 /// Ajustes de cada computadora: no viajan y se conservan al recibir otra copia.
-const LOCALES: [&str; 9] = [
+const LOCALES: [&str; 10] = [
     "app.ultima_apertura",
     "app.arranque",
     "app.respaldo_laptop",
@@ -21,7 +21,8 @@ const LOCALES: [&str; 9] = [
     "resumen_avisado",
     "trabajo_sola",
     BITACORA,
-    "lote",
+    "accesos_por_mandar",
+    "avisos_en_pantalla",
     "sin_juntar",
 ];
 /// Lo que el usuario hizo en la laptop mientras no había Raspberry.

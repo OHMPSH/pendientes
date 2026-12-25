@@ -5,7 +5,12 @@
 //!   motor logout [correo]  quita una cuenta (sin correo: la de trabajo)
 //!   motor sin-regla [días] remitentes frecuentes sin regla (30 días por defecto)
 //!   motor run      una corrida y termina (Programador de tareas)
+//!   motor revisar-ahora  como run, pero la Raspberry revisa el correo en ese momento
+//!   motor sincronizar  se pone al día con la Raspberry, sin revisar correo aquí
 //!   motor resumen  una corrida, el resumen del día y su aviso al celular (Raspberry)
+//!   motor redactar  lo mismo, sin mandarlo al celular
+//!   motor intercambiar  recibe cambios de la laptop y contesta con la base (lo usa la laptop)
+//!   motor claude   si Claude tiene sesión aquí (lo usa la laptop)
 //!   motor exportar-sesiones  accesos de Google para la Raspberry (solo hacia otro programa)
 //!   motor estado   resumen de la última corrida
 //!   motor reprocesar  vuelve a revisar los últimos días con las reglas actuales
@@ -73,6 +78,11 @@ fn main() -> ExitCode {
         Some("cuentas") => cuentas::cuentas(&config),
         Some("sin-regla") => cuentas::sin_regla(&config, &extra),
         Some("run") => comandos::run(&config),
+        Some("revisar-ahora") => comandos::revisar_ahora(&config),
+        Some("sincronizar") => comandos::sincronizar(&config),
+        Some("redactar") => comandos::redactar(&config),
+        Some("intercambiar") => comandos::intercambiar(&config),
+        Some("claude") => comandos::claude(&config),
         Some("resumen") => comandos::resumen(&config),
         Some("exportar-sesiones") => cuentas::exportar_sesiones(&config),
         Some("estado") => comandos::estado(&config),
