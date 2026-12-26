@@ -101,6 +101,7 @@ fn main() {
             raspberry::monitoreo,
             raspberry::fallas_raspberry,
             raspberry::visto_fallas,
+            raspberry::abrir_dashboard,
             calendario::eventos,
             calendario::calendarios,
             calendario::configurar_calendario,

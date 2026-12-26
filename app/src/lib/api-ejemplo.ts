@@ -324,6 +324,7 @@ let fallas: Falla[] = [
   { id: "raspberry-1", nombre: "Raspberry", detalle: "Se apagó y volvió a encender", desde: `${hoy()}T09:40:03`, hasta: `${hoy()}T09:46:10` },
 ];
 export const fallasRaspberry = async () => fallas;
+export async function abrirDashboard(): Promise<void> {}
 export async function vistoFallas(): Promise<void> {
   fallas = fallas.filter((f) => !f.hasta);
 }

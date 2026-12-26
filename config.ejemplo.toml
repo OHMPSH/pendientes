@@ -54,3 +54,5 @@ respaldos = 5
 # [raspberry]
 # destino = "pi@192.168.1.50"
 # clave = 'C:\Users\TuUsuario\.ssh\raspberry'
+# Opcional: su página web, si no es https:// con la misma dirección.
+# dashboard = "http://192.168.1.50:8080"

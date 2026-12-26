@@ -2,7 +2,7 @@
 
 use pendientes_core::raspberry::fallas::{self, Falla};
 use pendientes_core::raspberry::monitoreo::Monitoreo;
-use pendientes_core::{Error, raspberry};
+use pendientes_core::{Error, navegador, raspberry};
 use serde::Serialize;
 use tauri::State;
 
@@ -60,6 +60,17 @@ pub fn ponerse_al_dia(st: State<'_, Estado>) -> Result<(), String> {
         sincronizar()?;
     }
     Ok(())
+}
+
+/// Abre su dashboard web en el navegador predeterminado.
+#[tauri::command(async)]
+pub fn abrir_dashboard(st: State<'_, Estado>) -> Result<(), String> {
+    let cfg = st.config()?.0;
+    let r = cfg
+        .raspberry
+        .as_ref()
+        .ok_or("la Raspberry no está en config.toml")?;
+    navegador::abrir(&r.dashboard(), None).map_err(|e| e.to_string())
 }
 
 /// Fallas de sus servicios: las que siguen y las que no se han visto.

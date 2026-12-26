@@ -120,7 +120,7 @@
     {#key `${actual}-${vuelta}`}
       <div class="entrada">
         {#if actual === "hoy"}
-          <Hoy {ir} alCambiar={actualizar} />
+          <Hoy {ir} {conRaspberry} alCambiar={actualizar} />
         {:else if actual === "correo"}
           <Correo vista={vistas.correo} {cuentas} inicial={foco.correo ?? null} alCambiar={actualizar} />
         {:else if actual === "pendientes"}

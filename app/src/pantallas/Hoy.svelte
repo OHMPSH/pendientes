@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Boton from "../componentes/Boton.svelte";
   import Fallas from "../componentes/Fallas.svelte";
   import ResumenDia from "../componentes/ResumenDia.svelte";
   import Mosaico from "../componentes/Mosaico.svelte";
@@ -16,7 +17,7 @@
   import { cuandoVence, cuantos, diaLocal, dinero, horaDe, larga, saludo, separarRemitente } from "../lib/texto";
   import type { Correo, Deseo, EstadoApp, Falla, Habito, Pendiente, Resumen, Vacante } from "../lib/tipos";
 
-  let { ir, alCambiar }: { ir: Ir; alCambiar: () => void } = $props();
+  let { ir, conRaspberry, alCambiar }: { ir: Ir; conRaspberry: boolean; alCambiar: () => void } = $props();
 
   const hoy = diaLocal();
   let vencidos: Pendiente[] = $state([]);
@@ -159,8 +160,14 @@
 
 <div class="pagina">
   <header class="saludo">
-    <p class="fecha">{larga(new Date())}</p>
-    <h1>{saludo()}{resumen ? `, ${resumen.nombre}` : ""}</h1>
+    <div>
+      <p class="fecha">{larga(new Date())}</p>
+      <h1>{saludo()}{resumen ? `, ${resumen.nombre}` : ""}</h1>
+    </div>
+    {#if conRaspberry}
+      <!-- El error ya se muestra en la franja de aviso. -->
+      <Boton icono="abrir" titulo="Se abre en el navegador" onclick={() => api.abrirDashboard().catch(() => {})}>Dashboard de la Raspberry</Boton>
+    {/if}
   </header>
 
   {#if estado && !estado.listo}
@@ -362,6 +369,11 @@
     padding: var(--esp-4) var(--esp-6) var(--esp-7);
   }
   .saludo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--esp-3);
     margin-bottom: var(--esp-6);
   }
   .fecha {

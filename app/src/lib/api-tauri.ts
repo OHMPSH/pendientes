@@ -83,6 +83,7 @@ export const conectarClaude = () => invoke<void>("conectar_claude");
 export const desconectarClaude = () => invoke<void>("desconectar_claude");
 export const monitoreo = () => invoke<Monitoreo | null>("monitoreo");
 export const fallasRaspberry = () => invoke<Falla[]>("fallas_raspberry");
+export const abrirDashboard = () => invoke<void>("abrir_dashboard");
 export const vistoFallas = () => invoke<void>("visto_fallas");
 export const estadoRaspberry = () => invoke<EstadoRaspberry>("estado_raspberry");
 export const guardarAutomatico = (activo: boolean) => invoke<void>("guardar_automatico", { activo });

@@ -49,9 +49,21 @@ pub struct Raspberry {
     pub clave: Option<PathBuf>,
     /// config.toml de la Raspberry, si no es el de siempre (pruebas).
     pub config: Option<String>,
+    /// Dirección de su dashboard web, si no es https:// y la misma de `destino`.
+    pub dashboard: Option<String>,
 }
 
 impl Raspberry {
+    pub fn dashboard(&self) -> String {
+        match &self.dashboard {
+            Some(d) if d.starts_with("http://") || d.starts_with("https://") => d.clone(),
+            _ => {
+                let equipo = self.destino.rsplit('@').next().unwrap_or_default();
+                format!("https://{equipo}")
+            }
+        }
+    }
+
     /// Corre una orden en la Raspberry y devuelve lo que escribió.
     fn ssh(&self, orden: &str, entrada: Vec<u8>) -> Resultado<Vec<u8>> {
         let mut c = Command::new("ssh");

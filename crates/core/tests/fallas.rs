@@ -65,3 +65,18 @@ fn un_archivo_mal_escrito_o_de_otra_version_no_borra_nada() {
     assert!(f::copiar(&db, r#"{"version":2,"fallas":[]}"#, T).is_err());
     assert_eq!(f::todas(&db).unwrap().len(), 1);
 }
+
+#[test]
+fn direccion_del_dashboard() {
+    let leer = |t: &str| {
+        toml::from_str::<pendientes_core::raspberry::Raspberry>(t)
+            .unwrap()
+            .dashboard()
+    };
+    let base = "destino = \"pi@192.168.1.50\"\n";
+    assert_eq!(leer(base), "https://192.168.1.50");
+    let con = |d: &str| leer(&format!("{base}dashboard = \"{d}\""));
+    assert_eq!(con("https://pi.local"), "https://pi.local");
+    // Solo páginas web: lo demás no se abre.
+    assert_eq!(con("C:/algo.exe"), "https://192.168.1.50");
+}

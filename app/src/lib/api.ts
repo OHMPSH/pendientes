@@ -82,6 +82,7 @@ export const vistoSinJuntar = de("vistoSinJuntar");
 export const ponerseAlDia = de("ponerseAlDia");
 export const monitoreo = de("monitoreo");
 export const fallasRaspberry = de("fallasRaspberry");
+export const abrirDashboard = de("abrirDashboard");
 export const vistoFallas = de("vistoFallas");
 export const eventos = de("eventos");
 export const abrirCorreo = de("abrirCorreo");
