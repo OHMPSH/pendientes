@@ -34,7 +34,7 @@ impl Raspberry {
     /// detiene. Los relojes no se tocan.
     pub fn estrenar(&self, ruta_config: &Path, cfg: &Config) -> Resultado<()> {
         let leer = |r: &Path| std::fs::read_to_string(r).map_err(|e| Error::archivo(r, e));
-        let config = config_para_la_raspberry(&leer(ruta_config)?)?;
+        let mut config = config_para_la_raspberry(&leer(ruta_config)?)?;
         let reglas = leer(&cfg.ruta_reglas())?;
         let db = Db::abrir(&cfg.ruta_base_datos())?;
         // Con esta marca la laptop sabe que habla con su base y no con otra vacía.
@@ -52,6 +52,10 @@ impl Raspberry {
             ),
         };
         let base = format!("{dir_datos}/pendientes.db");
+        if self.config.is_some() {
+            // Las pruebas no usan la carpeta de siempre.
+            config.push_str(&format!("\n[rutas]\nbase_datos = '{base}'\n"));
+        }
         self.ssh(
             &format!("umask 077; mkdir -p \"{dir_config}\" \"{dir_datos}\"; test ! -e \"{base}\""),
             Vec::new(),

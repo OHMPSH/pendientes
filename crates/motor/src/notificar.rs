@@ -4,6 +4,7 @@
 pub struct Aviso {
     pub titulo: String,
     pub cuerpo: String,
+    #[cfg_attr(not(windows), allow(dead_code))]
     pub enlace: String,
 }
 

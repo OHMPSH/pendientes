@@ -49,3 +49,8 @@ respaldos = 5
 # [resumen]
 # modelo = "haiku"
 # programa = 'C:\ruta\claude.exe'
+
+# Solo en la laptop, si el motor principal está en una Raspberry (se conecta por SSH).
+# [raspberry]
+# destino = "pi@192.168.1.50"
+# clave = 'C:\Users\TuUsuario\.ssh\raspberry'

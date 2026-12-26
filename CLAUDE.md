@@ -15,7 +15,7 @@ Centro personal de seguimiento de postulaciones. Motor en Rust; app Tauri en la 
 - Nunca guardar contraseñas ni tokens en el repo: usar `keyring` (Credential Manager de Windows).
   `config.toml`, `*.db` y `*.xlsx` están en .gitignore.
 - Pruebas para reglas, base de datos y Excel (`cargo test`).
-- Por ahora solo Windows (x86_64-pc-windows-msvc). La Raspberry (aarch64) es una fase futura:
+- App solo para Windows (x86_64-pc-windows-msvc); el motor también corre en la Raspberry (aarch64):
   no introducir código que dependa solo de Windows fuera de `#[cfg(windows)]`.
 
 ## Excel del usuario (crítico)
@@ -57,6 +57,12 @@ Centro personal de seguimiento de postulaciones. Motor en Rust; app Tauri en la 
 
 - Presupuesto: montos en centavos (`db/presupuesto.rs`, `db/cobros.rs`). `motor run` pasa al historial
   los cobros que ya ocurrieron y avisa antes de cada uno; al celular (ntfy) nunca se mandan montos.
+
+- Raspberry (`crates/core/src/raspberry/`): con `[raspberry]` en config.toml la base principal está allá y la laptop
+  tiene una copia. En la app todo cambio del usuario va con `Estado::cambiar` (puede correr más de una vez); `con` es
+  para leer. Sin conexión la laptop trabaja sola y anota solo lo del usuario en `cambios_laptop`, que se junta al volver.
+  Una tabla nueva necesita su identidad en `db/juntar.rs`. Laptop y Raspberry deben tener la misma versión.
+- `motor revisar-ahora|sincronizar|estrenar-raspberry` (laptop) · `resumen|redactar|intercambiar|claude` (Raspberry).
 
 ## Documentos
 - Diseño: `docs/superpowers/specs/` · Planes: `docs/superpowers/plans/`.

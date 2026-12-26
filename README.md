@@ -57,7 +57,7 @@ powershell -ExecutionPolicy Bypass -File despliegue\windows\instalar-tarea.ps1 -
 - No tiene firma digital: Windows puede avisar que el editor es desconocido.
 - Antes de desinstalar, quita la revisión de cada hora con `instalar-tarea.ps1 -Quitar`.
 
-## Raspberry (en preparación)
+## Raspberry
 
 El motor también corre en Linux ARM (`despliegue/raspberry/`): systemd lo llama cada hora y, a las
 7:00, `motor resumen` hace el resumen del día y manda un aviso al celular, siempre sin montos.
@@ -65,6 +65,20 @@ El motor también corre en Linux ARM (`despliegue/raspberry/`): systemd lo llama
 - `[excel] remoto = true` en config.toml: el Excel se queda en la laptop y los cierres esperan.
 - Los accesos de Google se leen de `/etc/pendientes/google.cred`, cifrado con `systemd-creds`. Se
   conectan en la laptop; `motor exportar-sesiones` los entrega solo a otro programa, nunca a la pantalla.
+- La laptop se conecta por SSH (`[raspberry]` en su config.toml) y guarda una copia de la base. Cada cambio se
+  aplica allá primero. Con la app abierta se actualiza cada 5 minutos.
+- Si no la encuentra, la laptop trabaja sola con su propio motor. Al volver la conexión, la Raspberry se
+  pone al día con el correo y recibe lo que hiciste. Se apaga en Ajustes.
+- Los avisos llevan un identificador: antes de mandar uno se revisa si ya salió en el canal de ntfy.
+
+Pasar los datos (una vez), con el motor instalado en la Raspberry y la sección `[raspberry]` escrita:
+
+1. `motor estrenar-raspberry` copia la base, las reglas y los accesos. No pisa una base que ya exista.
+2. En la Raspberry: `sudo systemctl enable --now pendientes-run.timer pendientes-resumen.timer`.
+
+Para volver atrás: `motor sincronizar`, quitar `[raspberry]` de config.toml y correr `quitar.sh` allá. La base
+que había antes queda en `pendientes-antes-raspberry.db`.
+
 - `instalar.sh` copia el motor y las unidades sin activarlas; `quitar.sh` lo deshace sin borrar datos.
 
 ## Varias cuentas

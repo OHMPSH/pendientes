@@ -4,6 +4,7 @@ mod comun;
 
 use std::path::PathBuf;
 
+#[cfg(windows)]
 use pendientes_core::Error;
 use pendientes_core::excel::{CambioCelda, escribir_celdas, leer_hoja};
 
