@@ -98,6 +98,7 @@ fn main() {
             raspberry::guardar_automatico,
             raspberry::visto_sin_juntar,
             raspberry::ponerse_al_dia,
+            raspberry::monitoreo,
             calendario::eventos,
             calendario::calendarios,
             calendario::configurar_calendario,

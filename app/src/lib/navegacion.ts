@@ -1,7 +1,7 @@
 // Módulos del centro personal y sus vistas (sin router: el riel cambia el estado).
 import type { NombreIcono } from "./iconos";
 
-export type Modulo = "hoy" | "correo" | "pendientes" | "postulaciones" | "deseos" | "rutina" | "presupuesto" | "calendario" | "ajustes";
+export type Modulo = "hoy" | "correo" | "pendientes" | "postulaciones" | "deseos" | "rutina" | "presupuesto" | "calendario" | "raspberry" | "ajustes";
 
 /** Lo que se pulsó en otra pantalla, para abrir justo eso. */
 export interface Foco {
@@ -127,6 +127,8 @@ export const MODULOS: DefModulo[] = [
       { id: "postulaciones", nombre: "Postulaciones", color: COLOR_CALENDARIO.postulaciones, grupo: "Calendarios" },
     ],
   },
+  // Solo se ve si hay una en config.toml.
+  { id: "raspberry", nombre: "Raspberry", icono: "raspberry", vistas: [] },
   { id: "ajustes", nombre: "Ajustes", icono: "ajustes", vistas: [] },
 ];
 

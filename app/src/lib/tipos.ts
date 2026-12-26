@@ -155,6 +155,30 @@ export interface EstadoRaspberry {
   sinJuntar: string[];
 }
 
+/** Una muestra de la Raspberry, cada 5 minutos. */
+export interface Muestra {
+  hora: string;
+  temperatura: number;
+  procesador: number | null;
+  /** MB */
+  memoria: number;
+  ventilador: number | null;
+  encendidaHoras: number;
+  /** MB */
+  discoLibre: number;
+  avisos: string;
+  teleAbierta: boolean;
+  fallas: number;
+}
+
+/** Lo que la Raspberry registra de sí misma y su último reporte. */
+export interface Monitoreo {
+  ahora: string;
+  muestras: Muestra[];
+  eventos: { hora: string; texto: string }[];
+  reporte: string | null;
+}
+
 export interface ResultadoAsignar {
   estado: Estado | null;
   escritoEnExcel: boolean;

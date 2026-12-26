@@ -64,6 +64,8 @@ Centro personal de seguimiento de postulaciones. Motor en Rust; app Tauri en la 
   tiene una copia. En la app todo cambio del usuario va con `Estado::cambiar` (puede correr más de una vez); `con` es
   para leer. Sin conexión la laptop trabaja sola y anota solo lo del usuario en `cambios_laptop`, que se junta al volver.
   Una tabla nueva necesita su identidad en `db/juntar.rs`. Laptop y Raspberry deben tener la misma versión.
+- Sección «Raspberry» de la app (`raspberry/monitoreo.rs`): lee por SSH lo que ella anota en `~/monitoreo` (muestras cada 5 min,
+  eventos y el reporte de las 8:50). Solo lectura; esos archivos los escribe otro programa, fuera de este repo.
 - `motor revisar-ahora|sincronizar|estrenar-raspberry` (laptop) · `redactar|intercambiar|claude` (Raspberry).
 
 ## Documentos

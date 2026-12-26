@@ -40,6 +40,7 @@ export const ICONOS = {
   hoy: "M5 6h14v13H5zM5 10h14M9 4v4M15 4v4M10 14.5l1.5 1.5 3-3",
   todos: "M4 6h16M4 12h16M4 18h16",
   puntos: "M5.5 12h.01M12 12h.01M18.5 12h.01",
+  raspberry: "M7 7h10v10H7zM10.5 10.5h3v3h-3zM9.5 7V4M14.5 7V4M9.5 20v-3M14.5 20v-3M7 9.5H4M7 14.5H4M20 9.5h-3M20 14.5h-3",
   abrir: "M8 16 16 8M9.5 8H16v6.5",
 } as const;
 

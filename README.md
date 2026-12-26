@@ -48,7 +48,7 @@ powershell -ExecutionPolicy Bypass -File despliegue\windows\instalar-tarea.ps1
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File despliegue\windows\crear-instalador.ps1   # app + motor
-.\target\release\bundle\nsis\Pendientes_0.7.2_x64-setup.exe
+.\target\release\bundle\nsis\Pendientes_0.8.0_x64-setup.exe
 # Después de instalar, la revisión de cada media hora debe usar el motor instalado:
 powershell -ExecutionPolicy Bypass -File despliegue\windows\instalar-tarea.ps1 -Motor "$env:LOCALAPPDATA\Programs\Pendientes\motor.exe"
 ```
@@ -67,6 +67,7 @@ El motor también corre en Linux ARM (`despliegue/raspberry/`): systemd lo llama
   conectan en la laptop; `motor exportar-sesiones` los entrega solo a otro programa, nunca a la pantalla.
 - La laptop se conecta por SSH (`[raspberry]` en su config.toml) y guarda una copia de la base. Cada cambio se
   aplica allá primero. Con la app abierta se actualiza cada 5 minutos.
+- La sección «Raspberry» muestra su temperatura, uso y el reporte de la noche, si ella los registra en `~/monitoreo`.
 - Si no la encuentra, la laptop trabaja sola con su propio motor. Al volver la conexión, la Raspberry se
   pone al día con el correo y recibe lo que hiciste. Se apaga en Ajustes.
 - Los avisos llevan un identificador: antes de mandar uno se revisa si ya salió en el canal de ntfy.

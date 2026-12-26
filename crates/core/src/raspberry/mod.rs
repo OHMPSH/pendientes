@@ -3,6 +3,7 @@
 //! vuelve la base completa (pesa menos de 1 MB). Sin conexión, la laptop trabaja sola: `sola.rs`.
 
 pub mod estreno;
+pub mod monitoreo;
 pub mod sola;
 
 use std::io::{Read, Write};

@@ -21,6 +21,7 @@ import type {
   EstadoApp,
   EstadoClaude,
   EstadoRaspberry,
+  Monitoreo,
   Pendiente,
   PendienteNuevo,
   Resumen,
@@ -316,6 +317,32 @@ export async function vistoSinJuntar(): Promise<void> {
 }
 export async function ponerseAlDia(): Promise<void> {
   await new Promise((r) => setTimeout(r, 400));
+}
+/** Una noche inventada, con un hueco de una hora. */
+export async function monitoreo(): Promise<Monitoreo | null> {
+  const local = (t: number) => new Date(t - new Date(t).getTimezoneOffset() * 60_000).toISOString().slice(0, 19);
+  const fin = Date.now();
+  const muestras = Array.from({ length: 120 }, (_, i) => ({ i, t: fin - (119 - i) * 300_000 }))
+    .filter(({ i }) => i < 60 || i > 72)
+    .map(({ i, t }) => ({
+      hora: local(t),
+      temperatura: 54 + 6 * Math.sin(i / 17) + (i % 5) * 0.3,
+      procesador: i ? 1 + (i % 13 === 0 ? 34 : (i % 4) * 0.6) : null,
+      memoria: 640 + (i % 9) * 12,
+      ventilador: 3240 + (i % 7) * 8,
+      encendidaHoras: 4 + i / 12,
+      discoLibre: 40_700 - i,
+      avisos: "0x0",
+      teleAbierta: false,
+      fallas: 0,
+    }));
+  const [a, m, d] = local(fin).slice(0, 10).split("-");
+  return {
+    ahora: local(fin),
+    muestras,
+    eventos: [{ hora: local(fin - 900_000), texto: "Pendientes: Resumen de la mañana listo." }],
+    reporte: `# Reporte de la Raspberry, ${d}/${m}/${a} 08:50\n\nPeriodo: 25/12 23:09 a 26/12 08:50, 107 muestras.\n\n## Problemas\n- Sin muestras de 03:55 a 05:00\n\n## Uso sin instalaciones\n- Muestras: 107\n- Temperatura: promedio 55.2 °C, mínimo 48.1 °C, máximo 60.6 °C a las 01:10\n\n## Sistema\n- Encendida sin interrupción: 14.7 h\n\n## Eventos\n- 26/12 07:00:12 Pendientes: Resumen de la mañana listo.\n`,
+  };
 }
 export async function estadoClaude(): Promise<EstadoClaude> {
   return claude;

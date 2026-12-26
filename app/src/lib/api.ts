@@ -80,6 +80,7 @@ export const estadoRaspberry = de("estadoRaspberry");
 export const guardarAutomatico = de("guardarAutomatico");
 export const vistoSinJuntar = de("vistoSinJuntar");
 export const ponerseAlDia = de("ponerseAlDia");
+export const monitoreo = de("monitoreo");
 export const eventos = de("eventos");
 export const abrirCorreo = de("abrirCorreo");
 export const abrirEvento = de("abrirEvento");

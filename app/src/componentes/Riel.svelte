@@ -5,10 +5,11 @@
   let {
     actual,
     contadores,
+    conRaspberry,
     ir,
-  }: { actual: Modulo; contadores: Record<string, number>; ir: (m: Modulo) => void } = $props();
+  }: { actual: Modulo; contadores: Record<string, number>; conRaspberry: boolean; ir: (m: Modulo) => void } = $props();
 
-  const arriba = MODULOS.filter((m) => m.id !== "ajustes");
+  const arriba = $derived(MODULOS.filter((m) => m.id !== "ajustes" && (m.id !== "raspberry" || conRaspberry)));
   // Solo el más urgente va en cobre; los demás contadores quedan en gris.
   const urgente = $derived((["pendientes", "correo", "postulaciones"] as Modulo[]).find((m) => contadores[m]));
   const ajustes = MODULOS.find((m) => m.id === "ajustes")!;

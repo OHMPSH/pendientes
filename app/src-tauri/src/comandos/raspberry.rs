@@ -1,6 +1,7 @@
 //! Conexión con la Raspberry: estado, modo automático y ponerse al día.
 
-use pendientes_core::raspberry;
+use pendientes_core::raspberry::monitoreo::Monitoreo;
+use pendientes_core::{Error, raspberry};
 use serde::Serialize;
 use tauri::State;
 
@@ -58,4 +59,18 @@ pub fn ponerse_al_dia(st: State<'_, Estado>) -> Result<(), String> {
         sincronizar()?;
     }
     Ok(())
+}
+
+/// Cómo está la Raspberry y su reporte de la noche. `None` si no contesta. La base no se toca ni
+/// se detiene mientras llega la respuesta.
+#[tauri::command(async)]
+pub fn monitoreo(st: State<'_, Estado>) -> Result<Option<Monitoreo>, String> {
+    let Some(r) = st.config()?.0.raspberry.clone() else {
+        return Ok(None);
+    };
+    match r.monitoreo() {
+        Ok(m) => Ok(Some(m)),
+        Err(Error::SinRaspberry) => Ok(None),
+        Err(e) => Err(e.to_string()),
+    }
 }

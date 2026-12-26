@@ -11,6 +11,7 @@
   import Rutina from "./pantallas/Rutina.svelte";
   import Presupuesto from "./pantallas/Presupuesto.svelte";
   import Calendario from "./pantallas/Calendario.svelte";
+  import Raspberry from "./pantallas/Raspberry.svelte";
   import Ajustes from "./pantallas/Ajustes.svelte";
   import Aviso from "./componentes/Aviso.svelte";
   import Confirmar from "./componentes/Confirmar.svelte";
@@ -61,11 +62,13 @@
   });
 
   // Con la Raspberry, la copia de la laptop se actualiza al abrir la ventana y cada 5 minutos.
+  let conRaspberry = $state(false);
   let sola = $state(false);
   let alDia = false;
   async function ponerseAlDia() {
     try {
-      if (!(await api.estadoRaspberry()).configurada) return;
+      conRaspberry = (await api.estadoRaspberry()).configurada;
+      if (!conRaspberry) return;
       await api.ponerseAlDia();
       ({ sola } = await api.estadoRaspberry());
       await actualizar();
@@ -105,7 +108,7 @@
 </script>
 
 <div class="marco">
-  <Riel {actual} {contadores} ir={(m) => ir(m)} />
+  <Riel {actual} {contadores} {conRaspberry} ir={(m) => ir(m)} />
   {#if listaVistas.length}
     <BarraModulo {def} vistas={listaVistas} actual={vistas[actual]} contadores={deVistas} elegir={(v) => (vistas[actual] = v)} />
   {/if}
@@ -132,6 +135,8 @@
           <Presupuesto vista={vistas.presupuesto} ir={(v) => (vistas.presupuesto = v)} />
         {:else if actual === "calendario"}
           <Calendario vista={vistas.calendario} {ir} dia={foco.dia} />
+        {:else if actual === "raspberry"}
+          <Raspberry />
         {:else}
           <Ajustes alCambiar={actualizar} />
         {/if}
