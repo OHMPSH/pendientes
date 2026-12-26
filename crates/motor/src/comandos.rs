@@ -11,7 +11,7 @@ use pendientes_core::correo::google::ClienteGoogle;
 use pendientes_core::corrida::CuentaFuente;
 use pendientes_core::db::{Aviso, Db};
 use pendientes_core::modelo::NivelAviso;
-use pendientes_core::raspberry::{self, Raspberry};
+use pendientes_core::raspberry::{self, Raspberry, fallas};
 use pendientes_core::reglas::MotorReglas;
 use pendientes_core::resumen_dia::{self, ResumenDia};
 use pendientes_core::{
@@ -80,6 +80,7 @@ pub fn revisar_ahora(config: &Path) -> Resultado<()> {
 /// Revisa el correo y, si ya es una de las horas elegidas, hace el resumen y lo avisa.
 fn corrida_y_resumen(config: &Path, cfg: &Config) -> Resultado<()> {
     let corrida = corrida_completa(config, true);
+    copiar_fallas(&Db::abrir(&cfg.ruta_base_datos())?);
     resumen_si_toca(cfg)?;
     resumen_en_pantalla(cfg, true)?;
     corrida
@@ -315,7 +316,55 @@ pub fn estrenar_raspberry(config: &Path) -> Resultado<()> {
 pub fn intercambiar(config: &Path) -> Resultado<()> {
     let cfg = Config::cargar(config)?;
     let mut db = Db::abrir(&cfg.ruta_base_datos())?;
+    copiar_fallas(&db);
     raspberry::atender(&mut db, std::io::stdin().lock(), std::io::stdout().lock())
+}
+
+/// En la Raspberry, pasa a la base las fallas que anotó su monitoreo. Un error no detiene lo demás.
+fn copiar_fallas(db: &Db) {
+    let Some(ruta) = fallas::archivo() else {
+        return;
+    };
+    let r = std::fs::read_to_string(&ruta)
+        .map_err(|e| Error::archivo(&ruta, e))
+        .and_then(|t| fallas::copiar(db, &t, tiempo::ahora()));
+    if let Err(e) = r {
+        registro::error(&e.to_string());
+    }
+}
+
+/// `motor aviso-falla <id>`: termina bien solo si la falla quedó guardada y salió al celular; si
+/// no, el monitoreo la manda por su cuenta. Repetirlo no manda otra. Responde en unos 15 segundos
+/// a lo más: puede ser el aviso de que se va a apagar por calor.
+pub fn aviso_falla(config: &Path, extra: &[String]) -> Resultado<()> {
+    let [id] = extra else {
+        return Err(Error::Raspberry("falta el id de la falla".into()));
+    };
+    let cfg = Config::cargar(config)?;
+    let ruta = fallas::archivo()
+        .ok_or_else(|| Error::Raspberry("no hay ~/monitoreo/fallas.json".into()))?;
+    let texto = std::fs::read_to_string(&ruta).map_err(|e| Error::archivo(&ruta, e))?;
+    let db = Db::abrir(&cfg.ruta_base_datos())?;
+    fallas::copiar(&db, &texto, tiempo::ahora())?;
+    let falla = fallas::todas(&db)?
+        .into_iter()
+        .find(|f| f.id == *id)
+        .ok_or_else(|| Error::Raspberry(format!("no hay una falla con el id {id}")))?;
+    if falla.avisada {
+        return Ok(());
+    }
+    let tema = cfg
+        .avisos
+        .ntfy_tema
+        .as_ref()
+        .ok_or_else(|| Error::Aviso("no hay tema de ntfy en config.toml".into()))?;
+    let clave = ntfy::id_de(&["falla", id]);
+    ntfy::publicar_en(
+        &cfg.avisos.ntfy_servidor,
+        &ntfy::mensaje_falla(tema, &clave, &falla.titulo(), &falla.cuerpo()),
+        std::time::Duration::from_secs(10),
+    )?;
+    fallas::marcar_avisada(&db, id)
 }
 
 /// Vuelve a revisar los últimos días con las reglas actuales: respalda la base,

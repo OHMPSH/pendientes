@@ -9,6 +9,7 @@ use crate::error::Resultado;
 /// Un día de muestras.
 const MUESTRAS: usize = 288;
 const EVENTOS: usize = 150;
+const CORTE_FALLAS: &str = "=== fallas";
 const CORTE_EVENTOS: &str = "=== eventos";
 const CORTE_REPORTE: &str = "=== reporte";
 
@@ -43,6 +44,8 @@ pub struct Monitoreo {
     /// De la más vieja a la más nueva; vacío si no ha registrado nada.
     pub muestras: Vec<Muestra>,
     pub eventos: Vec<Evento>,
+    /// Última vez que revisó sus servicios.
+    pub revisado: Option<String>,
     /// El último reporte escrito, en Markdown.
     pub reporte: Option<String>,
 }
@@ -86,6 +89,9 @@ pub fn interpretar(texto: &str) -> Monitoreo {
     let (datos, eventos) = resto
         .split_once(&format!("{CORTE_EVENTOS}\n"))
         .unwrap_or((resto, ""));
+    let (datos, fallas) = datos
+        .split_once(&format!("{CORTE_FALLAS}\n"))
+        .unwrap_or((datos, ""));
     let mut lineas = datos.lines();
     let ahora = con_t(lineas.next().unwrap_or_default());
     let columnas: Vec<&str> = lineas.next().unwrap_or_default().split(',').collect();
@@ -100,6 +106,9 @@ pub fn interpretar(texto: &str) -> Monitoreo {
                 texto: texto.to_string(),
             })
             .collect(),
+        revisado: serde_json::from_str::<serde_json::Value>(fallas)
+            .ok()
+            .and_then(|v| v["revisado"].as_str().map(con_t)),
         reporte: Some(reporte.trim().to_string()).filter(|r| !r.is_empty()),
     }
 }
@@ -108,7 +117,8 @@ impl Raspberry {
     pub fn monitoreo(&self) -> Resultado<Monitoreo> {
         let orden = format!(
             "date '+%Y-%m-%d %H:%M:%S'; cd ~/monitoreo 2>/dev/null && {{ head -n 1 muestras.csv; \
-             tail -n +2 muestras.csv | tail -n {MUESTRAS}; echo '{CORTE_EVENTOS}'; \
+             tail -n +2 muestras.csv | tail -n {MUESTRAS}; \
+             echo '{CORTE_FALLAS}'; cat fallas.json; echo; echo '{CORTE_EVENTOS}'; \
              tail -n {EVENTOS} eventos.log; echo '{CORTE_REPORTE}'; cat reporte.md; }} 2>/dev/null; true"
         );
         let salida = self.ssh(&orden, Vec::new())?;
@@ -129,6 +139,7 @@ mod pruebas {
              2026-12-26 08:40:04,4.75,55.1,,0.00,650,0,3237,0x0,40700,si,apagada,0,0\n\
              2026-12-26 08:45:04,4.83,56.2,1.5,0.00,660,0,,0x4,40700,no,apagada,0,2\n\
              2026-12-26 08:50:0\n\
+             === fallas\n{{\"version\":1,\"revisado\":\"2026-12-26T08:45:04\",\"fallas\":[]}}\n\n\
              === eventos\n2026-12-26 08:30:01  Pendientes: Resumen listo.\nmal\n\
              === reporte\n# Reporte\n\n## Problemas\n- Ninguno\n"
         );
@@ -144,6 +155,7 @@ mod pruebas {
             (m.muestras[1].fallas, m.muestras[1].avisos.as_str()),
             (2, "0x4")
         );
+        assert_eq!(m.revisado.as_deref(), Some("2026-12-26T08:45:04"));
         assert_eq!(m.eventos.len(), 1);
         assert_eq!(m.eventos[0].texto, "Pendientes: Resumen listo.");
         assert!(m.reporte.unwrap().ends_with("- Ninguno"));

@@ -2,23 +2,32 @@
   import Boton from "../componentes/Boton.svelte";
   import Cargando from "../componentes/Cargando.svelte";
   import Encabezado from "../componentes/Encabezado.svelte";
+  import Fallas from "../componentes/Fallas.svelte";
   import GraficaLinea from "../componentes/GraficaLinea.svelte";
   import * as api from "../lib/api";
   import { Carga } from "../lib/carga.svelte";
   import { alertas, atraso, esDeHoy, secciones } from "../lib/monitoreo";
   import { corta, horaDe } from "../lib/texto";
-  import type { Monitoreo } from "../lib/tipos";
+  import type { Falla, Monitoreo } from "../lib/tipos";
 
+  let { alCambiar }: { alCambiar: () => void } = $props();
+
+  let fallas = $state<Falla[]>([]);
   let m = $state<Monitoreo | null>(null);
   let leyendo = $state(false);
   const carga = new Carga(async () => {
     leyendo = true;
     try {
+      fallas = await api.fallasRaspberry();
       m = await api.monitoreo();
     } finally {
       leyendo = false;
     }
   });
+  async function vistas() {
+    fallas = await api.fallasRaspberry();
+    alCambiar();
+  }
   // Ella anota cada 5 minutos.
   $effect(() => {
     const cada = setInterval(carga.leer, 5 * 60_000);
@@ -43,6 +52,8 @@
       <Boton icono="recargar" deshabilitado={leyendo} onclick={carga.leer}>{leyendo ? "Leyendo…" : "Actualizar"}</Boton>
     {/snippet}
   </Encabezado>
+
+  <Fallas {fallas} alVer={vistas} />
 
   <Cargando {carga} filas={3} alto={120}>
     {#if !m}
@@ -69,6 +80,10 @@
         <div class="tarjeta"><dt>Disco libre</dt><dd>{num(u.discoLibre / 1024, 1)}<small>GB</small></dd></div>
         <div class="tarjeta"><dt>Encendida</dt><dd>{encendida(u.encendidaHoras)}</dd></div>
       </dl>
+
+      {#if m.revisado}
+        <p class="ayuda servicios">Servicios revisados a las {horaDe(m.revisado)}{fallas.some((f) => !f.hasta) ? "" : ", todos activos"}</p>
+      {/if}
 
       <section>
         <h2>{r && hoy ? "Reporte de la noche" : r ? "Último reporte" : "Reporte de la noche"}</h2>
@@ -159,6 +174,9 @@
   }
   .ayuda {
     font-size: var(--t-s);
+  }
+  .servicios {
+    margin: 0 0 var(--esp-5) var(--esp-1);
   }
   .alertas {
     padding: var(--esp-3) var(--esp-4) var(--esp-3) var(--esp-6);

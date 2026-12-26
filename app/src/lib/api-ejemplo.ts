@@ -21,6 +21,7 @@ import type {
   EstadoApp,
   EstadoClaude,
   EstadoRaspberry,
+  Falla,
   Monitoreo,
   Pendiente,
   PendienteNuevo,
@@ -318,6 +319,14 @@ export async function vistoSinJuntar(): Promise<void> {
 export async function ponerseAlDia(): Promise<void> {
   await new Promise((r) => setTimeout(r, 400));
 }
+let fallas: Falla[] = [
+  { id: "tele-1", nombre: "Tele", detalle: "El vigilante de Tele no está activo", desde: `${hoy()}T11:30:04`, hasta: null },
+  { id: "raspberry-1", nombre: "Raspberry", detalle: "Se apagó y volvió a encender", desde: `${hoy()}T09:40:03`, hasta: `${hoy()}T09:46:10` },
+];
+export const fallasRaspberry = async () => fallas;
+export async function vistoFallas(): Promise<void> {
+  fallas = fallas.filter((f) => !f.hasta);
+}
 /** Una noche inventada, con un hueco de una hora. */
 export async function monitoreo(): Promise<Monitoreo | null> {
   const local = (t: number) => new Date(t - new Date(t).getTimezoneOffset() * 60_000).toISOString().slice(0, 19);
@@ -341,6 +350,7 @@ export async function monitoreo(): Promise<Monitoreo | null> {
     ahora: local(fin),
     muestras,
     eventos: [{ hora: local(fin - 900_000), texto: "Pendientes: Resumen de la mañana listo." }],
+    revisado: local(fin),
     reporte: `# Reporte de la Raspberry, ${d}/${m}/${a} 08:50\n\nPeriodo: 25/12 23:09 a 26/12 08:50, 107 muestras.\n\n## Problemas\n- Sin muestras de 03:55 a 05:00\n\n## Uso sin instalaciones\n- Muestras: 107\n- Temperatura: promedio 55.2 °C, mínimo 48.1 °C, máximo 60.6 °C a las 01:10\n\n## Sistema\n- Encendida sin interrupción: 14.7 h\n\n## Eventos\n- 26/12 07:00:12 Pendientes: Resumen de la mañana listo.\n`,
   };
 }
@@ -376,6 +386,7 @@ export async function contadores(): Promise<Record<string, number>> {
     correo: per.correos.filter((c) => c.importante && !c.atendido).length,
     pendientes: ej.pendientes.filter((p) => !p.hecho && p.limite !== null && p.limite <= h).length,
     postulaciones: ej.revisiones.length,
+    raspberry: fallas.length,
   };
 }
 

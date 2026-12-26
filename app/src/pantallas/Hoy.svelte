@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Fallas from "../componentes/Fallas.svelte";
   import ResumenDia from "../componentes/ResumenDia.svelte";
   import Mosaico from "../componentes/Mosaico.svelte";
   import Marca from "../componentes/Marca.svelte";
@@ -13,7 +14,7 @@
   import { delDia, horario } from "../lib/calendario";
   import { racha, tocaEn } from "../lib/rutina";
   import { cuandoVence, cuantos, diaLocal, dinero, horaDe, larga, saludo, separarRemitente } from "../lib/texto";
-  import type { Correo, Deseo, EstadoApp, Habito, Pendiente, Resumen, Vacante } from "../lib/tipos";
+  import type { Correo, Deseo, EstadoApp, Falla, Habito, Pendiente, Resumen, Vacante } from "../lib/tipos";
 
   let { ir, alCambiar }: { ir: Ir; alCambiar: () => void } = $props();
 
@@ -63,6 +64,12 @@
     proximos = conFecha.filter((x) => x.limite! > hoy).slice(0, 5);
   });
   const cEventos = cargar(agenda, (e) => (eventos = delDia(e, hoy).filter((x) => x.calendario !== "pendientes")));
+  let fallas: Falla[] = $state([]);
+  const cFallas = cargar(api.fallasRaspberry, (f) => (fallas = f));
+  function vistas() {
+    cFallas.leer();
+    alCambiar();
+  }
   const cHabitos = cargar(api.habitos, (h) => (habitos = h.filter((x) => tocaEn(x, new Date()))));
   const cCorreos = cargar(api.correos, (c) => {
     correos = c.filter((x) => x.importante && !x.atendido && x.categoria !== "postulacion").slice(0, 4);
@@ -163,6 +170,7 @@
       <p class="detalle-error">{estado.error}</p>
     </section>
   {:else}
+  <Fallas {fallas} ver={() => ir("raspberry")} alVer={vistas} />
   <ResumenDia {ir} />
   <div class="rejilla" class:con-trabajo={conTrabajo}>
     <Mosaico def={modulo("pendientes")} titulo="Pendientes" abrir={() => ir("pendientes", "hoy")} clase="pend">

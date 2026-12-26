@@ -14,6 +14,7 @@ import type {
   EstadoApp,
   EstadoClaude,
   EstadoRaspberry,
+  Falla,
   Monitoreo,
   Evento,
   Habito,
@@ -81,6 +82,8 @@ export const estadoClaude = () => invoke<EstadoClaude>("estado_claude");
 export const conectarClaude = () => invoke<void>("conectar_claude");
 export const desconectarClaude = () => invoke<void>("desconectar_claude");
 export const monitoreo = () => invoke<Monitoreo | null>("monitoreo");
+export const fallasRaspberry = () => invoke<Falla[]>("fallas_raspberry");
+export const vistoFallas = () => invoke<void>("visto_fallas");
 export const estadoRaspberry = () => invoke<EstadoRaspberry>("estado_raspberry");
 export const guardarAutomatico = (activo: boolean) => invoke<void>("guardar_automatico", { activo });
 export const vistoSinJuntar = () => invoke<void>("visto_sin_juntar");

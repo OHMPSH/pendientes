@@ -1,6 +1,8 @@
 //! Avisos al celular con ntfy (https://ntfy.sh): un POST JSON al servidor.
 //! Solo transporta el aviso: título (asunto) y detalle de la vacante, nunca el cuerpo del correo.
 
+use std::time::Duration;
+
 use serde_json::{Value, json};
 
 use crate::correo::http::agente;
@@ -31,14 +33,29 @@ pub fn mensaje_resumen(tema: &str, id: &str, titulo: &str, cuerpo: &str) -> Valu
     })
 }
 
+/// Una falla de la Raspberry.
+pub fn mensaje_falla(tema: &str, id: &str, titulo: &str, cuerpo: &str) -> Value {
+    let mut m = mensaje(tema, id, titulo, cuerpo);
+    m["tags"] = json!(["warning"]);
+    m
+}
+
 /// Publica un aviso urgente. `servidor` es la raíz, p. ej. "https://ntfy.sh".
 pub fn enviar(servidor: &str, tema: &str, id: &str, titulo: &str, cuerpo: &str) -> Resultado<()> {
     publicar(servidor, &mensaje(tema, id, titulo, cuerpo))
 }
 
 pub fn publicar(servidor: &str, mensaje: &Value) -> Resultado<()> {
+    publicar_en(servidor, mensaje, Duration::from_secs(30))
+}
+
+/// Como `publicar`, sin esperar más de `limite`.
+pub fn publicar_en(servidor: &str, mensaje: &Value, limite: Duration) -> Resultado<()> {
     let r = agente()
         .post(servidor.trim_end_matches('/'))
+        .config()
+        .timeout_global(Some(limite))
+        .build()
         .send_json(mensaje)
         .map_err(|e| Error::Aviso(format!("sin conexión con ntfy: {e}")))?;
     let estado = r.status().as_u16();

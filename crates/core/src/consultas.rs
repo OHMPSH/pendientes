@@ -5,6 +5,7 @@ use std::collections::{HashMap, HashSet};
 
 use crate::db::{Db, Pendiente};
 use crate::error::Resultado;
+use crate::raspberry::fallas;
 use crate::tiempo::dia_semana;
 use crate::trabajo;
 
@@ -96,6 +97,7 @@ pub fn contadores(db: &Db, hoy: &str) -> Resultado<HashMap<&'static str, i64>> {
         ("correo", correo),
         ("pendientes", pendientes),
         ("postulaciones", postulaciones),
+        ("raspberry", fallas::por_ver(db)?.len() as i64),
     ]))
 }
 

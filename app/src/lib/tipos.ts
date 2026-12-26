@@ -176,7 +176,18 @@ export interface Monitoreo {
   ahora: string;
   muestras: Muestra[];
   eventos: { hora: string; texto: string }[];
+  /** Última revisión de sus servicios. */
+  revisado: string | null;
   reporte: string | null;
+}
+
+/** Un servicio de la Raspberry que falló; `hasta` vacío si sigue. */
+export interface Falla {
+  id: string;
+  nombre: string;
+  detalle: string;
+  desde: string;
+  hasta: string | null;
 }
 
 export interface ResultadoAsignar {

@@ -11,7 +11,7 @@
 
   const arriba = $derived(MODULOS.filter((m) => m.id !== "ajustes" && (m.id !== "raspberry" || conRaspberry)));
   // Solo el más urgente va en cobre; los demás contadores quedan en gris.
-  const urgente = $derived((["pendientes", "correo", "postulaciones"] as Modulo[]).find((m) => contadores[m]));
+  const urgente = $derived((["raspberry", "pendientes", "correo", "postulaciones"] as Modulo[]).find((m) => contadores[m]));
   const ajustes = MODULOS.find((m) => m.id === "ajustes")!;
 </script>
 

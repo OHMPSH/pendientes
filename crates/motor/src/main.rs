@@ -9,6 +9,7 @@
 //!   motor sincronizar  se pone al día con la Raspberry, sin revisar correo aquí
 //!   motor redactar  lo mismo, sin mandarlo al celular
 //!   motor intercambiar  recibe cambios de la laptop y contesta con la base (lo usa la laptop)
+//!   motor aviso-falla <id>  guarda y manda al celular una falla de la Raspberry (lo usa su monitoreo)
 //!   motor claude   si Claude tiene sesión aquí (lo usa la laptop)
 //!   motor estrenar-raspberry  copia allá la base, las reglas y los accesos (una sola vez)
 //!   motor exportar-sesiones  accesos de Google para la Raspberry (solo hacia otro programa)
@@ -58,7 +59,7 @@ fn main() -> ExitCode {
             // Argumentos de asignar/descartar.
             _ if matches!(
                 comando.as_deref(),
-                Some("asignar" | "descartar" | "login" | "logout" | "sin-regla")
+                Some("asignar" | "descartar" | "login" | "logout" | "sin-regla" | "aviso-falla")
             ) =>
             {
                 extra.push(a)
@@ -82,6 +83,7 @@ fn main() -> ExitCode {
         Some("sincronizar") => comandos::sincronizar(&config),
         Some("redactar") => comandos::redactar(&config),
         Some("intercambiar") => comandos::intercambiar(&config),
+        Some("aviso-falla") => comandos::aviso_falla(&config, &extra),
         Some("estrenar-raspberry") => comandos::estrenar_raspberry(&config),
         Some("claude") => comandos::claude(&config),
         Some("exportar-sesiones") => cuentas::exportar_sesiones(&config),

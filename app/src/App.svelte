@@ -136,7 +136,7 @@
         {:else if actual === "calendario"}
           <Calendario vista={vistas.calendario} {ir} dia={foco.dia} />
         {:else if actual === "raspberry"}
-          <Raspberry />
+          <Raspberry alCambiar={actualizar} />
         {:else}
           <Ajustes alCambiar={actualizar} />
         {/if}

@@ -99,6 +99,8 @@ fn main() {
             raspberry::visto_sin_juntar,
             raspberry::ponerse_al_dia,
             raspberry::monitoreo,
+            raspberry::fallas_raspberry,
+            raspberry::visto_fallas,
             calendario::eventos,
             calendario::calendarios,
             calendario::configurar_calendario,

@@ -1,5 +1,6 @@
 //! Conexión con la Raspberry: estado, modo automático y ponerse al día.
 
+use pendientes_core::raspberry::fallas::{self, Falla};
 use pendientes_core::raspberry::monitoreo::Monitoreo;
 use pendientes_core::{Error, raspberry};
 use serde::Serialize;
@@ -59,6 +60,17 @@ pub fn ponerse_al_dia(st: State<'_, Estado>) -> Result<(), String> {
         sincronizar()?;
     }
     Ok(())
+}
+
+/// Fallas de sus servicios: las que siguen y las que no se han visto.
+#[tauri::command(async)]
+pub fn fallas_raspberry(st: State<'_, Estado>) -> Result<Vec<Falla>, String> {
+    st.con(|d| fallas::por_ver(d.db))
+}
+
+#[tauri::command(async)]
+pub fn visto_fallas(st: State<'_, Estado>) -> Result<(), String> {
+    st.cambiar(|d| fallas::vistas(d.db))
 }
 
 /// Cómo está la Raspberry y su reporte de la noche. `None` si no contesta. La base no se toca ni

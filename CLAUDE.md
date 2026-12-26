@@ -66,6 +66,8 @@ Centro personal de seguimiento de postulaciones. Motor en Rust; app Tauri en la 
   Una tabla nueva necesita su identidad en `db/juntar.rs`. Laptop y Raspberry deben tener la misma versión.
 - Sección «Raspberry» de la app (`raspberry/monitoreo.rs`): lee por SSH lo que ella anota en `~/monitoreo` (muestras cada 5 min,
   eventos y el reporte de las 8:50). Solo lectura; esos archivos los escribe otro programa, fuera de este repo.
+- Fallas de la Raspberry (`raspberry/fallas.rs`): su monitoreo decide qué es una falla y la escribe en `~/monitoreo/fallas.json`
+  (versión 1); `motor aviso-falla <id>` la guarda y la manda por ntfy una sola vez. Nunca se avisa si todo está bien ni cuando se arregla.
 - `motor revisar-ahora|sincronizar|estrenar-raspberry` (laptop) · `redactar|intercambiar|claude` (Raspberry).
 
 ## Documentos
