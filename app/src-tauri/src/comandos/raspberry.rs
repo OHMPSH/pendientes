@@ -62,7 +62,7 @@ pub fn ponerse_al_dia(st: State<'_, Estado>) -> Result<(), String> {
     Ok(())
 }
 
-/// Abre su dashboard web en el navegador predeterminado.
+/// Abre su dashboard web en el navegador de `[enlaces]` o, si no está, en el predeterminado.
 #[tauri::command(async)]
 pub fn abrir_dashboard(st: State<'_, Estado>) -> Result<(), String> {
     let cfg = st.config()?.0;
@@ -70,7 +70,7 @@ pub fn abrir_dashboard(st: State<'_, Estado>) -> Result<(), String> {
         .raspberry
         .as_ref()
         .ok_or("la Raspberry no está en config.toml")?;
-    navegador::abrir(&r.dashboard(), None).map_err(|e| e.to_string())
+    navegador::abrir(&r.dashboard(), cfg.enlaces.navegador.as_deref()).map_err(|e| e.to_string())
 }
 
 /// Fallas de sus servicios: las que siguen y las que no se han visto.

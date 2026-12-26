@@ -33,7 +33,7 @@ respaldos = 5
 # "completo" (también qué dice cada correo, sin montos) o "no".
 # resumen = "corto"
 
-# Opcional: navegador para abrir los correos en Gmail. Sin esto se usa el predeterminado.
+# Opcional: navegador para abrir los correos y el dashboard de la Raspberry. Sin esto se usa el predeterminado.
 # [enlaces]
 # navegador = 'C:\Program Files\Opera\opera.exe'
 
