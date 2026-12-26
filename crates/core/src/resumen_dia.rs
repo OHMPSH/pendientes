@@ -1,4 +1,4 @@
-//! Resumen de la mañana. Siempre se puede armar por reglas; si el usuario conecta Claude,
+//! Resumen del día. Siempre se puede armar por reglas; si el usuario conecta Claude,
 //! un modelo económico lo redacta. El modelo solo escribe texto: no marca, mueve ni decide nada.
 
 use serde::{Deserialize, Serialize};
@@ -17,7 +17,7 @@ const CLAVE: &str = "resumen_dia";
 const MAX_PUNTOS: usize = 8;
 const TIPOS: [&str; 5] = ["pago", "pendiente", "cita", "correo", "postulacion"];
 
-pub const INSTRUCCIONES: &str = "Escribes el resumen de la mañana de una persona, en español de \
+pub const INSTRUCCIONES: &str = "Escribes el resumen del día de una persona, para la hora que dice «ahora», en español de \
 México, tuteándola, con palabras sencillas y sin saludo. Quiere enterarse solo de lo importante, en \
 pocas palabras; si algo le interesa, abre el correo. Recibes sus datos en JSON. Contesta solo con un \
 JSON de esta forma, sin nada más: {\"explicacion\": [{\"texto\": \"…\", \"correos\": [ids], \

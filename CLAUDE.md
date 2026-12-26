@@ -5,7 +5,7 @@ Centro personal de seguimiento de postulaciones. Motor en Rust; app Tauri en la 
 ## Reglas generales
 - Lenguaje: Rust estable (edición 2024). Sin IA, sin LLMs ni servicios de terceros que decidan:
   toda la lógica es por reglas configurables (`reglas.toml`).
-  Única excepción, pedida por el usuario: el resumen de la mañana (`resumen_dia.rs`) lo puede redactar
+  Única excepción, pedida por el usuario: el resumen del día (`resumen_dia.rs`) lo puede redactar
   Claude con el plan del usuario. Solo escribe texto, sin herramientas; no decide, marca ni guarda nada más.
   Es opcional: sin Claude se arma por reglas. Nunca se le mandan montos del presupuesto ni correos de acceso.
 - Prioridad #1: consumo mínimo de RAM y CPU. Perfil release con opt-level="z", lto=true,
@@ -45,6 +45,8 @@ Centro personal de seguimiento de postulaciones. Motor en Rust; app Tauri en la 
 - Postulaciones sin respuesta (`plazo.rs`): pasados los días elegidos en Ajustes (30; 0 = nunca) sin ningún correo,
   `motor run` las pasa a Rechazado y lo anota en el Excel. No corre si falló el correo de la cuenta de trabajo.
 - Los correos que ya se abrieron en Gmail se marcan leídos en cada corrida y salen del resumen del día.
+- Resumen automático (`horario.rs`): `motor run` lo hace a las horas de Ajustes (7:00, 13:00 y 21:00) y avisa en la laptop y por ntfy, una vez por hora
+  elegida aunque lo haga más de una computadora.
 - Resumen del día: explicación corta de lo importante (sin publicidad ni redes), por prioridad, y, abajo, puntos que se despliegan. Los pagos los agrega
   `resumen_dia::con_pagos` por reglas (7 días antes, 1 día antes y ese día), no Claude, que no recibe nada del presupuesto. Cada parte y cada punto
   llevan los id de sus correos para quitarse al abrirlos.
@@ -62,7 +64,7 @@ Centro personal de seguimiento de postulaciones. Motor en Rust; app Tauri en la 
   tiene una copia. En la app todo cambio del usuario va con `Estado::cambiar` (puede correr más de una vez); `con` es
   para leer. Sin conexión la laptop trabaja sola y anota solo lo del usuario en `cambios_laptop`, que se junta al volver.
   Una tabla nueva necesita su identidad en `db/juntar.rs`. Laptop y Raspberry deben tener la misma versión.
-- `motor revisar-ahora|sincronizar|estrenar-raspberry` (laptop) · `resumen|redactar|intercambiar|claude` (Raspberry).
+- `motor revisar-ahora|sincronizar|estrenar-raspberry` (laptop) · `redactar|intercambiar|claude` (Raspberry).
 
 ## Documentos
 - Diseño: `docs/superpowers/specs/` · Planes: `docs/superpowers/plans/`.

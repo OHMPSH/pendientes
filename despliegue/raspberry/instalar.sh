@@ -8,7 +8,10 @@ set -eu
 cd "$(dirname "$0")"
 install -m 755 motor /usr/local/bin/motor
 install -d -m 700 /etc/pendientes
-install -m 644 pendientes@.service pendientes-run.timer pendientes-resumen.timer /etc/systemd/system/
+install -m 644 pendientes@.service pendientes-run.timer /etc/systemd/system/
+# El resumen ya no tiene su propio reloj: lo hace pendientes-run.
+systemctl disable --now pendientes-resumen.timer 2>/dev/null || true
+rm -f /etc/systemd/system/pendientes-resumen.timer
 systemctl daemon-reload
 echo "Instalado, sin activar. Para activarlo:"
-echo "  sudo systemctl enable --now pendientes-run.timer pendientes-resumen.timer"
+echo "  sudo systemctl enable --now pendientes-run.timer"

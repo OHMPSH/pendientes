@@ -20,13 +20,14 @@ pub fn mensaje(tema: &str, id: &str, titulo: &str, cuerpo: &str) -> Value {
 }
 
 /// El resumen del día: prioridad normal, para que no suene como algo urgente.
-pub fn mensaje_resumen(tema: &str, cuerpo: &str) -> Value {
+pub fn mensaje_resumen(tema: &str, id: &str, titulo: &str, cuerpo: &str) -> Value {
     json!({
         "topic": tema,
-        "title": "Tu día",
+        "sequence_id": id,
+        "title": titulo,
         "message": cuerpo,
         "priority": 3,
-        "tags": ["sunny"],
+        "tags": ["spiral_notepad"],
     })
 }
 

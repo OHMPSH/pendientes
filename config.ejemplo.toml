@@ -29,7 +29,7 @@ respaldos = 5
 # [avisos]
 # ntfy_tema = "pendientes-cambia-esto-por-algo-aleatorio"
 # ntfy_servidor = "https://ntfy.sh"
-# Resumen del día al celular (`motor resumen`): "corto" (solo cuántas cosas hay),
+# Resumen del día al celular (sus horas se eligen en Ajustes): "corto" (solo cuántas cosas hay),
 # "completo" (también qué dice cada correo, sin montos) o "no".
 # resumen = "corto"
 
@@ -44,7 +44,7 @@ respaldos = 5
 # reglas = 'C:\ruta\reglas.toml'
 # respaldos = 'C:\ruta\respaldos'
 
-# Opcional: quién redacta el resumen de la mañana cuando conectas Claude en Ajustes.
+# Opcional: quién redacta el resumen del día cuando conectas Claude en Ajustes.
 # Usa tu plan de Claude, no una clave de API. "haiku" es el modelo más económico.
 # [resumen]
 # modelo = "haiku"

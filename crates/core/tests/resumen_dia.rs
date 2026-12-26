@@ -1,4 +1,4 @@
-//! Pruebas del resumen de la mañana.
+//! Pruebas del resumen del día.
 
 use pendientes_core::db::{Db, Deuda, NuevoEvento, PendienteCorreo, PendienteGuardar, Suscripcion};
 use pendientes_core::resumen_dia as r;

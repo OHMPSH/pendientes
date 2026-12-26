@@ -4,10 +4,9 @@
 //!   motor cuentas  cuentas conectadas, su sesión y su última revisión
 //!   motor logout [correo]  quita una cuenta (sin correo: la de trabajo)
 //!   motor sin-regla [días] remitentes frecuentes sin regla (30 días por defecto)
-//!   motor run      una corrida y termina (Programador de tareas)
+//!   motor run      una corrida, con el resumen si es su hora, y termina (Programador de tareas)
 //!   motor revisar-ahora  como run, pero la Raspberry revisa el correo en ese momento
 //!   motor sincronizar  se pone al día con la Raspberry, sin revisar correo aquí
-//!   motor resumen  una corrida, el resumen del día y su aviso al celular (Raspberry)
 //!   motor redactar  lo mismo, sin mandarlo al celular
 //!   motor intercambiar  recibe cambios de la laptop y contesta con la base (lo usa la laptop)
 //!   motor claude   si Claude tiene sesión aquí (lo usa la laptop)
@@ -38,7 +37,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 const AYUDA: &str =
-    "Uso: motor <init|run|resumen|estado|excel|reprocesar|probar-aviso|cuentas> [--config RUTA]
+    "Uso: motor <init|run|estado|excel|reprocesar|probar-aviso|cuentas> [--config RUTA]
        motor login [--nombre TEXTO] | motor logout [correo] | motor sin-regla [días]
        motor revisar | motor asignar <#correo> <fila> | motor descartar <#correo>";
 
@@ -85,7 +84,6 @@ fn main() -> ExitCode {
         Some("intercambiar") => comandos::intercambiar(&config),
         Some("estrenar-raspberry") => comandos::estrenar_raspberry(&config),
         Some("claude") => comandos::claude(&config),
-        Some("resumen") => comandos::resumen(&config),
         Some("exportar-sesiones") => cuentas::exportar_sesiones(&config),
         Some("estado") => comandos::estado(&config),
         Some("logout") => cuentas::logout(&config, &extra),

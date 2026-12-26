@@ -11,6 +11,7 @@ pub mod db;
 pub mod emparejar;
 pub mod error;
 pub mod excel;
+pub mod horario;
 pub mod mcp;
 pub mod modelo;
 pub mod navegador;

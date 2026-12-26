@@ -4,6 +4,7 @@
   import CalendariosAjustes from "../componentes/CalendariosAjustes.svelte";
   import EnlacesAjustes from "../componentes/EnlacesAjustes.svelte";
   import ClaudeAjustes from "../componentes/ClaudeAjustes.svelte";
+  import HorasResumen from "../componentes/HorasResumen.svelte";
   import RaspberryAjustes from "../componentes/RaspberryAjustes.svelte";
   import TrabajoAjustes from "../componentes/TrabajoAjustes.svelte";
   import Interruptor from "../componentes/Interruptor.svelte";
@@ -149,6 +150,7 @@
     <section>
       <h2>Resumen y avisos</h2>
       <div class="grupo tarjeta">
+        <HorasResumen bind:horas={a.horasResumen} alCambiar={guardar} />
         <label class="fila">
           <div><span class="nombre">Abrir el resumen del día a las</span><span class="ayuda">La app se abre sola en Hoy a esta hora, si no la has abierto ese día.</span></div>
           <input type="time" bind:value={a.horaResumen} onchange={guardar} />

@@ -1,5 +1,5 @@
 //! Arma el resumen del día de principio a fin: lo pide a Claude si está conectado, lo completa
-//! por reglas y lo guarda. Lo usan la app y `motor resumen`.
+//! por reglas y lo guarda. Lo usan la app y `motor run`.
 
 use std::path::Path;
 use std::time::Duration;

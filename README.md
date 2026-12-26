@@ -29,8 +29,9 @@ notepad $env:APPDATA\Pendientes\config.toml   # datos de Google y ruta del Excel
 powershell -ExecutionPolicy Bypass -File despliegue\windows\instalar-tarea.ps1
 ```
 
-## Resumen de la mañana
+## Resumen del día
 
+- A las 7:00, 13:00 y 21:00 (se cambia en Ajustes) el motor lo hace solo y avisa en la laptop y en el celular, sin montos.
 - La primera vez que abres la app en el día, Hoy muestra tu resumen; «Actualizar resumen» lo rehace.
 - Sin nada más, se arma con reglas en tu computadora. En Ajustes puedes conectar Claude para que lo redacte
   con tu propio plan (necesita [Claude Code](https://claude.com/claude-code)); ahí se explica qué datos recibe.
@@ -47,7 +48,7 @@ powershell -ExecutionPolicy Bypass -File despliegue\windows\instalar-tarea.ps1
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File despliegue\windows\crear-instalador.ps1   # app + motor
-.\target\release\bundle\nsis\Pendientes_0.7.1_x64-setup.exe
+.\target\release\bundle\nsis\Pendientes_0.7.2_x64-setup.exe
 # Después de instalar, la revisión de cada media hora debe usar el motor instalado:
 powershell -ExecutionPolicy Bypass -File despliegue\windows\instalar-tarea.ps1 -Motor "$env:LOCALAPPDATA\Programs\Pendientes\motor.exe"
 ```
@@ -59,8 +60,7 @@ powershell -ExecutionPolicy Bypass -File despliegue\windows\instalar-tarea.ps1 -
 
 ## Raspberry
 
-El motor también corre en Linux ARM (`despliegue/raspberry/`): systemd lo llama cada media hora y, a las
-7:00, `motor resumen` hace el resumen del día y manda un aviso al celular, siempre sin montos.
+El motor también corre en Linux ARM (`despliegue/raspberry/`): systemd lo llama cada media hora.
 
 - `[excel] remoto = true` en config.toml: el Excel se queda en la laptop y los cierres esperan.
 - Los accesos de Google se leen de `/etc/pendientes/google.cred`, cifrado con `systemd-creds`. Se
@@ -74,7 +74,7 @@ El motor también corre en Linux ARM (`despliegue/raspberry/`): systemd lo llama
 Pasar los datos (una vez), con el motor instalado en la Raspberry y la sección `[raspberry]` escrita:
 
 1. `motor estrenar-raspberry` copia la base, las reglas y los accesos. No pisa una base que ya exista.
-2. En la Raspberry: `sudo systemctl enable --now pendientes-run.timer pendientes-resumen.timer`.
+2. En la Raspberry: `sudo systemctl enable --now pendientes-run.timer`.
 
 Para volver atrás: `motor sincronizar`, quitar `[raspberry]` de config.toml y correr `quitar.sh` allá. La base
 que había antes queda en `pendientes-antes-raspberry.db`.

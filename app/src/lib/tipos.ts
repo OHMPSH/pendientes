@@ -129,6 +129,8 @@ export interface ModoTrabajo {
 
 export interface Ajustes {
   horaResumen: string;
+  /** Horas del resumen automático, de 07:00 a 23:00; vacío si está apagado. */
+  horasResumen: string[];
   cuentas: Cuenta[];
   rutaExcel: string;
   ntfyTema: string | null;

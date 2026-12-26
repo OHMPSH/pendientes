@@ -13,8 +13,10 @@ use pendientes_core::db::{Aviso, Db};
 use pendientes_core::modelo::NivelAviso;
 use pendientes_core::raspberry::{self, Raspberry};
 use pendientes_core::reglas::MotorReglas;
-use pendientes_core::resumen_dia::ResumenDia;
-use pendientes_core::{Error, Resultado, corrida, navegador, redactar, secretos, texto, tiempo};
+use pendientes_core::resumen_dia::{self, ResumenDia};
+use pendientes_core::{
+    Error, Resultado, corrida, horario, navegador, redactar, secretos, texto, tiempo,
+};
 
 use crate::{cuentas, notificar, registro};
 
@@ -49,16 +51,19 @@ pub fn init(config: &Path) -> Resultado<()> {
 pub fn run(config: &Path) -> Resultado<()> {
     let cfg = Config::cargar(config)?;
     match &cfg.raspberry {
-        Some(r) if ponerse_al_dia(&cfg, r, false)? => Ok(()),
-        _ => corrida_completa(config, true),
+        Some(r) if ponerse_al_dia(&cfg, r, false)? => resumen_en_pantalla(&cfg, true),
+        _ => corrida_y_resumen(config, &cfg),
     }
 }
 
 /// `motor sincronizar`: igual, pero sin revisar el correo aquí si no la encuentra.
 pub fn sincronizar(config: &Path) -> Resultado<()> {
     let cfg = Config::cargar(config)?;
-    if let Some(r) = &cfg.raspberry {
-        ponerse_al_dia(&cfg, r, false)?;
+    if let Some(r) = &cfg.raspberry
+        && ponerse_al_dia(&cfg, r, false)?
+    {
+        // La app está abierta y espera a que esto termine: no hace falta atender el clic.
+        resumen_en_pantalla(&cfg, false)?;
     }
     Ok(())
 }
@@ -67,9 +72,88 @@ pub fn sincronizar(config: &Path) -> Resultado<()> {
 pub fn revisar_ahora(config: &Path) -> Resultado<()> {
     let cfg = Config::cargar(config)?;
     match &cfg.raspberry {
-        Some(r) if ponerse_al_dia(&cfg, r, true)? => Ok(()),
-        _ => corrida_completa(config, true),
+        Some(r) if ponerse_al_dia(&cfg, r, true)? => resumen_en_pantalla(&cfg, true),
+        _ => corrida_y_resumen(config, &cfg),
     }
+}
+
+/// Revisa el correo y, si ya es una de las horas elegidas, hace el resumen y lo avisa.
+fn corrida_y_resumen(config: &Path, cfg: &Config) -> Resultado<()> {
+    let corrida = corrida_completa(config, true);
+    resumen_si_toca(cfg)?;
+    resumen_en_pantalla(cfg, true)?;
+    corrida
+}
+
+fn resumen_si_toca(cfg: &Config) -> Resultado<()> {
+    let db = Db::abrir(&cfg.ruta_base_datos())?;
+    let ahora = tiempo::ahora();
+    let Some(momento) = horario::toca(&db, ahora)? else {
+        return Ok(());
+    };
+    let r = redactar::hacer(cfg, &db, ahora)?;
+    if let Some(nota) = &r.nota {
+        registro::error(nota);
+    }
+    if let Err(e) = resumen_al_celular(cfg, &r, &momento) {
+        registro::error(&e.to_string());
+        if !horario::muy_tarde(&momento, ahora) {
+            // Sin internet: se vuelve a intentar en la siguiente corrida.
+            return Ok(());
+        }
+    }
+    horario::hecho(&db, &momento)?;
+    registro::info(&format!("{} listo.", horario::titulo(&momento)));
+    Ok(())
+}
+
+/// Lo manda si no salió ya desde la otra computadora. El id es la hora que tocaba, igual en las dos.
+fn resumen_al_celular(cfg: &Config, r: &ResumenDia, momento: &str) -> Resultado<()> {
+    let (Some(tema), true) = (
+        &cfg.avisos.ntfy_tema,
+        cfg.avisos.resumen != AvisoResumen::No,
+    ) else {
+        return Ok(());
+    };
+    let servidor = &cfg.avisos.ntfy_servidor;
+    let id = ntfy::id_de(&["resumen", momento]);
+    if ntfy::recientes(servidor, tema).is_ok_and(|ya| ya.contains(&id)) {
+        return Ok(());
+    }
+    let texto = redactar::para_celular(r, cfg.avisos.resumen == AvisoResumen::Completo);
+    let titulo = horario::titulo(momento);
+    ntfy::publicar(servidor, &ntfy::mensaje_resumen(tema, &id, titulo, &texto))
+}
+
+/// Avisa en la laptop del último resumen automático, lo haya hecho ella o la Raspberry.
+/// El clic abre la app.
+fn resumen_en_pantalla(cfg: &Config, atender: bool) -> Resultado<()> {
+    if !cfg!(windows) {
+        return Ok(());
+    }
+    let ahora = tiempo::ahora();
+    let db = Db::abrir(&cfg.ruta_base_datos())?;
+    let Some(momento) = horario::por_mostrar(&db, ahora)? else {
+        return Ok(());
+    };
+    let Some(r) = resumen_dia::guardado(&db, ahora)? else {
+        return Ok(());
+    };
+    drop(db);
+    let en_pantalla = notificar::urgentes(&[notificar::Aviso {
+        titulo: horario::titulo(&momento).into(),
+        cuerpo: redactar::para_celular(&r, false),
+        enlace: "app".into(),
+    }]);
+    if atender {
+        en_pantalla.atender_clics(|_| {
+            let app = std::env::current_exe().map(|e| e.with_file_name("pendientes-app.exe"));
+            if let Err(e) = app.and_then(|a| std::process::Command::new(a).spawn()) {
+                registro::error(&format!("no se pudo abrir la app: {e}"));
+            }
+        });
+    }
+    Ok(())
 }
 
 /// Devuelve false si la Raspberry no contestó y toca que trabaje esta computadora.
@@ -187,7 +271,17 @@ fn al_celular(cfg: &Config, avisos: &[Aviso]) {
 /// `motor redactar`: revisa el correo y rehace el resumen, sin mandarlo al celular. Lo pide la
 /// app de la laptop.
 pub fn redactar(config: &Path) -> Resultado<()> {
-    hacer_resumen(config).map(|_| ())
+    if let Err(e) = corrida_completa(config, true) {
+        registro::error(&format!("{e}"));
+    }
+    let cfg = Config::cargar(config)?;
+    let db = Db::abrir(&cfg.ruta_base_datos())?;
+    let r = redactar::hacer(&cfg, &db, tiempo::ahora())?;
+    if let Some(nota) = &r.nota {
+        registro::error(nota);
+    }
+    registro::info("Resumen del día listo.");
+    Ok(())
 }
 
 /// `motor claude`: si Claude tiene sesión en esta computadora, para la app de la laptop.
@@ -222,35 +316,6 @@ pub fn intercambiar(config: &Path) -> Resultado<()> {
     let cfg = Config::cargar(config)?;
     let mut db = Db::abrir(&cfg.ruta_base_datos())?;
     raspberry::atender(&mut db, std::io::stdin().lock(), std::io::stdout().lock())
-}
-
-/// Una corrida, el resumen del día y su aviso al celular. Lo llama systemd en la Raspberry a la
-/// hora fijada. Si el correo falla, el resumen se hace con lo que ya hay.
-pub fn resumen(config: &Path) -> Resultado<()> {
-    let (cfg, r) = hacer_resumen(config)?;
-    let Some(tema) = &cfg.avisos.ntfy_tema else {
-        return Ok(());
-    };
-    if cfg.avisos.resumen == AvisoResumen::No {
-        return Ok(());
-    }
-    let completo = cfg.avisos.resumen == AvisoResumen::Completo;
-    let mensaje = ntfy::mensaje_resumen(tema, &redactar::para_celular(&r, completo));
-    ntfy::publicar(&cfg.avisos.ntfy_servidor, &mensaje)
-}
-
-fn hacer_resumen(config: &Path) -> Resultado<(Config, ResumenDia)> {
-    if let Err(e) = corrida_completa(config, true) {
-        registro::error(&format!("{e}"));
-    }
-    let cfg = Config::cargar(config)?;
-    let db = Db::abrir(&cfg.ruta_base_datos())?;
-    let r = redactar::hacer(&cfg, &db, tiempo::ahora())?;
-    if let Some(nota) = &r.nota {
-        registro::error(nota);
-    }
-    registro::info("Resumen del día listo.");
-    Ok((cfg, r))
 }
 
 /// Vuelve a revisar los últimos días con las reglas actuales: respalda la base,

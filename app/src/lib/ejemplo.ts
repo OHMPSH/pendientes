@@ -211,6 +211,7 @@ export const modoTrabajo: ModoTrabajo = {
 
 export const ajustes: Ajustes = {
   horaResumen: "07:30",
+  horasResumen: ["07:00", "13:00", "21:00"],
   cuentas: [
     { id: 1, nombre: "Trabajo", correo: "tu.trabajo@ejemplo.mx", color: "#b7a6d9", sesion: true, trabajo: true, posicion: 1 },
     { id: 2, nombre: "Personal", correo: "tu.personal@ejemplo.mx", color: "#c9a9b4", sesion: true, trabajo: false, posicion: null },

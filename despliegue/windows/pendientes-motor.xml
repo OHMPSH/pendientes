@@ -6,9 +6,9 @@
     <Description>Revisa Gmail y actualiza el Excel de postulaciones (Pendientes).</Description>
   </RegistrationInfo>
   <Triggers>
-    <!-- Cada media hora de 7:00 a 23:00 -->
+    <!-- Cada media hora de 7:05 a 23:05 -->
     <CalendarTrigger>
-      <StartBoundary>2026-12-18T07:00:00</StartBoundary>
+      <StartBoundary>2026-12-18T07:05:00</StartBoundary>
       <Repetition>
         <Interval>PT30M</Interval>
         <Duration>PT16H</Duration>

@@ -8,7 +8,7 @@
   import { horaDe } from "../lib/texto";
   import type { PuntoResumen, ResumenDia } from "../lib/tipos";
 
-  /** Resumen de la mañana: se hace solo la primera vez que se abre la app en el día. */
+  /** Resumen del día: el motor lo hace a sus horas; si aún no hay, se hace al abrir la app. */
   let { ir }: { ir: Ir } = $props();
 
   let r: ResumenDia | null = $state(null);
@@ -18,7 +18,15 @@
   $effect(() => {
     if (r && !r.conClaude && !r.nota) api.estadoClaude().then((e) => (sinClaude = e !== "conectado")).catch(() => {});
   });
-  const titulo = new Date().getHours() < 12 ? "Resumen de tu mañana" : "Resumen de tu día";
+  const titulo = $derived.by(() => {
+    const hora = (r ? new Date(r.hecho) : new Date()).getHours();
+    return `Resumen de tu ${hora < 12 ? "mañana" : hora < 19 ? "tarde" : "noche"}`;
+  });
+  // El motor pudo hacer uno nuevo con la ventana abierta.
+  $effect(() => {
+    const reloj = setInterval(releer, 60_000);
+    return () => clearInterval(reloj);
+  });
 
   const TIPOS: Record<PuntoResumen["tipo"], { icono: NombreIcono; ir: [Modulo, string]; nombre: string }> = {
     pago: { icono: "pago", ir: ["presupuesto", "resumen"], nombre: "Pago" },

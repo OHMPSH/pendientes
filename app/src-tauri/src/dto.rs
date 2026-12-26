@@ -464,6 +464,8 @@ impl From<db::Calendario> for CalendarioCuenta {
 #[serde(rename_all = "camelCase")]
 pub struct Ajustes {
     pub hora_resumen: String,
+    /// Horas del resumen automático; vacío si está apagado.
+    pub horas_resumen: Vec<String>,
     #[serde(default)]
     pub cuentas: Vec<Cuenta>,
     #[serde(default)]
@@ -604,7 +606,7 @@ mod pruebas {
     #[test]
     fn ajustes_llegan_en_camel_case() {
         let a: Ajustes = serde_json::from_str(
-            r#"{"horaResumen":"08:15","ntfyTema":null,"arranqueWindows":true}"#,
+            r#"{"horaResumen":"08:15","horasResumen":["07:00"],"ntfyTema":null,"arranqueWindows":true}"#,
         )
         .unwrap();
         assert_eq!(a.hora_resumen, "08:15");

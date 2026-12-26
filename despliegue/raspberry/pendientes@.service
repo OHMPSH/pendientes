@@ -3,7 +3,7 @@ Description=Pendientes: motor %i
 Wants=network-online.target
 After=network-online.target time-sync.target
 
-# pendientes@run cada media hora, pendientes@resumen en la mañana y pendientes@redactar desde la app.
+# pendientes@run cada media hora y pendientes@redactar desde la app.
 
 [Service]
 Type=oneshot

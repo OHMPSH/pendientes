@@ -7,7 +7,7 @@ use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_opener::OpenerExt;
 
 use pendientes_core::config::carpeta_de_prueba;
-use pendientes_core::{raspberry, secretos};
+use pendientes_core::{horario, raspberry, secretos, tiempo};
 
 use crate::dto::{Ajustes, Cuenta};
 use crate::estado::Estado;
@@ -38,6 +38,7 @@ pub fn ajustes(app: AppHandle, st: State<'_, Estado>) -> Result<Ajustes, String>
                 .db
                 .ajuste("hora_resumen")?
                 .unwrap_or_else(|| HORA_POR_DEFECTO.into()),
+            horas_resumen: horario::horas(d.db)?,
             cuentas: d
                 .db
                 .cuentas_activas()?
@@ -74,6 +75,11 @@ pub fn guardar_ajustes(
             a.hora_resumen
         ));
     }
+    if let Some(mala) = a.horas_resumen.iter().find(|h| !horario::valida(h)) {
+        return Err(format!(
+            "«{mala}» no sirve para el resumen: va de 07:00 a 23:00, en punto o y media"
+        ));
+    }
     // Arranque con Windows: el plugin escribe o borra la entrada de inicio del usuario.
     // Solo se toca si cambia: borrar una entrada que no existe da error en Windows.
     let inicio = app.autolaunch();
@@ -85,11 +91,14 @@ pub fn guardar_ajustes(
         };
         cambio.map_err(|e| format!("no se pudo cambiar el arranque con Windows: {e}"))?;
     }
-    // El arranque es de esta computadora; la hora se comparte.
+    // El arranque es de esta computadora; las horas se comparten.
     st.con(|d| {
         d.db.fijar_ajuste("arranque", if a.arranque_windows { "1" } else { "0" })
     })?;
-    st.cambiar(|d| d.db.fijar_ajuste("hora_resumen", &a.hora_resumen))?;
+    st.cambiar(|d| {
+        d.db.fijar_ajuste("hora_resumen", &a.hora_resumen)?;
+        horario::fijar(d.db, &a.horas_resumen, tiempo::ahora())
+    })?;
     // El hilo de la apertura programada recalcula con la hora nueva.
     despertador.avisar();
     Ok(())

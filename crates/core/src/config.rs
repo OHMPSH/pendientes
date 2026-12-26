@@ -81,7 +81,7 @@ pub struct ConfigAvisos {
     pub ntfy_tema: Option<String>,
     #[serde(default = "ntfy_por_defecto")]
     pub ntfy_servidor: String,
-    /// Cuánto del resumen del día se manda al celular (`motor resumen`).
+    /// Cuánto del resumen del día se manda al celular.
     #[serde(default)]
     pub resumen: AvisoResumen,
 }
@@ -118,7 +118,7 @@ pub struct ConfigEnlaces {
     pub navegador: Option<PathBuf>,
 }
 
-/// Quién redacta el resumen de la mañana cuando Claude está conectado.
+/// Quién redacta el resumen del día cuando Claude está conectado.
 #[derive(Debug, Clone, Deserialize)]
 pub struct ConfigResumen {
     /// Modelo de Claude; por defecto el más económico.
