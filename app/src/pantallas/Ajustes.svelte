@@ -125,7 +125,7 @@
       <h2>Revisión</h2>
       <div class="grupo tarjeta">
         <div class="fila">
-          <div><span class="nombre">Revisar ahora</span><span class="ayuda">El motor también revisa solo cada hora, de 7:00 a 23:00.</span></div>
+          <div><span class="nombre">Revisar ahora</span><span class="ayuda">El motor también revisa solo cada media hora, de 7:00 a 23:00.</span></div>
           <Boton icono="recargar" deshabilitado={revisando} onclick={revisar}>{revisando ? "Revisando…" : "Revisar ahora"}</Boton>
         </div>
       </div>

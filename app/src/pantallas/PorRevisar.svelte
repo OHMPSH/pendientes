@@ -107,7 +107,7 @@
 
   <Cargando {carga} filas={3} alto={210}>
   {#if lista.length === 0}
-    <p class="vacio">No hay correos por revisar. El motor revisa tu correo cada hora.</p>
+    <p class="vacio">No hay correos por revisar. El motor revisa tu correo cada media hora.</p>
   {:else}
     <div class="lista">
       {#each lista as r (r.id)}

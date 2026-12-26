@@ -16,7 +16,7 @@ Centro personal que junta en un solo lugar lo pendiente de todos sus correos (pa
 Todo se decide con reglas propias y configurables (`reglas.toml`), sin IA ni servicios de terceros, en local y gratis. Las postulaciones actualizan su Excel de seguimiento sin alterarlo.
 
 ## Operating Context
-Un motor en Rust revisa Gmail cada hora (tarea programada) y guarda en SQLite; la app de escritorio (Tauri + Svelte) solo lee y escribe esa base. Avisos urgentes al celular por ntfy. El Excel de vacantes es la fuente de las postulaciones.
+Un motor en Rust revisa Gmail cada media hora (tarea programada) y guarda en SQLite; la app de escritorio (Tauri + Svelte) solo lee y escribe esa base. Avisos urgentes al celular por ntfy. El Excel de vacantes es la fuente de las postulaciones.
 
 ## Capabilities and Constraints
 - Módulos: Hoy, Correo, Pendientes, Postulaciones, Deseos, Rutina, Calendario, Ajustes.

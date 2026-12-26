@@ -1,10 +1,10 @@
 [Unit]
-Description=Pendientes: revisar cada hora, de 7:55 a 22:55
+Description=Pendientes: revisar cada media hora, de 7:25 a 22:55
 
 [Timer]
 # Cinco minutos antes que la laptop: así ella ya encuentra lo nuevo, y si no se ven no mandan
 # el mismo aviso a la vez. A las 7:00 revisa pendientes-resumen.
-OnCalendar=*-*-* 07..22:55:00
+OnCalendar=*-*-* 07..22:25,55:00
 Unit=pendientes@run.service
 Persistent=true
 

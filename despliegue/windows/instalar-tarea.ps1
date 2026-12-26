@@ -1,5 +1,5 @@
 # Registra la tarea "Pendientes - revisar correo" en el Programador de tareas de Windows.
-# Corre `motor run` cada hora de 7:00 a 23:00 y un minuto después de iniciar sesión.
+# Corre `motor run` cada media hora de 7:00 a 23:00 y un minuto después de iniciar sesión.
 # No requiere administrador: la tarea es del usuario actual y solo corre con la sesión abierta
 # (así las notificaciones aparecen en tu escritorio).
 #
@@ -22,10 +22,10 @@ if ($Quitar) {
 $Motor = (Resolve-Path $Motor).Path
 $accion = New-ScheduledTaskAction -Execute $Motor -Argument "run"
 
-# Diario a las 7:00, repitiendo cada hora durante 16 horas (última a las 23:00).
+# Diario a las 7:00, repitiendo cada media hora durante 16 horas (última a las 23:00).
 $diario = New-ScheduledTaskTrigger -Daily -At "07:00"
 $repeticion = New-ScheduledTaskTrigger -Once -At "07:00" `
-    -RepetitionInterval (New-TimeSpan -Hours 1) -RepetitionDuration (New-TimeSpan -Hours 16)
+    -RepetitionInterval (New-TimeSpan -Minutes 30) -RepetitionDuration (New-TimeSpan -Hours 16)
 $diario.Repetition = $repeticion.Repetition
 
 $alIniciar = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"

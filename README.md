@@ -1,6 +1,6 @@
 # Pendientes
 
-Centro personal. El **motor** revisa cada hora tus cuentas de Gmail (la de trabajo y las
+Centro personal. El **motor** revisa cada media hora tus cuentas de Gmail (la de trabajo y las
 personales que conectes), clasifica los correos con reglas (sin IA), guarda todo en SQLite
 y marca en tu Excel las postulaciones que se cerraron. De los correos personales saca
 pagos con fecha límite, paquetes, citas y avisos de seguridad. También lee el Google Calendar
@@ -47,19 +47,19 @@ powershell -ExecutionPolicy Bypass -File despliegue\windows\instalar-tarea.ps1
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File despliegue\windows\crear-instalador.ps1   # app + motor
-.\target\release\bundle\nsis\Pendientes_0.7.0_x64-setup.exe
-# Después de instalar, la revisión de cada hora debe usar el motor instalado:
+.\target\release\bundle\nsis\Pendientes_0.7.1_x64-setup.exe
+# Después de instalar, la revisión de cada media hora debe usar el motor instalado:
 powershell -ExecutionPolicy Bypass -File despliegue\windows\instalar-tarea.ps1 -Motor "$env:LOCALAPPDATA\Programs\Pendientes\motor.exe"
 ```
 
 - El programa queda en `%LOCALAPPDATA%\Programs\Pendientes`; tus datos siguen en
   `%LOCALAPPDATA%\Pendientes` y desinstalar no los toca.
 - No tiene firma digital: Windows puede avisar que el editor es desconocido.
-- Antes de desinstalar, quita la revisión de cada hora con `instalar-tarea.ps1 -Quitar`.
+- Antes de desinstalar, quita la revisión de cada media hora con `instalar-tarea.ps1 -Quitar`.
 
 ## Raspberry
 
-El motor también corre en Linux ARM (`despliegue/raspberry/`): systemd lo llama cada hora y, a las
+El motor también corre en Linux ARM (`despliegue/raspberry/`): systemd lo llama cada media hora y, a las
 7:00, `motor resumen` hace el resumen del día y manda un aviso al celular, siempre sin montos.
 
 - `[excel] remoto = true` en config.toml: el Excel se queda en la laptop y los cierres esperan.

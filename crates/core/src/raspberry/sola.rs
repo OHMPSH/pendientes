@@ -21,8 +21,8 @@ const SOLA: &str = "trabajo_sola";
 const ACCESOS: &str = "accesos_por_mandar";
 const SIN_JUNTAR: &str = "sin_juntar";
 const INTENTOS: usize = 4;
-/// La Raspberry revisa cada hora; con más de esto, algo la detuvo.
-const ATRASO: i64 = 90 * 60;
+/// La Raspberry revisa cada media hora; con más de esto, algo la detuvo.
+const ATRASO: i64 = 60 * 60;
 
 #[derive(Debug, Serialize, Deserialize)]
 struct Entrada {
@@ -189,7 +189,7 @@ fn atrasada(db: &Db, ahora: i64) -> Resultado<bool> {
         .is_none_or(|(inicio, ..)| inicio < limite))
 }
 
-/// Lo que hace la laptop cada hora: se junta con la Raspberry y pone al día el Excel. Con
+/// Lo que hace la laptop cada media hora: se junta con la Raspberry y pone al día el Excel. Con
 /// `ahora_mismo` le pide además una revisión del correo. `None` si no contestó y toca que
 /// trabaje la laptop.
 pub fn revisar(
