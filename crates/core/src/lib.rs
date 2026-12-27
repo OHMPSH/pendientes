@@ -22,6 +22,7 @@ pub mod reglas;
 pub mod resumen_dia;
 pub mod revision;
 pub mod secretos;
+pub mod telefono;
 pub mod texto;
 pub mod tiempo;
 pub mod trabajo;

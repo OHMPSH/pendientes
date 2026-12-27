@@ -11,6 +11,7 @@ pub mod postulaciones;
 pub mod presupuesto;
 pub mod raspberry;
 pub mod resumen;
+pub mod telefono;
 pub mod trabajo;
 
 use pendientes_core::tiempo::dia_local;

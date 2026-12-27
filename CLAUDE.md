@@ -68,6 +68,9 @@ Centro personal de seguimiento de postulaciones. Motor en Rust; app Tauri en la 
   eventos y el reporte de las 8:50). Solo lectura; esos archivos los escribe otro programa, fuera de este repo.
 - Fallas de la Raspberry (`raspberry/fallas.rs`): su monitoreo decide qué es una falla y la escribe en `~/monitoreo/fallas.json`
   (versión 1); `motor aviso-falla <id>` la guarda y la manda por ntfy una sola vez. Nunca se avisa si todo está bien ni cuando se arregla.
+- Teléfono (`crates/core/src/telefono/`): página web en la Raspberry detrás de Nginx y Tailscale Funnel. Nunca manda montos ni
+  correos de acceso, no guarda cambios sin conexión y solo contesta a teléfonos vinculados (`telefono.db`, solo huellas de las llaves).
+  Funnel apunta a 127.0.0.1:8444, nunca al 443 de la casa. Órdenes: `motor vincular-telefono|telefonos|desvincular-telefono [#]`.
 - `motor revisar-ahora|sincronizar|estrenar-raspberry` (laptop) · `redactar|intercambiar|claude` (Raspberry).
 
 ## Documentos

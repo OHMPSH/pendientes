@@ -14,7 +14,7 @@ mod ventana;
 
 use comandos::{
     ajustes, calendario, correo, pendientes, personal, postulaciones, presupuesto, raspberry,
-    resumen, trabajo,
+    resumen, telefono, trabajo,
 };
 use pendientes_core::config::carpeta_de_prueba;
 use tauri::{Manager, RunEvent};
@@ -95,6 +95,9 @@ fn main() {
             resumen::conectar_claude,
             resumen::desconectar_claude,
             raspberry::estado_raspberry,
+            telefono::vincular_telefono,
+            telefono::telefonos,
+            telefono::desvincular_telefono,
             raspberry::guardar_automatico,
             raspberry::visto_sin_juntar,
             raspberry::ponerse_al_dia,

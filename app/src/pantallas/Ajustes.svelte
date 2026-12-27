@@ -5,6 +5,7 @@
   import EnlacesAjustes from "../componentes/EnlacesAjustes.svelte";
   import ClaudeAjustes from "../componentes/ClaudeAjustes.svelte";
   import HorasResumen from "../componentes/HorasResumen.svelte";
+  import TelefonoAjustes from "../componentes/TelefonoAjustes.svelte";
   import RaspberryAjustes from "../componentes/RaspberryAjustes.svelte";
   import TrabajoAjustes from "../componentes/TrabajoAjustes.svelte";
   import Interruptor from "../componentes/Interruptor.svelte";
@@ -134,6 +135,7 @@
     </section>
 
     <RaspberryAjustes />
+    <TelefonoAjustes />
 
     <section>
       <h2>Excel</h2>

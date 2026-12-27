@@ -74,6 +74,13 @@ El motor también corre en Linux ARM (`despliegue/raspberry/`): systemd lo llama
   pone al día con el correo y recibe lo que hiciste. Se apaga en Ajustes.
 - Los avisos llevan un identificador: antes de mandar uno se revisa si ya salió en el canal de ntfy.
 
+### En el teléfono
+
+Una página ligera que se agrega a la pantalla de inicio: resumen, pendientes, hábitos, agenda y correos. Abre al
+instante y, sin conexión, enseña lo último que llegó. `motor telefono` contesta una visita y termina, así que no usa
+memoria mientras nadie entra. Se vincula en Ajustes > Teléfono con un código de un solo uso.
+Instalación y seguridad: `despliegue/raspberry/telefono.md`.
+
 Pasar los datos (una vez), con el motor instalado en la Raspberry y la sección `[raspberry]` escrita:
 
 1. `motor estrenar-raspberry` copia la base, las reglas y los accesos. No pisa una base que ya exista.

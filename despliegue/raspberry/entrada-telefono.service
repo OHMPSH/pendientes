@@ -1,0 +1,18 @@
+[Unit]
+Description=Entrada del teléfono: pasa las visitas a Nginx y termina cuando ya no hay
+Requires=entrada-nginx.service entrada-telefono.socket
+After=entrada-nginx.service entrada-telefono.socket
+
+[Service]
+Type=notify
+User=www-data
+ExecStart=/usr/lib/systemd/systemd-socket-proxyd --exit-idle-time=10s --connections-max=64 /run/entrada/telefono.sock
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=strict
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_INET AF_UNIX
+IPAddressDeny=any
+IPAddressAllow=localhost

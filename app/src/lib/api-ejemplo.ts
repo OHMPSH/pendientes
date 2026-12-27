@@ -21,6 +21,7 @@ import type {
   EstadoApp,
   EstadoClaude,
   EstadoRaspberry,
+  Telefono,
   Falla,
   Monitoreo,
   Pendiente,
@@ -307,6 +308,12 @@ const raspberry: EstadoRaspberry = {
   automatico: true,
   sinJuntar: [],
 };
+let telefonosEjemplo: Telefono[] = [{ id: 1, nombre: "Teléfono Android", detalle: "vinculado el 26 dic · entró el 26 dic" }];
+export const telefonos = async (): Promise<Telefono[] | null> => telefonosEjemplo;
+export const vincularTelefono = async () => "4821 0937";
+export async function desvincularTelefono(id: number): Promise<void> {
+  telefonosEjemplo = telefonosEjemplo.filter((t) => t.id !== id);
+}
 export async function estadoRaspberry(): Promise<EstadoRaspberry> {
   return raspberry;
 }

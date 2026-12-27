@@ -216,7 +216,7 @@ pub(crate) fn lista_correos(
 }
 
 /// Correos con códigos, enlaces de acceso o cambios de contraseña: su texto no sale de aquí.
-fn es_de_acceso(texto: &str) -> bool {
+pub(crate) fn es_de_acceso(texto: &str) -> bool {
     let t = normalizar(texto);
     [
         "codigo",
@@ -236,7 +236,7 @@ fn es_de_acceso(texto: &str) -> bool {
     .any(|p| t.contains(p))
 }
 
-fn sin_digitos(texto: &str) -> String {
+pub(crate) fn sin_digitos(texto: &str) -> String {
     texto
         .chars()
         .map(|c| if c.is_numeric() { '•' } else { c })

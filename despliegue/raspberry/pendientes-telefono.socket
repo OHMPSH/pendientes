@@ -1,0 +1,13 @@
+[Unit]
+Description=Pendientes en el teléfono: espera a que Nginx le pase una visita
+
+[Socket]
+ListenStream=/run/pendientes-telefono.sock
+SocketUser=www-data
+SocketMode=0600
+# Un motor por visita: atiende, contesta y termina. Entre visitas no hay nada encendido.
+Accept=yes
+MaxConnections=32
+
+[Install]
+WantedBy=sockets.target

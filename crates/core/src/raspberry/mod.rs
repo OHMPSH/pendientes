@@ -128,6 +128,12 @@ impl Raspberry {
         self.ssh(&orden, Vec::new()).map(|_| ())
     }
 
+    /// Órdenes de los teléfonos vinculados (`vincular-telefono`, `telefonos`...).
+    pub fn telefono(&self, orden: &str) -> Resultado<String> {
+        let r = self.ssh(&self.motor(orden), Vec::new())?;
+        Ok(String::from_utf8_lossy(&r).into_owned())
+    }
+
     /// Manda los accesos de Google de esas cuentas. Viajan por SSH y se cifran al llegar; nunca
     /// quedan escritos en claro.
     fn mandar_accesos(&self, cuentas: &[String]) -> Resultado<()> {

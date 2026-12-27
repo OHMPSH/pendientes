@@ -21,6 +21,10 @@
 //!   motor asignar <#> <fila>  aplica el estado del correo a esa fila (cierres → Excel)
 //!   motor descartar <#>       marca el correo como revisado sin cambios
 //!   motor mcp      conexión con Claude (solo lectura; lo abre Claude, no se usa a mano)
+//!   motor vincular-telefono  código para usar Pendientes en un teléfono (lo da la Raspberry)
+//!   motor telefonos  teléfonos vinculados
+//!   motor desvincular-telefono [#]  quita uno, o todos; deja de entrar en ese momento
+//!   motor telefono  atiende una visita del teléfono (lo llama systemd en la Raspberry)
 //! Opción: --config RUTA (por defecto %APPDATA%\Pendientes\config.toml).
 
 // Sin ventana de consola al correr desde el Programador de tareas.
@@ -33,6 +37,7 @@ mod mcp;
 mod notificar;
 mod registro;
 mod revision;
+mod telefono;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -40,7 +45,8 @@ use std::process::ExitCode;
 const AYUDA: &str =
     "Uso: motor <init|run|estado|excel|reprocesar|probar-aviso|cuentas> [--config RUTA]
        motor login [--nombre TEXTO] | motor logout [correo] | motor sin-regla [días]
-       motor revisar | motor asignar <#correo> <fila> | motor descartar <#correo>";
+       motor revisar | motor asignar <#correo> <fila> | motor descartar <#correo>
+       motor vincular-telefono | motor telefonos | motor desvincular-telefono [#]";
 
 fn main() -> ExitCode {
     consola::adjuntar();
@@ -59,7 +65,15 @@ fn main() -> ExitCode {
             // Argumentos de asignar/descartar.
             _ if matches!(
                 comando.as_deref(),
-                Some("asignar" | "descartar" | "login" | "logout" | "sin-regla" | "aviso-falla")
+                Some(
+                    "asignar"
+                        | "descartar"
+                        | "login"
+                        | "logout"
+                        | "sin-regla"
+                        | "aviso-falla"
+                        | "desvincular-telefono"
+                )
             ) =>
             {
                 extra.push(a)
@@ -95,6 +109,10 @@ fn main() -> ExitCode {
         Some("asignar") => revision::asignar(&config, &extra),
         Some("descartar") => revision::descartar(&config, &extra),
         Some("mcp") => mcp::atender(&config),
+        Some("telefono") => telefono::atender(&config),
+        Some("vincular-telefono") => telefono::vincular(&config),
+        Some("telefonos") => telefono::lista(&config),
+        Some("desvincular-telefono") => telefono::desvincular(&config, &extra),
         Some("reprocesar") => comandos::reprocesar(&config),
         _ => {
             eprintln!("{AYUDA}");

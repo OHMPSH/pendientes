@@ -155,6 +155,14 @@ export interface EstadoRaspberry {
   sinJuntar: string[];
 }
 
+/** Un dispositivo vinculado para ver Pendientes fuera de casa. */
+export interface Telefono {
+  id: number;
+  nombre: string;
+  /** «vinculado el … · entró el …» */
+  detalle: string;
+}
+
 /** Una muestra de la Raspberry, cada 5 minutos. */
 export interface Muestra {
   hora: string;
