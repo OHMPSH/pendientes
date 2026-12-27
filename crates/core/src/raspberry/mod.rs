@@ -65,6 +65,13 @@ fn con_codigo(url: &str, codigo: &str) -> String {
     }
 }
 
+/// ¿Ya se vinculó el navegador de la laptop? Cada renglón trae número, nombre y fechas.
+fn hay_windows(telefonos: &str) -> bool {
+    telefonos
+        .lines()
+        .any(|l| l.split('\t').nth(1) == Some("Windows"))
+}
+
 fn es_web(url: &str) -> bool {
     url.starts_with("http://") || url.starts_with("https://")
 }
@@ -76,7 +83,12 @@ impl Raspberry {
     pub fn dashboard(&self) -> String {
         match &self.dashboard_fuera {
             Some(d) if es_web(d) && !self.en_casa() => {
-                let codigo = self.telefono("vincular-telefono").unwrap_or_default();
+                // Solo la primera vez: un código sin usar se quedaría en el historial.
+                let codigo = match self.telefono("telefonos") {
+                    Ok(t) if !hay_windows(&t) => self.telefono("vincular-telefono"),
+                    otro => otro.map(|_| String::new()),
+                }
+                .unwrap_or_default();
                 con_codigo(d, &codigo)
             }
             _ => self.dashboard_de_casa(),
@@ -263,7 +275,7 @@ pub fn atender(db: &mut Db, mut entrada: impl Read, mut salida: impl Write) -> R
 
 #[cfg(test)]
 mod pruebas {
-    use super::con_codigo;
+    use super::{con_codigo, hay_windows};
 
     #[test]
     fn el_codigo_va_despues_del_gato() {
@@ -273,5 +285,11 @@ mod pruebas {
             format!("{u}#vincular=00123456")
         );
         assert_eq!(con_codigo(u, ""), u);
+    }
+
+    #[test]
+    fn solo_pide_codigo_la_primera_vez() {
+        assert!(!hay_windows("1\tLinux\tvinculado el 3 ene\n"));
+        assert!(hay_windows("1\tLinux\tx\n2\tWindows\tx\n"));
     }
 }
