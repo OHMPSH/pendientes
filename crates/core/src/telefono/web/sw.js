@@ -20,5 +20,9 @@ self.addEventListener("activate", (e) => {
 // Los datos nunca pasan por aquí: los pide y los guarda la página.
 self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET" || e.request.headers.has("X-Pendientes")) return;
-  e.respondWith(caches.match(e.request, { ignoreSearch: true }).catch(() => null).then((r) => r || fetch(e.request)));
+  e.respondWith(
+    caches.match(e.request, { ignoreSearch: true }).catch(() => null).then((r) => r || fetch(e.request))
+      // Si se va la red al abrir el dashboard, se regresa a la app en vez de la página de error.
+      .catch((x) => (e.request.mode === "navigate" ? Response.redirect(self.registration.scope) : Promise.reject(x))),
+  );
 });

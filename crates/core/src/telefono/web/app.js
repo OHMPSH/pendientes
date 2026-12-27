@@ -26,6 +26,7 @@ const TRAZOS = {
   mas: "M12 5v14M5 12h14",
   check: "M5 12.5l5 5 9-10",
   derecha: "M9.5 6l6 6-6 6",
+  raspberry: "M7 7h10v10H7zM10.5 10.5h3v3h-3zM9.5 7V4M14.5 7V4M9.5 20v-3M14.5 20v-3M7 9.5H4M7 14.5H4M20 9.5h-3M20 14.5h-3",
   izquierda: "M14.5 6l-6 6 6 6",
 };
 function icono(nombre, tam = 24) {
@@ -309,6 +310,13 @@ const filaCita = (c) =>
 
 // --- Pantallas --------------------------------------------------------------------------------
 
+/** El dashboard se abre aquí mismo y «Atrás» regresa; con error de red no hay qué abrir. */
+function sinDashboard(e) {
+  if (!sinRed()) return;
+  e.preventDefault();
+  avisar("Error de red. El dashboard abre cuando vuelva la conexión.");
+}
+
 function hoy(d) {
   const partes = [];
   if (d.fallas.length) {
@@ -333,6 +341,7 @@ function hoy(d) {
   const urgentes = d.pendientes.filter((p) => !p.hecho && p.limite && faltan(p.limite) <= 0);
   const deHoy = citas(d).filter((c) => c.dia === diaLocal());
   return [
+    h("a.toca.enlace", { href: "raspberry/", onclick: sinDashboard }, icono("raspberry", 22), h("span", null, "Dashboard de la Raspberry"), icono("derecha", 20)),
     h("section", null, ...partes),
     seccion("Por hacer", urgentes.length, urgentes.length ? lista(urgentes.map(filaPendiente)) : vacio("Nada vence hoy", "Lo que tenga fecha de hoy, o ya haya vencido, aparecerá aquí.")),
     deHoy.length > 0 && seccion("En tu agenda", 0, lista(deHoy.map(filaCita))),
@@ -351,7 +360,6 @@ function hoy(d) {
           ),
         ),
       ),
-    h("a.toca.enlace", { href: "raspberry/" }, "Ver cómo está la Raspberry", icono("derecha", 20)),
   ];
 }
 
@@ -465,8 +473,20 @@ function formulario(d, id) {
 }
 const volver = () => h("a.volver", { href: "#pendientes", onclick: (e) => (e.preventDefault(), atras()) }, icono("izquierda", 20), "Volver");
 
-function vincular() {
-  const error = h("p.error", { role: "alert", hidden: true });
+/** Manda el código. Devuelve "" si quedó vinculado o el motivo por el que no. */
+async function mandarCodigo(codigo) {
+  try {
+    const m = navigator.userAgent.match(/(Android|Windows|iPhone|iPad|Mac|Linux)/);
+    const r = await pedir("vincular", { codigo, nombre: m ? m[1] : "" });
+    if (r.ok) return "";
+    return r.status === 403 ? "Ese código no es o ya venció. Pide otro en tu laptop." : "La Raspberry no pudo contestar. Vuelve a intentarlo.";
+  } catch (_) {
+    return "No hay conexión con la Raspberry. Revisa tu internet y vuelve a intentarlo.";
+  }
+}
+
+function vincular(motivo) {
+  const error = h("p.error", { role: "alert", hidden: !motivo }, motivo);
   const boton = h("button.boton.principal.ancho", null, "Vincular dispositivo");
   const falla = (t) => {
     error.textContent = t;
@@ -479,19 +499,14 @@ function vincular() {
     boton.disabled = true;
     boton.textContent = "Vinculando…";
     error.hidden = true;
-    try {
-      const m = navigator.userAgent.match(/(Android|Windows|iPhone|iPad|Mac|Linux)/);
-      const r = await pedir("vincular", { codigo, nombre: m ? m[1] : "" });
-      if (r.ok) {
-        sinVincular = false;
-        history.replaceState(null, "", "#hoy");
-        pintar();
-        return sincronizar();
-      }
-      falla(r.status === 403 ? "Ese código no es o ya venció. Pide otro en tu laptop." : "La Raspberry no pudo contestar. Vuelve a intentarlo.");
-    } catch (_) {
-      falla("No hay conexión con la Raspberry. Revisa tu internet y vuelve a intentarlo.");
+    const no = await mandarCodigo(codigo);
+    if (!no) {
+      sinVincular = false;
+      history.replaceState(null, "", "#hoy");
+      pintar();
+      return sincronizar();
     }
+    falla(no);
     boton.disabled = false;
     boton.textContent = "Vincular dispositivo";
   };
@@ -615,6 +630,25 @@ document.addEventListener("visibilitychange", () => {
   else if (Date.now() - visto > 60000 || cola.length || sinRed()) sincronizar();
 });
 
-pintar();
-sincronizar();
+/** La app de la laptop abre el dashboard con un código recién pedido: así no hay que escribirlo.
+    Va después del #, que nunca viaja por la red, y se borra de la dirección antes de usarlo. */
+async function vincularSolo(codigo) {
+  history.replaceState(null, "", "#hoy");
+  const no = await mandarCodigo(codigo);
+  if (!no) return location.replace("raspberry/");
+  if (!copia) {
+    sinVincular = true;
+    document.getElementById("pantalla").replaceChildren(vincular(no));
+  } else {
+    pintar();
+    sincronizar();
+  }
+}
+
+const codigoDeLaptop = /^#vincular=(\d{8})$/.exec(location.hash);
+if (codigoDeLaptop) vincularSolo(codigoDeLaptop[1]);
+else {
+  pintar();
+  sincronizar();
+}
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
