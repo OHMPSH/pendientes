@@ -73,6 +73,7 @@ Centro personal de seguimiento de postulaciones. Motor en Rust; app Tauri en la 
   (versión 1); `motor aviso-falla <id>` la guarda y la manda por ntfy una sola vez. Nunca se avisa si todo está bien ni cuando se arregla.
 - Teléfono (`crates/core/src/telefono/`): página web en la Raspberry detrás de Nginx y Tailscale Funnel. Nunca manda
   el texto de los correos, no guarda cambios sin conexión, solo usa Claude con el botón «Actualizar» (`pendientes-pedido.path`) y solo contesta a teléfonos vinculados (`telefono.db`, solo huellas de las llaves).
+  Presupuesto (`dinero.rs`, `web/presupuesto.js`): viaja solo el mes y lo ya sumado; desde ahí se anotan movimientos y abonos, lo demás se edita en la laptop.
   Funnel apunta a 127.0.0.1:8444, nunca al 443 de la casa. Órdenes: `motor vincular-telefono|telefonos|desvincular-telefono [#]`.
 - `motor revisar-ahora|sincronizar|estrenar-raspberry` (laptop) · `redactar|intercambiar|claude` (Raspberry).
 

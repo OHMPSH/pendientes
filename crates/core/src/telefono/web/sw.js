@@ -1,6 +1,6 @@
 // Guarda la página en el teléfono: abre al instante y sin conexión. La versión la pone el motor.
 const VERSION = "pendientes-{version}";
-const PAGINA = ["./", "app.js", "estilo.css", "manifest.webmanifest", "onest.woff2", "icono-192.png"];
+const PAGINA = ["./", "app.js", "presupuesto.js", "estilo.css", "manifest.webmanifest", "onest.woff2", "icono-192.png"];
 
 self.addEventListener("install", (e) => {
   // reload: directo de la Raspberry, sin copias viejas del navegador.

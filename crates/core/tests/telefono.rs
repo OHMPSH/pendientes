@@ -1,6 +1,6 @@
 //! La visita del teléfono: vincular, entrar solo con llave, ver los datos y guardar cambios.
 
-use pendientes_core::db::{Db, PendienteGuardar};
+use pendientes_core::db::{Db, Deuda, PendienteGuardar};
 use pendientes_core::resumen_dia;
 use pendientes_core::telefono::acceso::Accesos;
 use pendientes_core::telefono::{atender, ruta_accesos};
@@ -302,4 +302,44 @@ fn deseos_desde_el_telefono() {
         json!([{"id": "d3", "tipo": "deseo_cumplido", "deseo": id, "cumplido": true}]),
     );
     assert_eq!(d["deseos"][0]["cumplido"], json!(true));
+}
+
+#[test]
+fn presupuesto_y_movimientos_desde_el_telefono() {
+    let p = Prueba::nueva();
+    let llave = p.vinculado();
+    p.db().guardar_salario(1_000_000, "mes").unwrap();
+    let deuda = p
+        .db()
+        .guardar_deuda(&Deuda {
+            id: None,
+            nombre: "Tarjeta".into(),
+            total: 50_000,
+            pago: 10_000,
+            dia: Some(28),
+        })
+        .unwrap();
+    let mov = |id: &str, monto: i64, apartado: Value, deuda: Value| {
+        json!({"id": id, "tipo": "movimiento_nuevo", "clase": "egreso", "monto": monto,
+               "concepto": "Abono", "dia": "2026-12-26", "apartado": apartado, "deuda": deuda})
+    };
+    let abono = mov("m1", 10_000, Value::Null, json!(deuda));
+    // Repetido por un corte de red: se anota una sola vez.
+    p.cambiar(&llave, json!([abono]));
+    let d = p.cambiar(
+        &llave,
+        json!([
+            abono,
+            mov("m2", 0, Value::Null, Value::Null),
+            mov("m3", 100, json!(999), Value::Null),
+            mov("m4", 100, Value::Null, json!(999)),
+            mov("m5", 2_500, Value::Null, Value::Null)
+        ]),
+    );
+    assert_eq!(d["rechazados"].as_array().unwrap().len(), 3);
+    let x = &d["presupuesto"];
+    assert_eq!(x["salario"], json!(1_000_000));
+    assert_eq!(x["deudas"][0]["saldo"], json!(40_000));
+    assert_eq!(x["movimientos"].as_array().unwrap().len(), 2);
+    assert_eq!(p.db().presupuesto().unwrap().movimientos.len(), 2);
 }

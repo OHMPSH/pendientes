@@ -113,6 +113,24 @@ summary { display: flex; align-items: center; min-height: 48px; color: var(--ace
 .sangria { display: grid; flex: none; place-items: center; width: 56px; color: var(--texto-2); }
 .fila .sola { padding-left: 16px; }
 
+/* Presupuesto */
+.tarde { color: var(--peligro); }
+.bloque { padding: 16px; border-radius: 20px; background: var(--tarjeta); }
+.grande { font-size: 1.75rem; font-weight: 600; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.franja { display: flex; gap: 2px; height: 10px; margin-top: 16px; border-radius: 5px; overflow: hidden; background: var(--presionado); }
+.franja i { min-width: 2px; }
+.renglon { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.renglon span:first-child { font-weight: 500; }
+.renglon span:last-child { flex: none; max-width: 65%; font-variant-numeric: tabular-nums; text-align: right; }
+.renglon small { color: var(--texto-2); font-size: 0.875rem; }
+.renglon + .renglon { margin-top: 10px; }
+.total { padding-top: 10px; border-top: 1px solid var(--borde); font-weight: 600; }
+.apartado { padding: 14px 16px; }
+.apartado .boton { margin-top: 12px; }
+.avance { height: 6px; margin: 10px 0 8px; border-radius: 3px; overflow: hidden; background: var(--presionado); }
+.avance i { display: block; height: 100%; border-radius: 3px; }
+.monto { flex: none; padding-right: 16px; font-weight: 500; font-variant-numeric: tabular-nums; }
+
 /* Botones */
 .boton { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 20px; border-radius: 14px; background: var(--tarjeta-2); font-weight: 600; text-align: center; }
 .boton:active { background: var(--presionado); }

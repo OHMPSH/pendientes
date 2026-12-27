@@ -7,7 +7,8 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::acceso::Accesos;
-use crate::db::{Db, DeseoGuardar, PendienteGuardar};
+use super::dinero;
+use crate::db::{Db, DeseoGuardar, Movimiento, PendienteGuardar};
 use crate::error::{Error, Resultado};
 use crate::mcp::{es_de_acceso, sin_digitos};
 use crate::raspberry::fallas;
@@ -135,6 +136,7 @@ pub fn datos(db: &Db, base: &Path, ahora: i64) -> Resultado<Value> {
         "habitos": habitos,
         "eventos": eventos,
         "pagos": pagos,
+        "presupuesto": dinero::presupuesto(db, &hoy)?,
         "deseos": deseos,
         "postulaciones": postulaciones,
         "correos": correos,
@@ -210,6 +212,15 @@ enum Que {
     DeseoNuevo {
         nombre: String,
         clase: String,
+    },
+    /// Un gasto, un ingreso o el abono de una deuda.
+    MovimientoNuevo {
+        clase: String,
+        monto: i64,
+        concepto: String,
+        dia: String,
+        apartado: Option<i64>,
+        deuda: Option<i64>,
     },
     FallasVistas,
 }
@@ -354,6 +365,26 @@ fn uno(db: &Db, que: &Que, ahora: i64) -> Resultado<()> {
                 ahora,
             )?;
         }
+        Que::MovimientoNuevo {
+            clase,
+            monto,
+            concepto,
+            dia,
+            apartado,
+            deuda,
+        } => dinero::anotar(
+            db,
+            Movimiento {
+                id: None,
+                dia: dia.clone(),
+                tipo: clase.clone(),
+                monto: *monto,
+                concepto: concepto.trim().chars().take(LARGO_TITULO).collect(),
+                apartado_id: *apartado,
+                deuda_id: *deuda,
+                suscripcion_id: None,
+            },
+        )?,
         Que::FallasVistas => fallas::vistas(db)?,
     }
     Ok(())

@@ -6,6 +6,7 @@
 
 pub mod acceso;
 pub mod datos;
+mod dinero;
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
@@ -36,6 +37,11 @@ const PAGINA: &[(&str, &str, &[u8])] = &[
         "/app.js",
         "text/javascript; charset=utf-8",
         include_bytes!("web/app.js"),
+    ),
+    (
+        "/presupuesto.js",
+        "text/javascript; charset=utf-8",
+        include_bytes!("web/presupuesto.js"),
     ),
     (
         "/estilo.css",

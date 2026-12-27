@@ -27,6 +27,7 @@ const TRAZOS = {
   rutina: "M4 12a8 8 0 0 1 13.7-5.6L20 8.5M20 4v4.5h-4.5M20 12a8 8 0 0 1-13.7 5.6L4 15.5M4 20v-4.5h4.5",
   deseos: "M12 4l2.4 5 5.4.7-4 3.7 1 5.4L12 16.2l-4.8 2.6 1-5.4-4-3.7 5.4-.7z",
   postulaciones: "M4 8h16v11H4zM9 8V5h6v3M4 13h16",
+  presupuesto: "M4 7h16v11H4zM4 7l11-3v3M15.5 12.5h.01",
   mas: "M12 5v14M5 12h14",
   check: "M5 12.5l5 5 9-10",
   derecha: "M9.5 6l6 6-6 6",
@@ -52,8 +53,11 @@ const formato = (o) => new Intl.DateTimeFormat("es-MX", o);
 const F_LARGA = formato({ weekday: "long", day: "numeric", month: "long" });
 const F_CORTA = formato({ day: "numeric", month: "short" });
 const F_HORA = formato({ hour: "numeric", minute: "2-digit" });
-const F_DINERO = new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", minimumFractionDigits: 0, maximumFractionDigits: 2 });
-const dinero = (centavos) => F_DINERO.format(centavos / 100);
+const pesos = (decimales) => new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", minimumFractionDigits: decimales, maximumFractionDigits: decimales });
+const F_PESOS = pesos(0);
+const F_CENTAVOS = pesos(2);
+/** "$350" o "$99.50". */
+const dinero = (centavos) => (centavos % 100 ? F_CENTAVOS : F_PESOS).format(centavos / 100);
 const dos = (n) => String(n).padStart(2, "0");
 const diaLocal = (d = new Date()) => `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}`;
 const mediodia = (dia) => new Date(`${dia}T12:00:00`);
@@ -109,7 +113,7 @@ function guardar(clave, valor) {
 /** Lo último que mandó la Raspberry, y cuándo. */
 let copia = guardado("copia", null);
 // La que guardó una versión anterior no trae todo: se pide completa.
-if (copia && !copia.datos.deseos) copia = null;
+if (copia && !copia.datos.presupuesto) copia = null;
 /** Cambios en camino; si la red se corta justo al mandarlos, se quedan y se repiten. */
 let cola = guardado("cola", []);
 let sinVincular = false;
@@ -134,7 +138,14 @@ function vista() {
     } else if (c.tipo === "correo_leido") d.correos.forEach((x) => x.id === c.correo && (x.urgente = false));
     else if (c.tipo === "deseo_cumplido") d.deseos.forEach((x) => x.id === c.deseo && (x.cumplido = c.cumplido));
     else if (c.tipo === "deseo_nuevo") d.deseos.unshift({ id: c.id, nombre: c.nombre, tipo: c.clase, nota: "", prioridad: 2, enviando: true });
-    else if (c.tipo === "fallas_vistas") d.fallas = d.fallas.filter((f) => f.sigue);
+    else if (c.tipo === "movimiento_nuevo") {
+      const deuda = d.presupuesto.deudas.find((x) => x.id === c.deuda);
+      const ahorro = d.presupuesto.apartados.find((x) => x.clase === "ahorro");
+      if (deuda) deuda.saldo = Math.max(0, deuda.saldo - c.monto);
+      if (ahorro && c.apartado === ahorro.id) d.presupuesto.ahorrado += c.monto;
+      const deDeudas = d.presupuesto.apartados.find((x) => x.clase === "deudas");
+      d.presupuesto.movimientos.unshift({ id: c.id, dia: c.dia, tipo: c.clase, monto: c.monto, concepto: c.concepto, apartado: deuda && deDeudas ? deDeudas.id : c.apartado, deuda: c.deuda, enviando: true });
+    } else if (c.tipo === "fallas_vistas") d.fallas = d.fallas.filter((f) => f.sigue);
   }
   d.pendientes.sort((a, b) => (a.limite || "9").localeCompare(b.limite || "9") || b.prioridad - a.prioridad);
   return d;
@@ -530,13 +541,14 @@ function mas(d) {
       "section",
       null,
       lista([
+        fila("presupuesto", "Presupuesto", "Tu dinero del mes, cobros y deudas"),
         fila("rutina", "Rutina", deHoy.length ? `${deHoy.filter(hechoHoy).length} de ${deHoy.length} hábitos de hoy` : "Hoy no toca ningún hábito"),
         fila("deseos", "Deseos", deseos ? `${deseos} en tu lista` : "Tu lista está vacía"),
         fila("postulaciones", "Postulaciones", `${activas} ${activas === 1 ? "activa" : "activas"}${d.conTrabajo ? ", solo las que pagan más" : ""}`),
       ]),
     ),
     dashboard(),
-    h("p.dato", null, "El presupuesto y los ajustes están en la app de tu laptop."),
+    h("p.dato", null, "Los ajustes están en la app de tu laptop."),
   ];
 }
 const dashboard = () => h("a.toca.enlace", { href: "raspberry/", onclick: sinDashboard }, icono("raspberry", 22), h("span", null, "Dashboard de la Raspberry"), icono("derecha", 20));
@@ -698,9 +710,9 @@ function vincular(motivo) {
 
 const PANTALLAS = { hoy: ["Hoy", hoy], calendario: ["Calendario", calendario], pendientes: ["Pendientes", pendientes], mas: ["Más", mas] };
 /** Se abren desde «Más». */
-const DENTRO = { rutina: ["Rutina", rutina], deseos: ["Deseos", deseos], postulaciones: ["Postulaciones", postulaciones] };
+const DENTRO = { presupuesto: ["Presupuesto", presupuesto], rutina: ["Rutina", rutina], deseos: ["Deseos", deseos], postulaciones: ["Postulaciones", postulaciones] };
 const actual = () => location.hash.slice(1) || "hoy";
-const esFormulario = (r) => r === "nuevo" || r === "deseo" || r.startsWith("pendiente-");
+const esFormulario = (r) => r === "nuevo" || r === "deseo" || r === "movimiento" || /^(pendiente|abono)-/.test(r);
 /** Cuántas pantallas se abrieron encima: cada entrada del historial guarda su lugar. */
 const dentro = () => (history.state && history.state.dentro) || 0;
 function ir(ruta) {
@@ -714,6 +726,7 @@ function cambiarPor(ruta) {
 /** Vuelve a donde estaba; si se abrió directo aquí, a la lista. */
 function atras() {
   if (dentro()) history.back();
+  else if (actual() === "movimiento" || actual().startsWith("abono-")) cambiarPor("presupuesto");
   else cambiarPor(DENTRO[actual()] || actual() === "deseo" ? "mas" : "pendientes");
 }
 
@@ -758,18 +771,21 @@ function pintar() {
   }
   const d = vista();
   if (esFormulario(ruta)) {
-    main.replaceChildren(...(ruta === "deseo" ? nuevoDeseo() : formulario(d, ruta === "nuevo" ? 0 : Number(ruta.slice(10)))).filter(Boolean));
+    const [cual, id] = ruta.split("-");
+    const hecho = cual === "deseo" ? nuevoDeseo() : cual === "movimiento" || cual === "abono" ? nuevoMovimiento(d, Number(id)) : formulario(d, Number(id) || 0);
+    main.replaceChildren(...hecho.filter(Boolean));
     scrollTo(0, 0);
-    if (ruta === "nuevo" || ruta === "deseo") main.querySelector("[name=titulo]").focus();
+    const primero = main.querySelector(ruta === "movimiento" ? "[name=monto]" : ruta === "nuevo" || ruta === "deseo" ? "[name=titulo]" : "none");
+    if (primero) primero.focus();
     return;
   }
   const [titulo, hacer] = PANTALLAS[ruta] || DENTRO[ruta] || PANTALLAS.hoy;
-  const nuevo = hacer === deseos ? "deseo" : [hoy, pendientes, calendario].includes(hacer) ? "nuevo" : "";
+  const nuevo = hacer === deseos ? "deseo" : hacer === presupuesto ? "movimiento" : [hoy, pendientes, calendario].includes(hacer) ? "nuevo" : "";
   main.replaceChildren(
     ...(DENTRO[ruta] ? [volver()] : []),
     h("header.cabeza", null, h("h1", null, titulo === "Hoy" ? mayuscula(F_LARGA.format(new Date()).replace(",", "")) : titulo), h("div.estado", { id: "estado" })),
     ...hacer(d).filter(Boolean),
-    ...(nuevo ? [h("button.boton.principal.nuevo", { onclick: () => ir(nuevo), "aria-label": nuevo === "deseo" ? "Nuevo deseo" : "Nuevo pendiente" }, icono("mas", 22), "Nuevo")] : []),
+    ...(nuevo ? [h("button.boton.principal.nuevo", { onclick: () => ir(nuevo), "aria-label": { deseo: "Nuevo deseo", movimiento: "Nuevo movimiento", nuevo: "Nuevo pendiente" }[nuevo] }, icono("mas", 22), "Nuevo")] : []),
   );
   estado();
   const vencen = d.pendientes.filter((p) => !p.hecho && p.limite && faltan(p.limite) <= 0).length;
