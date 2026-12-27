@@ -52,6 +52,8 @@ const formato = (o) => new Intl.DateTimeFormat("es-MX", o);
 const F_LARGA = formato({ weekday: "long", day: "numeric", month: "long" });
 const F_CORTA = formato({ day: "numeric", month: "short" });
 const F_HORA = formato({ hour: "numeric", minute: "2-digit" });
+const F_DINERO = new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", minimumFractionDigits: 0, maximumFractionDigits: 2 });
+const dinero = (centavos) => F_DINERO.format(centavos / 100);
 const dos = (n) => String(n).padStart(2, "0");
 const diaLocal = (d = new Date()) => `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}`;
 const mediodia = (dia) => new Date(`${dia}T12:00:00`);
@@ -344,7 +346,7 @@ function citas(d) {
       r.push({ dia, hora: e.todo_el_dia || !empieza ? "" : e.inicio, fin: e.todo_el_dia ? "" : e.fin, titulo: e.titulo, dato: e.lugar });
     }
   }
-  for (const p of d.pagos) r.push({ dia: p.dia, hora: "", titulo: p.cancelar ? `Cancelar ${p.nombre}` : p.nombre, dato: p.cancelar ? "Antes del cobro de este día" : "Pago" });
+  for (const p of d.pagos) r.push({ dia: p.dia, hora: "", titulo: p.cancelar ? `Cancelar ${p.nombre}` : p.nombre, dato: p.cancelar ? "Antes del cobro de este día" : `Pago · ${dinero(p.monto)}` });
   for (const c of d.correos) {
     if (!c.limite || c.conPendiente) continue;
     r.push({ dia: c.limite, hora: "", titulo: c.categoria === "pago" ? remitente(c.remitente) : c.asunto, dato: c.categoria === "pago" ? "Pago que llegó por correo" : "Llegó por correo" });
@@ -534,7 +536,7 @@ function mas(d) {
       ]),
     ),
     dashboard(),
-    h("p.dato", null, "Presupuesto y Ajustes se quedan en la app de tu laptop."),
+    h("p.dato", null, "El presupuesto y los ajustes están en la app de tu laptop."),
   ];
 }
 const dashboard = () => h("a.toca.enlace", { href: "raspberry/", onclick: sinDashboard }, icono("raspberry", 22), h("span", null, "Dashboard de la Raspberry"), icono("derecha", 20));

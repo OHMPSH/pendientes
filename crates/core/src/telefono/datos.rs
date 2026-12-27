@@ -25,7 +25,7 @@ const LARGO_TITULO: usize = 300;
 /// Lo que tarda, como mucho, un resumen pedido desde el teléfono.
 const ESPERA_RESUMEN: i64 = 240;
 
-/// Todo lo que muestra el teléfono. Sin montos del presupuesto ni el texto de los correos.
+/// Todo lo que muestra el teléfono. Nunca el texto de los correos.
 pub fn datos(db: &Db, base: &Path, ahora: i64) -> Resultado<Value> {
     let hoy = dia_de(ahora).to_string();
     let con_trabajo = trabajo::con_trabajo(db)?;
@@ -61,7 +61,9 @@ pub fn datos(db: &Db, base: &Path, ahora: i64) -> Resultado<Value> {
     let pagos: Vec<Value> = db
         .cobros_proximos(&hoy, DIAS_DESPUES)?
         .into_iter()
-        .map(|c| json!({"nombre": c.nombre, "dia": c.dia, "cancelar": c.cancelar}))
+        .map(
+            |c| json!({"nombre": c.nombre, "dia": c.dia, "monto": c.monto, "cancelar": c.cancelar}),
+        )
         .collect();
     let deseos: Vec<Value> = db
         .deseos()?
