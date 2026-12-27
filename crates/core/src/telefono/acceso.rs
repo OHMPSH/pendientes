@@ -6,6 +6,7 @@ use std::path::Path;
 use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
 use sha2::{Digest, Sha256};
 
+use crate::avisos::push::{self, Canal, Destino};
 use crate::error::{Error, Resultado};
 use crate::tiempo::iso;
 
@@ -16,6 +17,9 @@ const INTENTOS: i64 = 5;
 const ANOTAR_CADA: i64 = 3600;
 /// Los cambios ya recibidos se recuerdan 60 días.
 const RECORDAR: i64 = 60 * 86_400;
+/// Teléfonos a los que se avisa: los que entraron más recientemente. Así la copia de la laptop cabe
+/// en el Credential Manager.
+const CON_AVISOS: i64 = 2;
 
 pub struct Accesos {
     conn: Connection,
@@ -68,7 +72,11 @@ impl Accesos {
              CREATE TABLE IF NOT EXISTS telefonos (id INTEGER PRIMARY KEY, nombre TEXT NOT NULL,
                  huella TEXT NOT NULL UNIQUE, vinculado INTEGER NOT NULL, visto INTEGER NOT NULL);
              CREATE TABLE IF NOT EXISTS recibidos (id TEXT PRIMARY KEY, cuando INTEGER NOT NULL)
-                 WITHOUT ROWID;",
+                 WITHOUT ROWID;
+             CREATE TABLE IF NOT EXISTS avisos (telefono INTEGER PRIMARY KEY,
+                 direccion TEXT NOT NULL, llave TEXT NOT NULL, secreto TEXT NOT NULL);
+             CREATE TABLE IF NOT EXISTS firma_avisos (id INTEGER PRIMARY KEY CHECK (id = 1),
+                 clave TEXT NOT NULL);",
         )?;
         Ok(Accesos { conn })
     }
@@ -154,10 +162,88 @@ impl Accesos {
     /// Quita un teléfono, o todos. Su llave deja de servir en ese momento.
     pub fn desvincular(&self, id: Option<i64>) -> Resultado<usize> {
         self.conn.execute("DELETE FROM codigo", [])?;
+        self.conn.execute(
+            "DELETE FROM avisos WHERE ?1 IS NULL OR telefono = ?1",
+            params![id],
+        )?;
         Ok(self.conn.execute(
             "DELETE FROM telefonos WHERE ?1 IS NULL OR id = ?1",
             params![id],
         )?)
+    }
+
+    /// Clave con la que se firman los avisos. Se crea la primera vez.
+    fn firma(&self) -> Resultado<String> {
+        let leer = || {
+            self.conn
+                .query_row("SELECT clave FROM firma_avisos", [], |f| f.get(0))
+                .optional()
+        };
+        if let Some(c) = leer()? {
+            return Ok(c);
+        }
+        // Si otra visita la creó al mismo tiempo, vale la suya.
+        self.conn.execute(
+            "INSERT OR IGNORE INTO firma_avisos VALUES (1, ?1)",
+            [push::nueva_firma()?],
+        )?;
+        leer()?.ok_or_else(|| Error::Secretos("no se guardó la clave de avisos".into()))
+    }
+
+    /// Para la página: la clave pública y la dirección con la que este teléfono recibe avisos.
+    pub(super) fn avisos_de(&self, llave: &str) -> Resultado<(String, String)> {
+        let activo: Option<String> = self
+            .conn
+            .query_row(
+                "SELECT direccion FROM avisos JOIN telefonos ON id = telefono WHERE huella = ?1",
+                [huella(llave)],
+                |f| f.get(0),
+            )
+            .optional()?;
+        Ok((push::publica(&self.firma()?)?, activo.unwrap_or_default()))
+    }
+
+    /// Activa los avisos de un teléfono, o los quita con `None`.
+    pub(super) fn guardar_avisos(&self, llave: &str, d: Option<&Destino>) -> Resultado<()> {
+        let de = huella(llave);
+        match d {
+            Some(d) => self.conn.execute(
+                "INSERT OR REPLACE INTO avisos
+                 SELECT id, ?2, ?3, ?4 FROM telefonos WHERE huella = ?1",
+                params![de, d.direccion, d.llave, d.secreto],
+            )?,
+            None => self.conn.execute(
+                "DELETE FROM avisos WHERE telefono IN (SELECT id FROM telefonos WHERE huella = ?1)",
+                [de],
+            )?,
+        };
+        Ok(())
+    }
+
+    /// Lo necesario para avisar a los teléfonos. Lleva una clave secreta.
+    pub fn canal(&self) -> Resultado<Canal> {
+        let mut st = self.conn.prepare(
+            "SELECT direccion, llave, secreto FROM avisos JOIN telefonos ON id = telefono
+             ORDER BY visto DESC, id DESC LIMIT ?1",
+        )?;
+        let filas = st.query_map([CON_AVISOS], |f| {
+            Ok(Destino {
+                direccion: f.get(0)?,
+                llave: f.get(1)?,
+                secreto: f.get(2)?,
+            })
+        })?;
+        Ok(Canal {
+            firma: self.firma()?,
+            destinos: filas.collect::<Result<_, _>>()?,
+        })
+    }
+
+    /// Esa dirección ya no existe para el servicio de avisos.
+    pub fn quitar_destino(&self, direccion: &str) -> Resultado<()> {
+        self.conn
+            .execute("DELETE FROM avisos WHERE direccion = ?1", [direccion])?;
+        Ok(())
     }
 
     /// Un cambio puede llegar dos veces si se perdió la respuesta.

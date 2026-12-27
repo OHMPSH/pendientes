@@ -343,3 +343,46 @@ fn presupuesto_y_movimientos_desde_el_telefono() {
     assert_eq!(x["movimientos"].as_array().unwrap().len(), 2);
     assert_eq!(p.db().presupuesto().unwrap().movimientos.len(), 2);
 }
+
+#[test]
+fn las_notificaciones_se_activan_por_telefono_y_se_van_con_el() {
+    let p = Prueba::nueva();
+    let llave = p.vinculado();
+    let datos = |llave: &str| -> Value {
+        serde_json::from_str(&p.pedir("GET", "/datos", llave, "").1).unwrap()
+    };
+    let d = json!({
+        "direccion": "https://fcm.googleapis.com/fcm/send/abc",
+        "llave": "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
+        "secreto": "BTBZMqHH6r4Tts7J_aSIgg"
+    });
+    let clave = datos(&llave)["avisos"]["clave"].clone();
+    assert_eq!(clave.as_str().unwrap().len(), 87);
+    assert_eq!(datos(&llave)["avisos"]["activo"], json!(""));
+
+    // Sin vincular, o hacia otro equipo de la casa, no se acepta.
+    let r = p.pedir("POST", "/avisos", "x", &d.to_string()).0;
+    assert!(r.starts_with("HTTP/1.1 401"));
+    let mut mala = d.clone();
+    mala["direccion"] = json!("https://192.168.1.1/x");
+    let r = p.pedir("POST", "/avisos", &llave, &mala.to_string()).0;
+    assert!(r.starts_with("HTTP/1.1 400"));
+    assert!(p.accesos().canal().unwrap().destinos.is_empty());
+
+    let r = p.pedir("POST", "/avisos", &llave, &d.to_string()).0;
+    assert!(r.starts_with("HTTP/1.1 200"));
+    let x = datos(&llave);
+    assert_eq!(x["avisos"]["activo"], d["direccion"]);
+    assert_eq!(x["avisos"]["clave"], clave);
+    // La clave secreta nunca sale por la página.
+    let canal = p.accesos().canal().unwrap();
+    assert!(!x.to_string().contains(&canal.firma));
+    // Cabe en el Credential Manager de la laptop (2560 bytes) aunque la dirección sea larga.
+    assert!(canal.a_texto().unwrap().len() < 700);
+
+    p.pedir("POST", "/avisos", &llave, "{}");
+    assert!(p.accesos().canal().unwrap().destinos.is_empty());
+    p.pedir("POST", "/avisos", &llave, &d.to_string());
+    p.accesos().desvincular(None).unwrap();
+    assert!(p.accesos().canal().unwrap().destinos.is_empty());
+}

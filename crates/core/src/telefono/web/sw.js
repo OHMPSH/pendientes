@@ -1,6 +1,6 @@
 // Guarda la página en el teléfono: abre al instante y sin conexión. La versión la pone el motor.
 const VERSION = "pendientes-{version}";
-const PAGINA = ["./", "app.js", "presupuesto.js", "estilo.css", "manifest.webmanifest", "onest.woff2", "icono-192.png"];
+const PAGINA = ["./", "app.js", "avisos.js", "presupuesto.js", "estilo.css", "manifest.webmanifest", "onest.woff2", "icono-192.png"];
 
 self.addEventListener("install", (e) => {
   // reload: directo de la Raspberry, sin copias viejas del navegador.
@@ -14,6 +14,30 @@ self.addEventListener("activate", (e) => {
       .keys()
       .then((k) => Promise.all(k.filter((x) => x !== VERSION).map((x) => caches.delete(x))))
       .then(() => self.clients.claim()),
+  );
+});
+
+// Un aviso de la Raspberry. Llega cifrado y el navegador lo descifra; con el mismo id reemplaza al anterior.
+self.addEventListener("push", (e) => {
+  let a = {};
+  try {
+    a = e.data.json();
+  } catch (_) {
+    // Sin texto que leer, se avisa igual: el navegador exige mostrar algo.
+  }
+  e.waitUntil(self.registration.showNotification(a.titulo || "Pendientes", { body: a.cuerpo || "Hay algo nuevo.", tag: a.id || "pendientes", icon: "icono-192.png", lang: "es-MX" }));
+});
+
+// Al tocarlo se abre el resumen completo, en la app si ya estaba abierta.
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  e.waitUntil(
+    self.clients.matchAll({ type: "window" }).then((v) => {
+      const app = v.find((c) => new URL(c.url).pathname === new URL(self.registration.scope).pathname);
+      if (!app) return self.clients.openWindow("./#resumen");
+      app.postMessage("resumen");
+      return app.focus();
+    }),
   );
 });
 

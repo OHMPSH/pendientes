@@ -70,7 +70,19 @@ pub fn hacer(cfg: &Config, db: &Db, ahora: i64) -> Resultado<ResumenDia> {
     terminar(db, redactado, ahora)
 }
 
-/// Lo que se manda al teléfono. El corto solo dice cuántas cosas hay; el completo agrega la
+/// Lo que lleva la notificación de la app del teléfono: todo y con montos, porque va cifrada hasta
+/// él. Primero lo importante.
+pub fn para_la_app(r: &ResumenDia) -> String {
+    let mut texto = r.frase.clone();
+    let (importante, resto): (Vec<_>, Vec<_>) = r.explicacion.iter().partition(|x| x.importante);
+    for x in importante.into_iter().chain(resto) {
+        texto.push_str("\n• ");
+        texto.push_str(&x.texto);
+    }
+    texto
+}
+
+/// Lo que se manda por ntfy. El corto solo dice cuántas cosas hay; el completo agrega la
 /// explicación. Ninguno lleva montos.
 pub fn para_celular(r: &ResumenDia, completo: bool) -> String {
     let mut texto = r.frase.clone();

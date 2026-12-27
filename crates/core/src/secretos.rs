@@ -42,6 +42,27 @@ mod sistema {
         keyring::Entry::new(SERVICIO, cuenta).map_err(|e| Error::Secretos(e.to_string()))
     }
 
+    /// Copia de los teléfonos con notificaciones y su clave, para avisar sin la Raspberry.
+    fn avisos() -> Resultado<keyring::Entry> {
+        keyring::Entry::new("pendientes-avisos", "telefonos")
+            .map_err(|e| Error::Secretos(e.to_string()))
+    }
+
+    pub fn guardar_avisos(texto: &str) -> Resultado<()> {
+        // Como bytes caben el doble que como texto.
+        avisos()?
+            .set_secret(texto.as_bytes())
+            .map_err(|e| Error::Secretos(e.to_string()))
+    }
+
+    pub fn leer_avisos() -> Resultado<Option<String>> {
+        match avisos()?.get_secret() {
+            Ok(b) => Ok(String::from_utf8(b).ok()),
+            Err(keyring::Error::NoEntry) => Ok(None),
+            Err(e) => Err(Error::Secretos(e.to_string())),
+        }
+    }
+
     pub fn guardar_token(cuenta: &str, token: &str) -> Resultado<()> {
         entrada(cuenta)?
             .set_password(token)
@@ -96,6 +117,8 @@ mod sistema {
 }
 
 pub use sistema::{borrar_token, guardar_token, leer_token};
+#[cfg(windows)]
+pub use sistema::{guardar_avisos, leer_avisos};
 
 #[cfg(test)]
 mod pruebas {

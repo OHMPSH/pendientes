@@ -12,9 +12,10 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
-use serde_json::json;
+use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
+use crate::avisos::push::Destino;
 use crate::db::Db;
 use crate::error::Resultado;
 use acceso::{Accesos, hexa};
@@ -42,6 +43,11 @@ const PAGINA: &[(&str, &str, &[u8])] = &[
         "/presupuesto.js",
         "text/javascript; charset=utf-8",
         include_bytes!("web/presupuesto.js"),
+    ),
+    (
+        "/avisos.js",
+        "text/javascript; charset=utf-8",
+        include_bytes!("web/avisos.js"),
     ),
     (
         "/estilo.css",
@@ -229,7 +235,7 @@ fn responder(p: &Pedido, base: &Path, ahora: i64) -> Resultado<Respuesta> {
                 Respuesta::error("401 Unauthorized", "Este dispositivo no está vinculado.")
             })
         }
-        ("GET", "/datos") | ("POST", "/cambios" | "/resumen") if p.propio => {
+        ("GET", "/datos") | ("POST", "/cambios" | "/resumen" | "/avisos") if p.propio => {
             let accesos = accesos()?;
             let llave = p.llave.as_deref().unwrap_or_default();
             if !accesos.validar(llave, ahora)? {
@@ -239,7 +245,8 @@ fn responder(p: &Pedido, base: &Path, ahora: i64) -> Resultado<Respuesta> {
                 ));
             }
             let mut r = match p.ruta.as_str() {
-                "/datos" => enviar(base, p, ahora)?,
+                "/datos" => enviar(base, &accesos, p, ahora)?,
+                "/avisos" => activar_avisos(&accesos, p)?,
                 "/resumen" => {
                     datos::pedir_resumen(&Db::abrir_lectura(base)?, base, ahora)?;
                     Respuesta::json("200 OK", json!({}))
@@ -287,8 +294,35 @@ fn con_etiqueta(p: &Pedido, cache: &str, tipo: &'static str, cuerpo: Vec<u8>) ->
     }
 }
 
-fn enviar(base: &Path, p: &Pedido, ahora: i64) -> Resultado<Respuesta> {
-    let cuerpo = datos::datos(&Db::abrir_lectura(base)?, base, ahora)?
+/// Los datos y si este teléfono recibe avisos.
+fn todo(db: &Db, base: &Path, accesos: &Accesos, p: &Pedido, ahora: i64) -> Resultado<Value> {
+    let mut todo = datos::datos(db, base, ahora)?;
+    let (clave, activo) = accesos.avisos_de(p.llave.as_deref().unwrap_or_default())?;
+    todo["avisos"] = json!({"clave": clave, "activo": activo});
+    Ok(todo)
+}
+
+/// Guarda dónde recibe avisos este teléfono; con `{}` se quitan.
+fn activar_avisos(accesos: &Accesos, p: &Pedido) -> Resultado<Respuesta> {
+    let llave = p.llave.as_deref().unwrap_or_default();
+    if p.cuerpo.trim_ascii() == b"{}" {
+        accesos.guardar_avisos(llave, None)?;
+        return Ok(Respuesta::json("200 OK", json!({})));
+    }
+    match serde_json::from_slice::<Destino>(&p.cuerpo) {
+        Ok(d) if d.validar().is_ok() => {
+            accesos.guardar_avisos(llave, Some(&d))?;
+            Ok(Respuesta::json("200 OK", json!({})))
+        }
+        _ => Ok(Respuesta::error(
+            "400 Bad Request",
+            "Esa dirección de avisos no se acepta.",
+        )),
+    }
+}
+
+fn enviar(base: &Path, accesos: &Accesos, p: &Pedido, ahora: i64) -> Resultado<Respuesta> {
+    let cuerpo = todo(&Db::abrir_lectura(base)?, base, accesos, p, ahora)?
         .to_string()
         .into_bytes();
     // private: lo guarda la página, nunca un intermediario.
@@ -309,7 +343,7 @@ fn cambiar(base: &Path, accesos: &Accesos, p: &Pedido, ahora: i64) -> Resultado<
     };
     let db = Db::abrir(base)?;
     let rechazados = datos::aplicar(&db, accesos, &cambios, ahora)?;
-    let mut todo = datos::datos(&db, base, ahora)?;
+    let mut todo = todo(&db, base, accesos, p, ahora)?;
     todo["rechazados"] = json!(rechazados);
     Ok(Respuesta::json("200 OK", todo))
 }

@@ -10,6 +10,7 @@ Página que se agrega a la pantalla de inicio; no es otra app ni necesita Tailsc
 - Cualquiera con la dirección ve la página vacía que pide un código; los datos y el dashboard, solo un
   teléfono vinculado. El código dura 10 minutos, sirve una vez y admite 5 intentos.
 - «Actualizar» deja escrito `pedir-resumen` y `pendientes-pedido.path` corre `motor redactar`. Es lo único del teléfono que usa Claude.
+- Notificaciones: se activan en el teléfono (Hoy, o Más → Notificaciones). `motor probar-aviso` manda una de prueba.
 - Si se pierde un teléfono: `motor telefonos` y `motor desvincular-telefono <#>`.
 
 ## Instalar

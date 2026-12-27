@@ -16,7 +16,8 @@
 //!   motor estado   resumen de la última corrida
 //!   motor reprocesar  vuelve a revisar los últimos días con las reglas actuales
 //!   motor excel    abre el Excel
-//!   motor probar-aviso  manda un aviso de prueba al celular (ntfy)
+//!   motor probar-aviso  manda un aviso de prueba al celular (la app y ntfy)
+//!   motor avisos-telefono  a qué teléfonos avisar (lo usa la laptop; nunca en pantalla)
 //!   motor revisar  correos por revisar con filas sugeridas del Excel
 //!   motor asignar <#> <fila>  aplica el estado del correo a esa fila (cierres → Excel)
 //!   motor descartar <#>       marca el correo como revisado sin cambios
@@ -30,6 +31,7 @@
 // Sin ventana de consola al correr desde el Programador de tareas.
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
+mod celular;
 mod comandos;
 mod consola;
 mod cuentas;
@@ -112,6 +114,7 @@ fn main() -> ExitCode {
         Some("telefono") => telefono::atender(&config),
         Some("vincular-telefono") => telefono::vincular(&config),
         Some("telefonos") => telefono::lista(&config),
+        Some("avisos-telefono") => celular::exportar(&config),
         Some("desvincular-telefono") => telefono::desvincular(&config, &extra),
         Some("reprocesar") => comandos::reprocesar(&config),
         _ => {

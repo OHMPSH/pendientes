@@ -31,6 +31,7 @@ const TRAZOS = {
   mas: "M12 5v14M5 12h14",
   check: "M5 12.5l5 5 9-10",
   derecha: "M9.5 6l6 6-6 6",
+  notificaciones: "M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5h4",
   raspberry: "M7 7h10v10H7zM10.5 10.5h3v3h-3zM9.5 7V4M14.5 7V4M9.5 20v-3M14.5 20v-3M7 9.5H4M7 14.5H4M20 9.5h-3M20 14.5h-3",
   izquierda: "M14.5 6l-6 6 6 6",
 };
@@ -113,7 +114,7 @@ function guardar(clave, valor) {
 /** Lo último que mandó la Raspberry, y cuándo. */
 let copia = guardado("copia", null);
 // La que guardó una versión anterior no trae todo: se pide completa.
-if (copia && !copia.datos.presupuesto) copia = null;
+if (copia && !copia.datos.avisos) copia = null;
 /** Cambios en camino; si la red se corta justo al mandarlos, se quedan y se repiten. */
 let cola = guardado("cola", []);
 let sinVincular = false;
@@ -212,6 +213,17 @@ async function sincronizar() {
 
 // --- Resumen ----------------------------------------------------------------------------------
 
+/** Si está desplegado. Se queda así aunque la pantalla se vuelva a dibujar. */
+let completo = false;
+/** Desde una notificación: el resumen completo y al día. */
+function abrirResumen() {
+  completo = true;
+  history.replaceState(null, "", "#hoy");
+  ultima = "";
+  pintar();
+  scrollTo(0, 0);
+  sincronizar();
+}
 let resumenDe = "";
 let relojResumen = 0;
 let pidiendoResumen = false;
@@ -445,7 +457,7 @@ function hoy(d) {
     partes.push(
       h("p.frase", null, r.frase),
       (resto.length || puntos.length) &&
-        h("details", null, h("summary", null, "Leer el resumen completo"), ...[...resto, ...puntos].map((x) => h("div.parte", null, h("p", null, x.texto), enGmail(d, x.correos)))),
+        h("details", { open: completo, ontoggle: (e) => (completo = e.target.open) }, h("summary", null, "Leer el resumen completo"), ...[...resto, ...puntos].map((x) => h("div.parte", null, h("p", null, x.texto), enGmail(d, x.correos)))),
       r.nota && h("p.dato", null, `Este resumen se hizo sin Claude. ${r.nota}`),
     );
   } else partes.push(h("p.frase", null, "Aún no hay resumen de hoy."), h("p.dato", null, "La Raspberry lo hace sola a sus horas. Si lo quieres ahora, pulsa «Actualizar»."));
@@ -456,6 +468,7 @@ function hoy(d) {
   const habitos = d.habitos.filter(tocaHoy);
   return [
     dashboard(),
+    invitarAvisos(d),
     h("section", null, ...partes),
     seccion("Por hacer", urgentes.length, urgentes.length ? lista(urgentes.map(filaPendiente)) : vacio("Nada vence hoy", "Lo que tenga fecha de hoy, o ya haya vencido, aparecerá aquí.")),
     deHoy.length > 0 && seccion("En tu calendario", 0, lista(deHoy.map(filaCita))),
@@ -547,6 +560,7 @@ function mas(d) {
         fila("postulaciones", "Postulaciones", `${activas} ${activas === 1 ? "activa" : "activas"}${d.conTrabajo ? ", solo las que pagan más" : ""}`),
       ]),
     ),
+    h("section", null, lista([fila("notificaciones", "Notificaciones", estadoAvisos(d))])),
     dashboard(),
     h("p.dato", null, "Los ajustes están en la app de tu laptop."),
   ];
@@ -710,7 +724,7 @@ function vincular(motivo) {
 
 const PANTALLAS = { hoy: ["Hoy", hoy], calendario: ["Calendario", calendario], pendientes: ["Pendientes", pendientes], mas: ["Más", mas] };
 /** Se abren desde «Más». */
-const DENTRO = { presupuesto: ["Presupuesto", presupuesto], rutina: ["Rutina", rutina], deseos: ["Deseos", deseos], postulaciones: ["Postulaciones", postulaciones] };
+const DENTRO = { notificaciones: ["Notificaciones", notificaciones], presupuesto: ["Presupuesto", presupuesto], rutina: ["Rutina", rutina], deseos: ["Deseos", deseos], postulaciones: ["Postulaciones", postulaciones] };
 const actual = () => location.hash.slice(1) || "hoy";
 const esFormulario = (r) => r === "nuevo" || r === "deseo" || r === "movimiento" || /^(pendiente|abono)-/.test(r);
 /** Cuántas pantallas se abrieron encima: cada entrada del historial guarda su lugar. */
@@ -844,6 +858,7 @@ async function vincularSolo(codigo) {
 
 const codigoDeLaptop = /^#vincular=(\d{8})$/.exec(location.hash);
 if (codigoDeLaptop) vincularSolo(codigoDeLaptop[1]);
+else if (location.hash === "#resumen") abrirResumen();
 else {
   pintar();
   sincronizar();
@@ -852,5 +867,7 @@ if ("serviceWorker" in navigator) {
   // Una versión nueva se instala sola: se descarga al abrir y la pantalla se recarga una vez.
   const conVersion = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener("controllerchange", () => conVersion && !esFormulario(actual()) && location.reload());
+  navigator.serviceWorker.addEventListener("message", (e) => e.data === "resumen" && abrirResumen());
   navigator.serviceWorker.register("sw.js").catch(() => {});
+  revisarAvisos();
 }
