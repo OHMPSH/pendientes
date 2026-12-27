@@ -2,6 +2,11 @@
 resolver = "3"
 members = ["crates/core", "crates/motor", "app/src-tauri"]
 
+# Para que compilar no llene el disco: los fallos siguen diciendo archivo y línea.
+[profile.dev]
+debug = "line-tables-only"
+incremental = false
+
 # Perfil de bajo consumo: binario pequeño, sin desenrollado de pila.
 [profile.release]
 opt-level = "z"
