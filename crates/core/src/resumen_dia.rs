@@ -4,6 +4,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use crate::db::pesos;
 use crate::db::{Db, Pendiente};
 use crate::error::Resultado;
 use crate::mcp;
@@ -31,7 +32,11 @@ no lo pongas. \
 oración de 25 palabras o menos: quién, qué pasa y, si aplica, qué tiene que hacer o para cuándo. Junta \
 los correos que hablan de lo mismo; «correos» son sus id. «importante» es true solo si puede causar un \
 problema si no lo atiende hoy, como un acceso que quizá no hizo o algo que vence; no escribas la palabra \
-«importante» en el texto. Si un correo no trae «extracto», cuenta solo lo que dice su asunto. Menciona \
+«importante» en el texto. Si un correo no trae «extracto», cuenta solo lo que dice su asunto. Si un correo \
+trata de un pago, recibo, compra, depósito o cobro y dice cuánto es, pon el monto. \
+«pagos_de_la_semana» son de su presupuesto y la aplicación ya los agrega al resumen: no los repitas; \
+úsalos solo si un correo habla de uno de ellos, por ejemplo si el cobro es distinto de lo esperado o \
+no pasó. Menciona \
 también los pendientes vencidos o de hoy y las citas de hoy y mañana. \
 «puntos» son de 0 a 7, con ese mismo criterio y en orden de urgencia. Cada «texto» tiene 15 palabras o \
 menos y dice qué pasa y cuándo. «tipo» es uno de: pago, pendiente, cita, correo, postulacion. «urgente» \
@@ -156,14 +161,22 @@ fn pagos_por_avisar(db: &Db, ahora: i64) -> Resultado<Vec<Punto>> {
     };
     let mut lista = Vec::new();
     for c in db.cobros_proximos(&hoy, 7)? {
+        // Una deuda puede no tener anotado cuánto se paga.
+        let monto = match c.monto {
+            0 => String::new(),
+            m => format!(": {}", pesos(m)),
+        };
         let Some(n) = toca(&c.dia) else { continue };
         let cuando = cuando(n, &c.dia);
         lista.push(Punto {
             tipo: "pago".into(),
             texto: if c.cancelar {
-                format!("Cancela {} antes del cobro: se cobra {cuando}.", c.nombre)
+                format!(
+                    "Cancela {} antes del cobro: se cobra {cuando}{monto}.",
+                    c.nombre
+                )
             } else {
-                format!("{} se cobra {cuando}.", c.nombre)
+                format!("{} se cobra {cuando}{monto}.", c.nombre)
             },
             dia: Some(c.dia),
             urgente: n <= 1,
@@ -297,7 +310,8 @@ fn dias_despues(ahora: i64, dias: i64) -> String {
     dia_de(ahora + dias * DIA).to_string()
 }
 
-/// Lo que se le manda a Claude: nada del presupuesto ni el texto de los correos de acceso.
+/// Lo que se le manda a Claude: con los pagos de la semana y su monto, pero nada más del
+/// presupuesto (salario, apartados, movimientos) ni el texto de los correos de acceso.
 pub fn datos(db: &Db, ahora: i64) -> Resultado<Value> {
     let hoy = dias_despues(ahora, 0);
     let semana = dias_despues(ahora, 7);
@@ -321,6 +335,14 @@ pub fn datos(db: &Db, ahora: i64) -> Resultado<Value> {
         "sábado",
     ];
     let correos = sin_abrir(db, con_trabajo, ahora)?;
+    let pagos: Vec<Value> = db
+        .cobros_proximos(&hoy, 7)?
+        .into_iter()
+        .map(|c| {
+            json!({"nombre": c.nombre, "dia": c.dia, "monto": pesos(c.monto),
+                   "quiere_cancelarlo": c.cancelar})
+        })
+        .collect();
     let mut datos = json!({
         "ahora": iso(ahora),
         "dia_de_la_semana": dia_semana(&hoy).map(|d| SEMANA[d as usize]),
@@ -328,6 +350,7 @@ pub fn datos(db: &Db, ahora: i64) -> Resultado<Value> {
         "pendientes": pendientes,
         "eventos_de_hoy_y_manana": mcp::eventos(db, ahora, 1)?,
         "correos_sin_abrir_de_2_dias": correos,
+        "pagos_de_la_semana": pagos,
     });
     if !con_trabajo {
         datos["correos_de_postulaciones_por_revisar"] = json!(db.eventos_por_revisar()?.len());

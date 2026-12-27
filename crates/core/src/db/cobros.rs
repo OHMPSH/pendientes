@@ -50,6 +50,8 @@ pub struct Deuda {
 pub struct Cobro {
     pub nombre: String,
     pub dia: String,
+    /// En centavos: el precio, o el abono de la deuda sin pasarse de lo que falta.
+    pub monto: i64,
     pub cancelar: bool,
 }
 
@@ -95,7 +97,7 @@ fn cuando(faltan: i64) -> String {
 }
 
 /// "$350" o "$99.50".
-fn pesos(centavos: i64) -> String {
+pub(crate) fn pesos(centavos: i64) -> String {
     match centavos % 100 {
         0 => format!("${}", centavos / 100),
         c => format!("${}.{c:02}", centavos / 100),
@@ -338,6 +340,7 @@ impl Db {
             .map(|s| Cobro {
                 nombre: s.nombre,
                 dia: s.proximo,
+                monto: s.monto,
                 cancelar: s.cancelar,
             })
             .collect();
@@ -345,10 +348,14 @@ impl Db {
             let (Some(id), Some(f)) = (d.id, d.dia.and_then(|x| proximo_pago(dia_hoy, x))) else {
                 continue;
             };
-            if cerca(f) && self.abonado_si_falta(id, d.total, f)?.is_some() {
+            if !cerca(f) {
+                continue;
+            }
+            if let Some(abonado) = self.abonado_si_falta(id, d.total, f)? {
                 lista.push(Cobro {
                     nombre: d.nombre,
                     dia: f.to_string(),
+                    monto: d.pago.min(d.total - abonado),
                     cancelar: false,
                 });
             }

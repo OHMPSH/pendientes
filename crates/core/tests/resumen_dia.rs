@@ -71,9 +71,9 @@ fn por_reglas_pone_primero_lo_vencido() {
         [
             "Atrasado: venció el 20 dic.",
             "Para hoy: es para hoy.",
-            "Música se cobra mañana.",
+            "Música se cobra mañana: $987.65.",
             "Tienes 1 pendiente sin fecha.",
-            "Cancela Nube antes del cobro: se cobra en una semana, el 31 dic.",
+            "Cancela Nube antes del cobro: se cobra en una semana, el 31 dic: $987.65.",
         ]
     );
     assert_eq!(
@@ -109,14 +109,26 @@ fn cobros_proximos_omite_la_deuda_ya_pagada() {
     let c = db.cobros_proximos("2026-12-24", 7).unwrap();
     assert_eq!(c.len(), 1);
     assert_eq!(
-        (c[0].nombre.as_str(), c[0].dia.as_str()),
-        ("Tarjeta", "2026-12-26")
+        (c[0].nombre.as_str(), c[0].dia.as_str(), c[0].monto),
+        ("Tarjeta", "2026-12-26", 100)
     );
 }
 
 #[test]
-fn a_claude_no_le_llegan_montos_ni_codigos() {
+fn a_claude_le_llegan_los_pagos_de_la_semana_pero_no_los_codigos() {
     let db = Db::en_memoria().unwrap();
+    suscripcion(&db, "Lejana", "2027-02-01", false);
+    db.guardar_movimiento(&pendientes_core::db::Movimiento {
+        id: None,
+        dia: "2026-12-20".into(),
+        tipo: "ingreso".into(),
+        monto: 7_654_300,
+        concepto: "Quincena".into(),
+        apartado_id: None,
+        deuda_id: None,
+        suscripcion_id: None,
+    })
+    .unwrap();
     suscripcion(&db, "Música", "2026-12-25", false);
     db.insertar_evento(
         &NuevoEvento {
@@ -132,9 +144,11 @@ fn a_claude_no_le_llegan_montos_ni_codigos() {
     )
     .unwrap();
     let t = r::datos(&db, a_las(24, 8)).unwrap().to_string();
-    // Los pagos los pone la app: Claude no los recibe.
-    assert!(!t.contains("Música"));
-    assert!(!t.contains("987") && !t.contains("98765"));
+    assert!(t.contains("Música") && t.contains("$987.65"));
+    // Del presupuesto, nada más que eso.
+    for no in ["Lejana", "Quincena", "76543"] {
+        assert!(!t.contains(no), "{no}");
+    }
     assert!(!t.contains("445566"));
 }
 
@@ -434,10 +448,10 @@ fn los_pagos_se_avisan_una_semana_y_un_dia_antes_aunque_claude_los_olvide() {
     assert_eq!(
         vistos,
         [
-            ("Mañana se cobra mañana.", true),
+            ("Mañana se cobra mañana: $987.65.", true),
             ("El pago de Luz vence mañana.", true),
             ("Dentista", false),
-            ("Semana se cobra en una semana, el 31 dic.", false),
+            ("Semana se cobra en una semana, el 31 dic: $987.65.", false),
         ]
     );
     r::guardar(&db, &x, cuando).unwrap();
@@ -497,7 +511,7 @@ fn lo_importante_va_primero_y_los_pagos_se_cuentan_una_vez() {
         [
             "Alguien entró a tu cuenta.",
             "Llega tu pedido.",
-            "Música se cobra mañana."
+            "Música se cobra mañana: $987.65."
         ]
     );
     assert_eq!(x.frase, "Tienes 1 pago esta semana.");

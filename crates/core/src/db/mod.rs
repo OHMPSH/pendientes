@@ -26,6 +26,7 @@ use crate::error::{Error, Resultado};
 pub use avisos::Aviso;
 pub use calendario::{Calendario, EventoCalendario};
 pub use cambios_excel::CambioExcel;
+pub(crate) use cobros::pesos;
 pub use cobros::{Cobro, Deuda, Suscripcion};
 pub use copia::{BITACORA, Cambio};
 pub use correos::Correo;

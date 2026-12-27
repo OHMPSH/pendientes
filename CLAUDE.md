@@ -7,7 +7,7 @@ Centro personal de seguimiento de postulaciones. Motor en Rust; app Tauri en la 
   toda la lógica es por reglas configurables (`reglas.toml`).
   Única excepción, pedida por el usuario: el resumen del día (`resumen_dia.rs`) lo puede redactar
   Claude con el plan del usuario. Solo escribe texto, sin herramientas; no decide, marca ni guarda nada más.
-  Es opcional: sin Claude se arma por reglas. Nunca se le mandan montos del presupuesto ni correos de acceso.
+  Es opcional: sin Claude se arma por reglas. Recibe los pagos de la semana con su monto; nunca el resto del presupuesto ni los correos de acceso.
 - Prioridad #1: consumo mínimo de RAM y CPU. Perfil release con opt-level="z", lto=true,
   codegen-units=1, strip=true, panic="abort". Evitar tokio salvo donde Tauri lo exija.
 - Varios módulos y archivos pequeños (nada de archivos gigantes). Comentarios en español.
@@ -48,7 +48,7 @@ Centro personal de seguimiento de postulaciones. Motor en Rust; app Tauri en la 
 - Resumen automático (`horario.rs`): `motor run` lo hace a las horas de Ajustes (7:00, 13:00 y 21:00) y avisa en la laptop y por ntfy, una vez por hora
   elegida aunque lo haga más de una computadora.
 - Resumen del día: explicación corta de lo importante (sin publicidad ni redes), por prioridad, y, abajo, puntos que se despliegan. Los pagos los agrega
-  `resumen_dia::con_pagos` por reglas (7 días antes, 1 día antes y ese día), no Claude, que no recibe nada del presupuesto. Cada parte y cada punto
+  `resumen_dia::con_pagos` por reglas (7 días antes, 1 día antes y ese día), con su monto, no Claude: él solo los conoce para no repetirlos. Cada parte y cada punto
   llevan los id de sus correos para quitarse al abrirlos.
 - Calendario: `motor run` lee Google Calendar (solo lectura) de cada cuenta después de su correo.
   El grupo y la visibilidad se eligen en Ajustes; ninguna corrida los cambia.

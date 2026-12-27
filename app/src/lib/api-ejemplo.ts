@@ -292,7 +292,7 @@ export async function actualizarResumen(): Promise<ResumenDia> {
       { tipo: "pendiente", texto: "Renovar la credencial de la biblioteca: venció ayer.", correos: [] },
       { tipo: "cita", texto: "Entrevista por videollamada, hoy a las 11:30.", correos: [] },
       { tipo: "pago", texto: "El recibo de luz vence hoy.", correos: [], urgente: true },
-      { tipo: "pago", texto: "Películas se cobra en 5 días.", correos: [] },
+      { tipo: "pago", texto: "Películas se cobra en una semana, el 2 ene: $139.", correos: [] },
       { tipo: "correo", texto: "Tu paquete de la tienda de electrónica llega hoy entre 14:00 y 18:00.", correos: [] },
       { tipo: "postulacion", texto: "Una empresa vio tu CV y otra te pide elegir horario para una llamada.", correos: [] },
     ],

@@ -45,8 +45,8 @@
           {#if estado === "no_instalado"}
             Primero instala Claude Code en la computadora que hace tu resumen.
           {:else}
-            Usa el modelo más económico con tu plan de Claude, sin cobro aparte. Le manda tus pendientes, tu agenda, los
-            nombres de tus pagos y tus correos de los últimos 2 días. No le manda montos de tu presupuesto ni correos con códigos.
+            Usa el modelo más económico con tu plan de Claude, sin cobro aparte. Le manda tus pendientes, tu agenda, tus
+            pagos de la semana con su monto y tus correos de los últimos 2 días. No le manda correos con códigos.
           {/if}
         </span>
       </div>
