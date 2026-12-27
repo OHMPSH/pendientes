@@ -1,4 +1,3 @@
-//! Envío de avisos al celular: a la app del teléfono (`push`) y, mientras se prueba, por ntfy.
+//! Envío de avisos a la app del teléfono.
 
-pub mod ntfy;
 pub mod push;

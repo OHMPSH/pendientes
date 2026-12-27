@@ -470,7 +470,6 @@ pub struct Ajustes {
     pub cuentas: Vec<Cuenta>,
     #[serde(default)]
     pub ruta_excel: String,
-    pub ntfy_tema: Option<String>,
     pub arranque_windows: bool,
 }
 
@@ -606,7 +605,7 @@ mod pruebas {
     #[test]
     fn ajustes_llegan_en_camel_case() {
         let a: Ajustes = serde_json::from_str(
-            r#"{"horaResumen":"08:15","horasResumen":["07:00"],"ntfyTema":null,"arranqueWindows":true}"#,
+            r#"{"horaResumen":"08:15","horasResumen":["07:00"],"arranqueWindows":true}"#,
         )
         .unwrap();
         assert_eq!(a.hora_resumen, "08:15");

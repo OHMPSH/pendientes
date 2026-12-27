@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use pendientes_core::avisos::{ntfy, push};
+use pendientes_core::avisos::push::{self, id_de};
 use pendientes_core::calendario::google::GoogleCalendar;
 use pendientes_core::claude::Claude;
 use pendientes_core::config::{AvisoResumen, Config};
@@ -109,49 +109,17 @@ fn resumen_si_toca(cfg: &Config) -> Resultado<()> {
     Ok(())
 }
 
-/// Lo manda si no salió ya desde la otra computadora. El id es la hora que tocaba, igual en las dos.
+/// Lo manda a la app del teléfono. El id es la hora que tocaba, igual en las dos.
 fn resumen_al_celular(cfg: &Config, r: &ResumenDia, momento: &str) -> Resultado<()> {
     if cfg.avisos.resumen == AvisoResumen::No {
         return Ok(());
     }
-    let id = ntfy::id_de(&["resumen", momento]);
-    let en_la_app = celular::avisar(
-        cfg,
-        &push::Mensaje {
-            id: &id,
-            titulo: horario::titulo(momento),
-            cuerpo: &redactar::para_la_app(r),
-        },
-    );
-    por_cualquiera(en_la_app, resumen_por_ntfy(cfg, r, momento, &id))
-}
-
-/// Mientras conviven la app y ntfy basta con que salga por uno: repetirlo por el otro sobra.
-fn por_cualquiera(app: Resultado<bool>, ntfy: Resultado<()>) -> Resultado<()> {
-    match (app, ntfy) {
-        (Ok(true), Err(e)) => {
-            registro::error(&e.to_string());
-            Ok(())
-        }
-        (Err(e), otro) => {
-            registro::error(&e.to_string());
-            otro
-        }
-        (Ok(_), otro) => otro,
-    }
-}
-
-fn resumen_por_ntfy(cfg: &Config, r: &ResumenDia, momento: &str, id: &str) -> Resultado<()> {
-    let Some(tema) = &cfg.avisos.ntfy_tema else {
-        return Ok(());
+    let m = push::Mensaje {
+        id: &id_de(&["resumen", momento]),
+        titulo: horario::titulo(momento),
+        cuerpo: &redactar::para_la_app(r),
     };
-    let servidor = &cfg.avisos.ntfy_servidor;
-    if ntfy::recientes(servidor, tema).is_ok_and(|ya| ya.iter().any(|x| x == id)) {
-        return Ok(());
-    }
-    let texto = redactar::para_celular(r, cfg.avisos.resumen == AvisoResumen::Completo);
-    let titulo = horario::titulo(momento);
-    ntfy::publicar(servidor, &ntfy::mensaje_resumen(tema, id, titulo, &texto))
+    celular::avisar(cfg, &m).map(|_| ())
 }
 
 /// Avisa en la laptop del último resumen automático, lo haya hecho ella o la Raspberry.
@@ -171,7 +139,7 @@ fn resumen_en_pantalla(cfg: &Config, atender: bool) -> Resultado<()> {
     drop(db);
     let en_pantalla = notificar::urgentes(&[notificar::Aviso {
         titulo: horario::titulo(&momento).into(),
-        cuerpo: redactar::para_celular(&r, false),
+        cuerpo: r.frase,
         enlace: "app".into(),
     }]);
     if atender {
@@ -267,8 +235,7 @@ fn abrir_los_pulsados(cfg: &Config, en_pantalla: notificar::EnPantalla) {
     });
 }
 
-/// Manda al celular los que no hayan salido ya desde la otra computadora. Un fallo de red solo
-/// se registra; si no se puede comprobar, se mandan: es peor perder un aviso que repetirlo.
+/// Los manda a la app del teléfono. Un fallo de red solo se registra.
 fn al_celular(cfg: &Config, avisos: &[Aviso]) {
     for a in avisos {
         // A la app va completo; los códigos de acceso, nunca.
@@ -288,7 +255,6 @@ fn al_celular(cfg: &Config, avisos: &[Aviso]) {
             registro::error(&e.to_string());
         }
     }
-    por_ntfy(cfg, avisos);
 }
 
 /// Igual en la laptop y en la Raspberry.
@@ -297,33 +263,7 @@ fn id_aviso(a: &Aviso) -> String {
         Some(g) => g.as_str(),
         None => a.creado_en.get(..10).unwrap_or_default(),
     };
-    ntfy::id_de(&[clave, &a.titulo, &a.cuerpo])
-}
-
-fn por_ntfy(cfg: &Config, avisos: &[Aviso]) {
-    let Some(tema) = cfg.avisos.ntfy_tema.as_ref().filter(|_| !avisos.is_empty()) else {
-        return;
-    };
-    let servidor = &cfg.avisos.ntfy_servidor;
-    let ya = ntfy::recientes(servidor, tema).unwrap_or_else(|e| {
-        registro::error(&format!("no se pudo ver qué avisos ya salieron: {e}"));
-        Vec::new()
-    });
-    for a in avisos {
-        // Los montos no salen por ntfy.
-        let cuerpo = match &a.gmail_id {
-            Some(_) => texto::sin_montos(&a.cuerpo),
-            None => "Los detalles están en Pendientes.".into(),
-        };
-        let id = id_aviso(a);
-        if ya.contains(&id) {
-            continue;
-        }
-        let titulo = texto::sin_montos(&a.titulo);
-        if let Err(e) = ntfy::enviar(servidor, tema, &id, &titulo, &cuerpo) {
-            registro::error(&format!("{e}"));
-        }
-    }
+    id_de(&[clave, &a.titulo, &a.cuerpo])
 }
 
 /// `motor redactar`: revisa el correo y rehace el resumen, sin mandarlo al celular. Lo pide la
@@ -391,7 +331,7 @@ fn copiar_fallas(db: &Db) {
 }
 
 /// `motor aviso-falla <id>`: termina bien solo si la falla quedó guardada y salió al celular; si
-/// no, el monitoreo la manda por su cuenta. Repetirlo no manda otra. Responde en unos 25 segundos
+/// no, el monitoreo la manda por su cuenta. Repetirlo no manda otra. Responde en unos 15 segundos
 /// a lo más: puede ser el aviso de que se va a apagar por calor.
 pub fn aviso_falla(config: &Path, extra: &[String]) -> Resultado<()> {
     let [id] = extra else {
@@ -410,27 +350,24 @@ pub fn aviso_falla(config: &Path, extra: &[String]) -> Resultado<()> {
     if falla.avisada {
         return Ok(());
     }
-    let clave = ntfy::id_de(&["falla", id]);
-    let (titulo, cuerpo) = (falla.titulo(), falla.cuerpo());
-    let en_la_app = celular::avisar(
-        &cfg,
-        &push::Mensaje {
-            id: &clave,
-            titulo: &titulo,
-            cuerpo: &cuerpo,
-        },
-    );
-    let por_ntfy = match &cfg.avisos.ntfy_tema {
-        Some(tema) => ntfy::publicar_en(
-            &cfg.avisos.ntfy_servidor,
-            &ntfy::mensaje_falla(tema, &clave, &titulo, &cuerpo),
-            std::time::Duration::from_secs(10),
-        ),
-        None if matches!(en_la_app, Ok(true)) => Ok(()),
-        None => Err(Error::Aviso("no hay a dónde avisar".into())),
-    };
-    por_cualquiera(en_la_app, por_ntfy)?;
+    avisar_falla(&cfg, id, &falla.titulo(), &falla.cuerpo())?;
     fallas::marcar_avisada(&db, id)
+}
+
+/// Error si a ningún teléfono le llegó.
+fn avisar_falla(cfg: &Config, id: &str, titulo: &str, cuerpo: &str) -> Resultado<()> {
+    let m = push::Mensaje {
+        id: &id_de(&["falla", id]),
+        titulo,
+        cuerpo,
+    };
+    if celular::avisar(cfg, &m)? {
+        Ok(())
+    } else {
+        Err(Error::Aviso(
+            "ningún teléfono tiene activadas las notificaciones".into(),
+        ))
+    }
 }
 
 /// `motor aviso-directo <id> <título> <cuerpo>`: el último recurso del monitoreo cuando
@@ -442,18 +379,7 @@ pub fn aviso_directo(config: &Path, extra: &[String]) -> Resultado<()> {
             "uso: motor aviso-directo <id> <título> <cuerpo>".into(),
         ));
     };
-    let m = push::Mensaje {
-        id: &ntfy::id_de(&["falla", id]),
-        titulo,
-        cuerpo,
-    };
-    if celular::avisar(&Config::cargar(config)?, &m)? {
-        Ok(())
-    } else {
-        Err(Error::Aviso(
-            "ningún teléfono tiene activadas las notificaciones".into(),
-        ))
-    }
+    avisar_falla(&Config::cargar(config)?, id, titulo, cuerpo)
 }
 
 /// Vuelve a revisar los últimos días con las reglas actuales: respalda la base,
@@ -491,7 +417,7 @@ pub fn reprocesar(config: &Path) -> Resultado<()> {
     corrida_completa(config, false)
 }
 
-/// Manda un aviso de prueba al celular: a la app y, si está configurado, por ntfy.
+/// Manda un aviso de prueba a la app del teléfono.
 pub fn probar_aviso(config: &Path) -> Resultado<()> {
     let cfg = Config::cargar(config)?;
     let en_la_app = celular::avisar(
@@ -507,17 +433,6 @@ pub fn probar_aviso(config: &Path) -> Resultado<()> {
     } else {
         "Ningún teléfono tiene activadas las notificaciones."
     });
-    let Some(tema) = &cfg.avisos.ntfy_tema else {
-        return Ok(());
-    };
-    ntfy::enviar(
-        &cfg.avisos.ntfy_servidor,
-        tema,
-        "pendientes-prueba",
-        "Pendientes: prueba",
-        "Si ves esto, los avisos urgentes llegarán a tu celular.",
-    )?;
-    registro::info(&format!("Aviso de prueba enviado al tema «{tema}»."));
     Ok(())
 }
 

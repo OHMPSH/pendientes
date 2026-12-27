@@ -9,14 +9,11 @@ use crate::config::Config;
 use crate::db::Db;
 use crate::error::Resultado;
 use crate::resumen_dia::{self, ResumenDia};
-use crate::texto::sin_montos;
 use crate::tiempo;
 
 /// Ajuste con "1" si el usuario conectó Claude.
 pub const AJUSTE: &str = "resumen_claude";
 const ESPERA: Duration = Duration::from_secs(90);
-/// ntfy corta los mensajes de más de 4096 bytes.
-const MAX_CELULAR: usize = 3_000;
 
 /// Le pide el resumen a Claude; el error es el motivo que se le dice al usuario.
 pub fn con_claude(
@@ -80,17 +77,4 @@ pub fn para_la_app(r: &ResumenDia) -> String {
         texto.push_str(&x.texto);
     }
     texto
-}
-
-/// Lo que se manda por ntfy. El corto solo dice cuántas cosas hay; el completo agrega la
-/// explicación. Ninguno lleva montos.
-pub fn para_celular(r: &ResumenDia, completo: bool) -> String {
-    let mut texto = r.frase.clone();
-    if completo {
-        for x in &r.explicacion {
-            texto.push_str("\n• ");
-            texto.push_str(&x.texto);
-        }
-    }
-    sin_montos(&texto).chars().take(MAX_CELULAR).collect()
 }

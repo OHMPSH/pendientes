@@ -17,14 +17,14 @@ if ($Nuevos -or -not (Test-Path (Join-Path $prueba "config.toml"))) {
     Copy-Item (Join-Path $datos "pendientes.db*") $prueba -Exclude "*respaldo*"
     Copy-Item (Join-Path $config "reglas.toml") $prueba -Force
 
-    # Sin tema de ntfy ni rutas propias, y con el Excel copiado.
+    # Sin rutas propias, y con el Excel copiado.
     $texto = [IO.File]::ReadAllText((Join-Path $config "config.toml"))
     $excel = [regex]::Match($texto, "(?m)^\s*ruta\s*=\s*['""]([^'""]+)['""]").Groups[1].Value
     if (-not $excel) { throw "No encontré la ruta del Excel en config.toml." }
     $copia = Join-Path $prueba "Vacantes.xlsx"
     Copy-Item $excel $copia -Force
     $texto = [regex]::Replace($texto, "(?m)^\s*ruta\s*=.*$", "ruta = '$copia'")
-    $texto = [regex]::Replace($texto, "(?m)^\s*(ntfy_tema|base_datos|reglas|respaldos\s*=\s*['""]).*$", "")
+    $texto = [regex]::Replace($texto, "(?m)^\s*(base_datos|reglas|respaldos\s*=\s*['""]).*$", "")
     [IO.File]::WriteAllText((Join-Path $prueba "config.toml"), $texto)
 }
 
@@ -39,3 +39,4 @@ try {
 } finally {
     Pop-Location
 }
+& (Join-Path $PSScriptRoot "limpiar-compilaciones.ps1")

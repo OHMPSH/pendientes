@@ -157,12 +157,6 @@
           <div><span class="nombre">Abrir el resumen del día a las</span><span class="ayuda">La app se abre sola en Hoy a esta hora, si no la has abierto ese día.</span></div>
           <input type="time" bind:value={a.horaResumen} onchange={guardar} />
         </label>
-        <div class="fila">
-          <div>
-            <span class="nombre">Avisos al celular (ntfy)</span>
-            <span class="ayuda">{a.ntfyTema ? `Tema: ${a.ntfyTema}. Se cambia en config.toml.` : "Desactivado. Se configura en config.toml."}</span>
-          </div>
-        </div>
       </div>
     </section>
 

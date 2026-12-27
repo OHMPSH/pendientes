@@ -51,7 +51,6 @@ pub fn ajustes(app: AppHandle, st: State<'_, Estado>) -> Result<Ajustes, String>
                 })
                 .collect(),
             ruta_excel: d.cfg.excel.ruta.to_string_lossy().into_owned(),
-            ntfy_tema: d.cfg.avisos.ntfy_tema.clone(),
             arranque_windows: match arranque {
                 Some(activo) => activo,
                 None => d.db.ajuste("arranque")?.as_deref() == Some("1"),
@@ -60,7 +59,7 @@ pub fn ajustes(app: AppHandle, st: State<'_, Estado>) -> Result<Ajustes, String>
     })
 }
 
-/// Guarda la hora del resumen y el arranque con Windows. El tema de ntfy y la ruta del
+/// Guarda la hora del resumen y el arranque con Windows. La ruta del
 /// Excel viven en config.toml y no se cambian desde aquí.
 #[tauri::command(async)]
 pub fn guardar_ajustes(

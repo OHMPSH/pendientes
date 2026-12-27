@@ -133,7 +133,6 @@ export interface Ajustes {
   horasResumen: string[];
   cuentas: Cuenta[];
   rutaExcel: string;
-  ntfyTema: string | null;
   arranqueWindows: boolean;
 }
 

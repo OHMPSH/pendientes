@@ -3,7 +3,7 @@
 Decisiones confirmadas por el usuario el 2026-12-18 (Q1–Q8, "Sí a todo").
 
 ## Qué es
-Una app de escritorio con Tauri v2, Svelte 5 y TypeScript. Muestra y maneja lo que el motor guarda en la base de datos. **La app no revisa correo**: eso lo sigue haciendo `motor.exe` desde la tarea programada, aunque la app esté cerrada. **La app no notifica**: notifica el motor (Windows y ntfy).
+Una app de escritorio con Tauri v2, Svelte 5 y TypeScript. Muestra y maneja lo que el motor guarda en la base de datos. **La app no revisa correo**: eso lo sigue haciendo `motor.exe` desde la tarea programada, aunque la app esté cerrada. **La app no notifica**: notifica el motor (Windows y la app del teléfono).
 
 ## Etapas
 1. **3a, diseño con datos de ejemplo.** Terminada. Se construye toda la interfaz con datos inventados realistas, se ve en el navegador (Vite) y en la ventana de Tauri, y se espera la revisión del usuario. No toca la base de datos real.
@@ -65,7 +65,7 @@ Orden de trabajo:
      - Tipos: comprar, viaje, aprender y meta.
      - Cada deseo tiene precio aproximado, enlace, prioridad y "cumplido".
      - Se muestra el total aproximado de lo que quieres comprar. No hay seguimiento de precios.
-  6. **Rutina**: hábitos con días de la semana y hora opcional de recordatorio (por ntfy).
+  6. **Rutina**: hábitos con días de la semana y hora opcional de recordatorio.
      - Se marcan cada día.
      - Muestra la racha y un mapa de constancia de las últimas 12 semanas.
   7. **Calendario**: vista de mes con eventos por calendario (Personal, Trabajo, Postulaciones) y lista de próximos. Los datos reales llegan en la Fase 4 (ICS).

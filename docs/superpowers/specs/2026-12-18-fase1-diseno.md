@@ -15,7 +15,7 @@ loopback), cliente Gmail API, motor de reglas, lectura de la hoja Datos del Exce
 edición quirúrgica del Excel, notificaciones nativas de Windows, comando `motor`,
 tarea programada de ejemplo, pruebas.
 
-Excluye: app Tauri, Raspberry/cross, ntfy, calendario (solo se crea la tabla), varias
+Excluye: app Tauri, Raspberry/cross, calendario (solo se crea la tabla), varias
 cuentas, IMAP, agregar filas nuevas al Excel.
 
 ## Decisiones

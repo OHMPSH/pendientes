@@ -20,7 +20,7 @@ notepad $env:APPDATA\Pendientes\config.toml   # datos de Google y ruta del Excel
 .\target\release\motor.exe run       # primera corrida (revisa 90 días)
 .\target\release\motor.exe estado
 .\target\release\motor.exe excel     # abre el Excel
-.\target\release\motor.exe probar-aviso  # prueba los avisos al celular (sección [avisos], ntfy)
+.\target\release\motor.exe probar-aviso  # prueba los avisos al celular (la app del teléfono)
 .\target\release\motor.exe mcp       # servidor MCP de solo lectura para conectar Claude (stdin/stdout)
 .\target\release\motor.exe revisar   # correos por revisar, con filas sugeridas del Excel
 .\target\release\motor.exe asignar 12 45  # el correo #12 es de la fila 45 (si es cierre, se escribe en el Excel)
@@ -31,7 +31,7 @@ powershell -ExecutionPolicy Bypass -File despliegue\windows\instalar-tarea.ps1
 
 ## Resumen del día
 
-- A las 7:00, 13:00 y 21:00 (se cambia en Ajustes) el motor lo hace solo y avisa en la laptop y en el celular, sin montos.
+- A las 7:00, 13:00 y 21:00 (se cambia en Ajustes) el motor lo hace solo y avisa en la laptop y en el teléfono.
 - La primera vez que abres la app en el día, Hoy muestra tu resumen; «Actualizar resumen» lo rehace.
 - Sin nada más, se arma con reglas en tu computadora. En Ajustes puedes conectar Claude para que lo redacte
   con tu propio plan (necesita [Claude Code](https://claude.com/claude-code)); ahí se explica qué datos recibe.
@@ -48,7 +48,7 @@ powershell -ExecutionPolicy Bypass -File despliegue\windows\instalar-tarea.ps1
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File despliegue\windows\crear-instalador.ps1   # app + motor
-.\target\release\bundle\nsis\Pendientes_0.12.0_x64-setup.exe
+.\target\release\bundle\nsis\Pendientes_0.13.0_x64-setup.exe
 # Después de instalar, la revisión de cada media hora debe usar el motor instalado:
 powershell -ExecutionPolicy Bypass -File despliegue\windows\instalar-tarea.ps1 -Motor "$env:LOCALAPPDATA\Programs\Pendientes\motor.exe"
 ```
@@ -72,7 +72,7 @@ El motor también corre en Linux ARM (`despliegue/raspberry/`): systemd lo llama
   `motor aviso-falla <id>`: llega un solo aviso al teléfono y queda marcado en la app.
 - Si no la encuentra, la laptop trabaja sola con su propio motor. Al volver la conexión, la Raspberry se
   pone al día con el correo y recibe lo que hiciste. Se apaga en Ajustes.
-- Los avisos llevan un identificador: antes de mandar uno se revisa si ya salió en el canal de ntfy.
+- Los avisos llevan un identificador: si la laptop y la Raspberry mandan el mismo, en el teléfono queda uno. La laptop solo avisa si la Raspberry no contesta.
 
 ### En el teléfono
 

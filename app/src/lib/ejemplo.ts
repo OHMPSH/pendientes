@@ -218,7 +218,6 @@ export const ajustes: Ajustes = {
     { id: 3, nombre: "Compras", correo: "tus.compras@ejemplo.mx", color: "#9fb4c7", sesion: false, trabajo: false, posicion: null },
   ],
   rutaExcel: "C:\\Users\\…\\AppData\\Local\\Pendientes\\Vacantes.xlsx",
-  ntfyTema: "pendientes-••••••••",
   arranqueWindows: true,
 };
 

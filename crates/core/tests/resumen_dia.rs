@@ -528,7 +528,7 @@ fn sin_nada_importante_solo_lo_dice() {
 }
 
 #[test]
-fn el_motor_guarda_el_resumen_y_el_celular_no_lleva_montos() {
+fn el_motor_guarda_el_resumen_y_el_telefono_lo_recibe_con_montos() {
     use pendientes_core::redactar;
     let db = Db::en_memoria().unwrap();
     pendiente(&db, "Pagar $1,500 de luz", Some("2026-12-24"));
@@ -537,18 +537,15 @@ fn el_motor_guarda_el_resumen_y_el_celular_no_lleva_montos() {
     let mut x = redactar::terminar(&db, None, ahora).unwrap();
     assert_eq!(r::guardado(&db, ahora).unwrap().unwrap(), x);
 
-    let corto = redactar::para_celular(&x, false);
-    assert_eq!(corto, "Tienes 1 pendiente para hoy y 1 pago esta semana.");
     x.explicacion.push(r::Parte {
         texto: "La luz vence hoy: son $1,500.".into(),
+        importante: true,
         ..Default::default()
     });
-    let completo = redactar::para_celular(&x, true);
-    assert!(
-        completo.contains("La luz vence hoy: son [monto]."),
-        "{completo}"
+    assert_eq!(
+        redactar::para_la_app(&x),
+        "Tienes 1 pendiente para hoy y 1 pago esta semana.\n• La luz vence hoy: son $1,500.\n• Música se cobra hoy: $987.65."
     );
-    assert!(!completo.contains("1,500") && !completo.contains("987"));
 }
 
 #[test]

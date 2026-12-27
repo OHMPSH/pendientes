@@ -63,6 +63,16 @@ pub enum Envio {
     YaNoExiste,
 }
 
+/// Identificador de un aviso a partir de lo que lo distingue (FNV-1a, igual en todos lados).
+/// No deja ver el contenido.
+pub fn id_de(partes: &[&str]) -> String {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for b in partes.join("\u{1f}").bytes() {
+        h = (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3);
+    }
+    format!("pendientes-{h:016x}")
+}
+
 fn mal(motivo: &str) -> Error {
     Error::Aviso(motivo.into())
 }
@@ -314,6 +324,15 @@ mod pruebas {
         let datos =
             String::from_utf8(B64.decode(texto.split_once('.').unwrap().1).unwrap()).unwrap();
         assert!(datos.contains("\"aud\":\"https://fcm.googleapis.com\"") && !datos.contains('@'));
+    }
+
+    /// `Topic` admite 32 caracteres: letras, números, guion y guion bajo.
+    #[test]
+    fn el_id_distingue_avisos_y_cabe_en_la_cabecera() {
+        let a = id_de(&["18c", "Entrevista"]);
+        assert_eq!(a, id_de(&["18c", "Entrevista"]));
+        assert_ne!(a, id_de(&["18cE", "ntrevista"]));
+        assert!(a.len() <= 32 && a.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-'));
     }
 
     #[test]

@@ -106,7 +106,7 @@
     {/if}
     </Cargando>
   {:else}
-    <Encabezado titulo="Mis hábitos" subtitulo="Elige los días de cada hábito y, si quieres, una hora para que te avise ntfy." />
+    <Encabezado titulo="Mis hábitos" subtitulo="Elige los días de cada hábito y, si quieres, una hora para que te avise el teléfono." />
 
     <div class="nuevo tarjeta"><FormHabito guardar={crear} /></div>
 

@@ -75,13 +75,10 @@ fn respaldos_por_defecto() -> usize {
     5
 }
 
-/// Avisos al celular con ntfy (opcional: sin tema no se envía nada).
-#[derive(Debug, Clone, Deserialize)]
+/// Avisos a la app del teléfono.
+#[derive(Debug, Clone, Default, Deserialize)]
 pub struct ConfigAvisos {
-    pub ntfy_tema: Option<String>,
-    #[serde(default = "ntfy_por_defecto")]
-    pub ntfy_servidor: String,
-    /// Cuánto del resumen del día se manda al celular.
+    /// Si el resumen del día se manda al teléfono.
     #[serde(default)]
     pub resumen: AvisoResumen,
 }
@@ -89,26 +86,11 @@ pub struct ConfigAvisos {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum AvisoResumen {
-    /// Solo cuántas cosas hay: "Tienes 2 pendientes para hoy".
+    // Los nombres de antes, cuando se podía mandar solo una parte.
     #[default]
-    Corto,
-    /// También lo que se explica de cada correo, sin montos.
-    Completo,
+    #[serde(alias = "corto", alias = "completo")]
+    Si,
     No,
-}
-
-impl Default for ConfigAvisos {
-    fn default() -> Self {
-        ConfigAvisos {
-            ntfy_tema: None,
-            ntfy_servidor: ntfy_por_defecto(),
-            resumen: AvisoResumen::default(),
-        }
-    }
-}
-
-fn ntfy_por_defecto() -> String {
-    "https://ntfy.sh".into()
 }
 
 /// Con qué se abren los correos.

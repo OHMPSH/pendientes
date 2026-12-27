@@ -1,6 +1,6 @@
 //! Pruebas de las piezas base: normalización, estados y configuración.
 
-use pendientes_core::config::Config;
+use pendientes_core::config::{AvisoResumen, Config};
 use pendientes_core::modelo::{Estado, Plataforma, rango_texto};
 use pendientes_core::texto::normalizar;
 
@@ -64,14 +64,17 @@ fn carga_la_configuracion_de_ejemplo() {
 }
 
 #[test]
-fn config_sin_avisos_no_activa_ntfy() {
+fn el_resumen_va_al_telefono_salvo_que_diga_no() {
     let ruta = concat!(env!("CARGO_MANIFEST_DIR"), "/../../config.ejemplo.toml");
-    let cfg = Config::cargar(std::path::Path::new(ruta)).unwrap();
-    assert_eq!(cfg.avisos.ntfy_tema, None);
-    assert_eq!(cfg.avisos.ntfy_servidor, "https://ntfy.sh");
-
-    let texto =
-        std::fs::read_to_string(ruta).unwrap() + "\n[avisos]\nntfy_tema = \"pendientes-xyz\"\n";
-    let cfg = Config::desde_toml(&texto, std::path::Path::new(".")).unwrap();
-    assert_eq!(cfg.avisos.ntfy_tema.as_deref(), Some("pendientes-xyz"));
+    let texto = std::fs::read_to_string(ruta).unwrap();
+    for (de, a) in [
+        ("", AvisoResumen::Si),
+        // Lo que quedó escrito de versiones anteriores no estorba.
+        ("resumen = \"completo\"\notro = \"x\"", AvisoResumen::Si),
+        ("resumen = \"no\"", AvisoResumen::No),
+    ] {
+        let t = format!("{texto}\n[avisos]\n{de}\n");
+        let cfg = Config::desde_toml(&t, std::path::Path::new(".")).unwrap();
+        assert_eq!(cfg.avisos.resumen, a, "{de}");
+    }
 }

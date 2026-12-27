@@ -22,4 +22,5 @@ try {
 } finally {
     Pop-Location
 }
+& (Join-Path $PSScriptRoot "limpiar-compilaciones.ps1")
 Get-ChildItem (Join-Path $raiz "target\release\bundle\nsis\*-setup.exe") | Select-Object FullName, Length, LastWriteTime

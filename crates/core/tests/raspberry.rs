@@ -426,14 +426,17 @@ fn la_configuracion_de_la_raspberry_no_lleva_rutas_de_windows() {
     use pendientes_core::raspberry::estreno::config_para_la_raspberry;
     let t = config_para_la_raspberry(
         "[google]\nclient_id='x'\nclient_secret='y'\ncorreo='yo@gmail.com'\n[excel]\nruta='C:\\V.xlsx'\nhoja='Datos'\n\
-         [avisos]\nntfy_tema='t'\n[resumen]\nprograma='C:\\claude.exe'\nmodelo='haiku'\n[rutas]\nrespaldos='C:\\r'\n\
+         [avisos]\nresumen='no'\n[resumen]\nprograma='C:\\claude.exe'\nmodelo='haiku'\n[rutas]\nrespaldos='C:\\r'\n\
          [enlaces]\nnavegador='C:\\n.exe'\n[raspberry]\ndestino='pi@x'\n",
     )
     .unwrap();
     assert!(!t.contains("C:"), "{t}");
     let cfg = Config::desde_toml(&t, std::path::Path::new("/x")).unwrap();
     assert!(cfg.excel.remoto && cfg.raspberry.is_none());
-    assert_eq!(cfg.avisos.ntfy_tema.as_deref(), Some("t"));
+    assert_eq!(
+        cfg.avisos.resumen,
+        pendientes_core::config::AvisoResumen::No
+    );
     assert_eq!(cfg.excel.hoja, "Datos");
 }
 

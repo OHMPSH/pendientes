@@ -17,7 +17,7 @@
 //!   motor estado   resumen de la última corrida
 //!   motor reprocesar  vuelve a revisar los últimos días con las reglas actuales
 //!   motor excel    abre el Excel
-//!   motor probar-aviso  manda un aviso de prueba al celular (la app y ntfy)
+//!   motor probar-aviso  manda un aviso de prueba a la app del teléfono
 //!   motor avisos-telefono  a qué teléfonos avisar (lo usa la laptop; nunca en pantalla)
 //!   motor revisar  correos por revisar con filas sugeridas del Excel
 //!   motor asignar <#> <fila>  aplica el estado del correo a esa fila (cierres → Excel)
