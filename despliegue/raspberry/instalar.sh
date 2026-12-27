@@ -10,7 +10,7 @@ install -m 755 motor /usr/local/bin/motor
 install -d -m 700 /etc/pendientes
 install -m 644 pendientes@.service pendientes-run.timer /etc/systemd/system/
 install -m 644 pendientes-telefono.socket pendientes-telefono@.service \
-               entrada-telefono.socket entrada-telefono.service /etc/systemd/system/
+               entrada-telefono.socket entrada-telefono.service pendientes-pedido.path /etc/systemd/system/
 # El resumen ya no tiene su propio reloj: lo hace pendientes-run.
 systemctl disable --now pendientes-resumen.timer 2>/dev/null || true
 rm -f /etc/systemd/system/pendientes-resumen.timer

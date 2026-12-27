@@ -1,6 +1,7 @@
 //! La visita del teléfono: vincular, entrar solo con llave, ver los datos y guardar cambios.
 
 use pendientes_core::db::{Db, PendienteGuardar};
+use pendientes_core::resumen_dia;
 use pendientes_core::telefono::acceso::Accesos;
 use pendientes_core::telefono::{atender, ruta_accesos};
 use serde_json::{Value, json};
@@ -235,4 +236,70 @@ fn pedidos_raros_no_tumban_nada() {
         let salida = String::from_utf8_lossy(&salida);
         assert!(salida.starts_with("HTTP/1.1 400"), "{salida}");
     }
+}
+
+#[test]
+fn el_resumen_se_pide_una_sola_vez_aunque_se_oprima_varias() {
+    let p = Prueba::nueva();
+    let llave = p.vinculado();
+    let archivo = p.base.with_file_name("pedir-resumen");
+    let datos = |ahora: i64| -> Value {
+        let pedido = format!(
+            "GET /datos HTTP/1.0\r\nX-Pendientes: 1\r\nCookie: __Host-pendientes={llave}\r\n\r\n"
+        );
+        serde_json::from_str(&p.crudo(pedido.as_bytes(), ahora).1).unwrap()
+    };
+    // Ver los datos no pide nada: Claude solo se usa con el botón.
+    assert_eq!(datos(AHORA)["haciendo"], json!(false));
+    assert!(!archivo.exists());
+    assert!(
+        p.pedir("POST", "/resumen", "x", "")
+            .0
+            .starts_with("HTTP/1.1 401")
+    );
+    assert!(!archivo.exists());
+
+    assert!(
+        p.pedir("POST", "/resumen", &llave, "")
+            .0
+            .starts_with("HTTP/1.1 200")
+    );
+    assert_eq!(
+        std::fs::read_to_string(&archivo).unwrap(),
+        AHORA.to_string()
+    );
+    std::fs::write(&archivo, (AHORA - 5).to_string()).unwrap();
+    p.pedir("POST", "/resumen", &llave, "");
+    assert_eq!(
+        std::fs::read_to_string(&archivo).unwrap(),
+        (AHORA - 5).to_string()
+    );
+    assert_eq!(datos(AHORA)["haciendo"], json!(true));
+
+    // Llegó el resumen, o pasó demasiado tiempo: se puede volver a pedir.
+    assert_eq!(datos(AHORA + 300)["haciendo"], json!(false));
+    let r = resumen_dia::por_reglas(&p.db(), AHORA + 20).unwrap();
+    resumen_dia::guardar(&p.db(), &r, AHORA + 20).unwrap();
+    let d = datos(AHORA + 21);
+    assert_eq!(d["haciendo"], json!(false));
+    assert!(d["resumen"]["frase"].is_string());
+}
+
+#[test]
+fn deseos_desde_el_telefono() {
+    let p = Prueba::nueva();
+    let llave = p.vinculado();
+    let d = p.cambiar(
+        &llave,
+        json!([{"id": "d1", "tipo": "deseo_nuevo", "nombre": " Ir al mar ", "clase": "viaje"},
+               {"id": "d2", "tipo": "deseo_nuevo", "nombre": "x", "clase": "otra"}]),
+    );
+    assert_eq!(d["rechazados"].as_array().unwrap().len(), 1);
+    assert_eq!(d["deseos"][0]["nombre"], json!("Ir al mar"));
+    let id = d["deseos"][0]["id"].clone();
+    let d = p.cambiar(
+        &llave,
+        json!([{"id": "d3", "tipo": "deseo_cumplido", "deseo": id, "cumplido": true}]),
+    );
+    assert_eq!(d["deseos"][0]["cumplido"], json!(true));
 }

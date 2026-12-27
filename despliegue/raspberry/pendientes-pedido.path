@@ -1,0 +1,10 @@
+[Unit]
+Description=Pendientes: el teléfono pidió un resumen
+
+[Path]
+# La visita solo deja escrito cuándo lo pidió; aquí se corre el mismo resumen que pide la laptop.
+PathModified=/home/pi/.local/share/pendientes/pedir-resumen
+Unit=pendientes@redactar.service
+
+[Install]
+WantedBy=paths.target

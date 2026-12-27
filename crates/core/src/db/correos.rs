@@ -94,10 +94,10 @@ impl Db {
         Ok(filas.collect::<Result<_, _>>()?)
     }
 
-    /// Dirección del correo en Gmail, en la cuenta a la que llegó.
+    /// Identificador del correo en Gmail, la cuenta a la que llegó y su posición en el navegador.
     /// Los de antes de tener varias cuentas no la guardaron: son de la primera, la de trabajo.
-    pub fn enlace_gmail(&self, id: i64) -> Resultado<String> {
-        let (gmail_id, cuenta, posicion): (String, Option<String>, Option<i64>) = self
+    pub fn origen_gmail(&self, id: i64) -> Resultado<(String, Option<String>, Option<i64>)> {
+        let r: (String, Option<String>, Option<i64>) = self
             .conn
             .query_row(
                 "SELECT e.gmail_id, c.correo, c.posicion FROM eventos_correo e
@@ -109,9 +109,15 @@ impl Db {
             )
             .optional()?
             .ok_or_else(|| Error::NoExiste(format!("no existe el correo #{id}")))?;
-        if gmail_id.is_empty() || !gmail_id.bytes().all(|b| b.is_ascii_alphanumeric()) {
+        if r.0.is_empty() || !r.0.bytes().all(|b| b.is_ascii_alphanumeric()) {
             return Err(Error::Google("ese correo no tiene enlace".into()));
         }
+        Ok(r)
+    }
+
+    /// Dirección del correo en Gmail, en la cuenta a la que llegó.
+    pub fn enlace_gmail(&self, id: i64) -> Resultado<String> {
+        let (gmail_id, cuenta, posicion) = self.origen_gmail(id)?;
         // Con la posición elegida en Ajustes entra directo, sin selector.
         if let Some(p) = posicion {
             return Ok(format!(

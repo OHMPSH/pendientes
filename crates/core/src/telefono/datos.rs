@@ -1,24 +1,32 @@
 //! Lo que ve el teléfono, en un solo envío, y los cambios que puede hacer.
 
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::acceso::Accesos;
-use crate::db::{Db, PendienteGuardar};
+use crate::db::{Db, DeseoGuardar, PendienteGuardar};
 use crate::error::{Error, Resultado};
-use crate::mcp::{es_de_acceso, eventos, sin_digitos};
+use crate::mcp::{es_de_acceso, sin_digitos};
 use crate::raspberry::fallas;
 use crate::tiempo::{dia_de, dia_semana, iso};
 use crate::{resumen_dia, trabajo};
 
 const DIA: i64 = 86_400;
-/// Días de agenda y de correo que se mandan.
-const DIAS: i64 = 14;
+/// Calendario que se manda: el mes pasado y casi medio año adelante.
+const DIAS_ANTES: i64 = 62;
+const DIAS_DESPUES: i64 = 190;
+/// Un correo importante sin abrir sale en el resumen estos días.
+const DIAS_CORREO: i64 = 2;
 const CORREOS: usize = 40;
 const LARGO_TITULO: usize = 300;
+/// Lo que tarda, como mucho, un resumen pedido desde el teléfono.
+const ESPERA_RESUMEN: i64 = 240;
 
-/// Todo lo que muestra el teléfono. Sin montos del presupuesto ni el texto de correos de acceso.
-pub fn datos(db: &Db, ahora: i64) -> Resultado<Value> {
+/// Todo lo que muestra el teléfono. Sin montos del presupuesto ni el texto de los correos.
+pub fn datos(db: &Db, base: &Path, ahora: i64) -> Resultado<Value> {
     let hoy = dia_de(ahora).to_string();
     let con_trabajo = trabajo::con_trabajo(db)?;
     let pendientes: Vec<Value> = db
@@ -30,54 +38,134 @@ pub fn datos(db: &Db, ahora: i64) -> Resultado<Value> {
                    "prioridad": p.prioridad.clamp(1, 3), "lista": p.lista})
         })
         .collect();
-    let semana = dia_semana(&hoy);
+    let semana = dia_de(ahora - 6 * DIA).to_string();
     let habitos: Vec<Value> = db
         .habitos()?
         .into_iter()
-        .filter(|h| semana.is_some_and(|d| h.dias.contains(&d)))
         .map(|h| {
-            json!({"id": h.id, "nombre": h.nombre, "hora": h.hora, "hecho": h.hechos.contains(&hoy)})
+            let hechos: Vec<_> = h.hechos.into_iter().filter(|d| *d >= semana).collect();
+            json!({"id": h.id, "nombre": h.nombre, "hora": h.hora, "dias": h.dias, "hechos": hechos})
+        })
+        .collect();
+    let desde = dia_de(ahora - DIAS_ANTES * DIA).to_string();
+    let hasta = dia_de(ahora + DIAS_DESPUES * DIA).to_string();
+    let eventos: Vec<Value> = db
+        .eventos_calendario()?
+        .into_iter()
+        .filter(|e| e.fin >= desde && e.inicio < hasta)
+        .map(|e| {
+            json!({"titulo": e.titulo, "inicio": e.inicio, "fin": e.fin,
+                   "todo_el_dia": e.todo_el_dia, "lugar": e.ubicacion})
         })
         .collect();
     let pagos: Vec<Value> = db
-        .cobros_proximos(&hoy, DIAS)?
+        .cobros_proximos(&hoy, DIAS_DESPUES)?
         .into_iter()
         .map(|c| json!({"nombre": c.nombre, "dia": c.dia, "cancelar": c.cancelar}))
         .collect();
-    let desde = iso(ahora - DIAS * DIA);
+    let deseos: Vec<Value> = db
+        .deseos()?
+        .into_iter()
+        .map(|d| {
+            json!({"id": d.id, "nombre": d.nombre, "tipo": d.tipo, "nota": d.nota,
+                   "prioridad": d.prioridad, "cumplido": d.cumplido})
+        })
+        .collect();
+    let mut activas: Vec<_> = trabajo::postulaciones(db)?
+        .into_iter()
+        .filter(|v| v.activa)
+        .collect();
+    activas.sort_by(|a, b| b.actualizado_en.cmp(&a.actualizado_en));
+    let postulaciones: Vec<Value> = activas
+        .into_iter()
+        .map(|v| {
+            json!({"puesto": v.puesto, "empresa": v.empresa, "estado": v.estado,
+                   "plataforma": v.plataforma})
+        })
+        .collect();
+    let resumen = resumen_dia::guardado(db, ahora)?;
+    let mut ids: BTreeSet<i64> = BTreeSet::new();
+    if let Some(r) = &resumen {
+        ids.extend(r.explicacion.iter().flat_map(|p| &p.correos));
+        ids.extend(r.puntos.iter().flat_map(|p| &p.correos));
+    }
+    // Los importantes que nadie ha abierto y los que ponen una fecha en el calendario.
+    let recientes = iso(ahora - DIAS_CORREO * DIA);
     let correos: Vec<Value> = db
         .correos()?
         .into_iter()
         .filter(|c| !c.atendido && !(con_trabajo && c.categoria == "postulacion"))
-        // Uno con fecha límite por venir se queda aunque sea viejo.
-        .filter(|c| c.fecha >= desde || c.limite.as_deref().is_some_and(|l| l >= hoy.as_str()))
-        .take(CORREOS)
         .map(|c| {
+            let urgente = c.importante && !c.leido && c.fecha >= recientes;
+            (c, urgente)
+        })
+        .filter(|(c, urgente)| *urgente || c.limite.as_deref().is_some_and(|l| l >= hoy.as_str()))
+        .take(CORREOS)
+        .map(|(c, urgente)| {
+            ids.insert(c.id);
             let reservado = es_de_acceso(&c.asunto) || es_de_acceso(&c.extracto);
             json!({
-                "id": c.id, "fecha": c.fecha, "remitente": c.remitente, "categoria": c.categoria,
+                "id": c.id, "remitente": c.remitente, "categoria": c.categoria, "urgente": urgente,
                 "asunto": if reservado { sin_digitos(&c.asunto) } else { c.asunto },
-                "extracto": if reservado { String::new() } else { c.extracto },
-                "reservado": reservado, "limite": c.limite, "importante": c.importante,
-                "leido": c.leido, "conPendiente": c.con_pendiente,
+                "limite": c.limite, "conPendiente": c.con_pendiente,
             })
+        })
+        .collect();
+    // Con qué se abre cada uno en Gmail; el que no tenga enlace se queda sin botón.
+    let gmail: BTreeMap<String, Value> = ids
+        .into_iter()
+        .filter_map(|id| {
+            let (correo, cuenta, _) = db.origen_gmail(id).ok()?;
+            Some((id.to_string(), json!([correo, cuenta])))
         })
         .collect();
     let fallas: Vec<Value> = fallas::por_ver(db)?
         .into_iter()
         .map(|f| json!({"titulo": f.titulo(), "detalle": f.detalle, "sigue": f.hasta.is_none()}))
         .collect();
+    let haciendo = haciendo(resumen.as_ref().map(|r| r.hecho.as_str()), base, ahora);
     Ok(json!({
         "hoy": hoy,
-        "revisado": db.ultima_ejecucion()?.map(|(inicio, ..)| inicio),
-        "resumen": resumen_dia::guardado(db, ahora)?,
+        "resumen": resumen,
+        "haciendo": haciendo,
+        "conTrabajo": con_trabajo,
         "pendientes": pendientes,
         "habitos": habitos,
-        "eventos": eventos(db, ahora, DIAS)?,
+        "eventos": eventos,
         "pagos": pagos,
+        "deseos": deseos,
+        "postulaciones": postulaciones,
         "correos": correos,
+        "gmail": gmail,
         "fallas": fallas,
     }))
+}
+
+/// Al escribirse, systemd corre `motor redactar`, el mismo que usa la app de la laptop
+/// (`pendientes-pedido.path`). La visita no tiene red ni sesión para hacerlo ella.
+fn ruta_pedido(base: &Path) -> PathBuf {
+    base.with_file_name("pedir-resumen")
+}
+
+/// ¿Se pidió un resumen y todavía no llega? `hecho`: cuándo se hizo el último.
+fn haciendo(hecho: Option<&str>, base: &Path, ahora: i64) -> bool {
+    let pedido = std::fs::read_to_string(ruta_pedido(base))
+        .ok()
+        .and_then(|t| t.trim().parse::<i64>().ok());
+    pedido.is_some_and(|p| {
+        (0..ESPERA_RESUMEN).contains(&(ahora - p)) && hecho.is_none_or(|h| h < iso(p).as_str())
+    })
+}
+
+/// Pide el resumen a la Raspberry. Si ya se está haciendo no se pide otro: varios toques, o dos
+/// teléfonos, gastan una sola vez.
+pub fn pedir_resumen(db: &Db, base: &Path, ahora: i64) -> Resultado<()> {
+    let ultimo = resumen_dia::guardado(db, ahora)?;
+    if !haciendo(ultimo.as_ref().map(|r| r.hecho.as_str()), base, ahora) {
+        let ruta = ruta_pedido(base);
+        std::fs::write(&ruta, ahora.to_string()).map_err(|e| Error::archivo(&ruta, e))?;
+    }
+    Ok(())
 }
 
 /// Un cambio hecho en el teléfono. Dice cómo queda la cosa, no «cámbiala»: repetirlo no daña.
@@ -109,12 +197,17 @@ enum Que {
         dia: String,
         hecho: bool,
     },
-    CorreoAtendido {
+    /// Se abrió en Gmail.
+    CorreoLeido {
         correo: i64,
-        atendido: bool,
     },
-    CorreoPendiente {
-        correo: i64,
+    DeseoCumplido {
+        deseo: i64,
+        cumplido: bool,
+    },
+    DeseoNuevo {
+        nombre: String,
+        clase: String,
     },
     FallasVistas,
 }
@@ -217,10 +310,47 @@ fn uno(db: &Db, que: &Que, ahora: i64) -> Resultado<()> {
                 db.marcar_habito(*habito, dia)?;
             }
         }
-        Que::CorreoAtendido { correo, atendido } => db.atender_correo(*correo, *atendido)?,
-        Que::CorreoPendiente { correo } => {
-            db.pendiente_de_correo(*correo, ahora)?;
-            db.atender_correo(*correo, true)?;
+        Que::CorreoLeido { correo } => db.leer_correo(*correo)?,
+        Que::DeseoCumplido { deseo, cumplido } => {
+            let d = db
+                .deseos()?
+                .into_iter()
+                .find(|d| d.id == *deseo)
+                .ok_or_else(|| Error::NoExiste(format!("no existe el deseo #{deseo}")))?;
+            db.guardar_deseo(
+                &DeseoGuardar {
+                    id: Some(d.id),
+                    nombre: d.nombre,
+                    tipo: d.tipo,
+                    precio: d.precio,
+                    enlace: d.enlace,
+                    prioridad: d.prioridad,
+                    nota: d.nota,
+                    cumplido: *cumplido,
+                },
+                ahora,
+            )?;
+        }
+        Que::DeseoNuevo { nombre, clase } => {
+            let nombre: String = nombre.trim().chars().take(LARGO_TITULO).collect();
+            if nombre.is_empty()
+                || !["comprar", "viaje", "aprender", "meta"].contains(&clase.as_str())
+            {
+                return Err(Error::Revision("Escribe qué deseas.".into()));
+            }
+            db.guardar_deseo(
+                &DeseoGuardar {
+                    id: None,
+                    nombre,
+                    tipo: clase.clone(),
+                    precio: None,
+                    enlace: String::new(),
+                    prioridad: 2,
+                    nota: String::new(),
+                    cumplido: false,
+                },
+                ahora,
+            )?;
         }
         Que::FallasVistas => fallas::vistas(db)?,
     }

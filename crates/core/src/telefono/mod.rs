@@ -223,7 +223,7 @@ fn responder(p: &Pedido, base: &Path, ahora: i64) -> Resultado<Respuesta> {
                 Respuesta::error("401 Unauthorized", "Este dispositivo no está vinculado.")
             })
         }
-        ("GET", "/datos") | ("POST", "/cambios") if p.propio => {
+        ("GET", "/datos") | ("POST", "/cambios" | "/resumen") if p.propio => {
             let accesos = accesos()?;
             let llave = p.llave.as_deref().unwrap_or_default();
             if !accesos.validar(llave, ahora)? {
@@ -232,10 +232,13 @@ fn responder(p: &Pedido, base: &Path, ahora: i64) -> Resultado<Respuesta> {
                     "Este dispositivo no está vinculado.",
                 ));
             }
-            let mut r = if p.metodo == "GET" {
-                enviar(&Db::abrir_lectura(base)?, p, ahora)?
-            } else {
-                cambiar(base, &accesos, p, ahora)?
+            let mut r = match p.ruta.as_str() {
+                "/datos" => enviar(base, p, ahora)?,
+                "/resumen" => {
+                    datos::pedir_resumen(&Db::abrir_lectura(base)?, base, ahora)?;
+                    Respuesta::json("200 OK", json!({}))
+                }
+                _ => cambiar(base, &accesos, p, ahora)?,
             };
             r.extra.push_str(&galleta(llave, DURACION));
             Ok(r)
@@ -278,8 +281,10 @@ fn con_etiqueta(p: &Pedido, cache: &str, tipo: &'static str, cuerpo: Vec<u8>) ->
     }
 }
 
-fn enviar(db: &Db, p: &Pedido, ahora: i64) -> Resultado<Respuesta> {
-    let cuerpo = datos::datos(db, ahora)?.to_string().into_bytes();
+fn enviar(base: &Path, p: &Pedido, ahora: i64) -> Resultado<Respuesta> {
+    let cuerpo = datos::datos(&Db::abrir_lectura(base)?, base, ahora)?
+        .to_string()
+        .into_bytes();
     // private: lo guarda la página, nunca un intermediario.
     Ok(con_etiqueta(
         p,
@@ -298,7 +303,7 @@ fn cambiar(base: &Path, accesos: &Accesos, p: &Pedido, ahora: i64) -> Resultado<
     };
     let db = Db::abrir(base)?;
     let rechazados = datos::aplicar(&db, accesos, &cambios, ahora)?;
-    let mut todo = datos::datos(&db, ahora)?;
+    let mut todo = datos::datos(&db, base, ahora)?;
     todo["rechazados"] = json!(rechazados);
     Ok(Respuesta::json("200 OK", todo))
 }
