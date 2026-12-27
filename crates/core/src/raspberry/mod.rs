@@ -55,16 +55,30 @@ pub struct Raspberry {
     pub dashboard_fuera: Option<String>,
 }
 
+/// Sin un código completo, la dirección sola: el navegador pedirá escribirlo.
+fn con_codigo(url: &str, codigo: &str) -> String {
+    let codigo: String = codigo.chars().filter(char::is_ascii_digit).collect();
+    if codigo.len() == 8 {
+        format!("{url}#vincular={codigo}")
+    } else {
+        url.to_string()
+    }
+}
+
 fn es_web(url: &str) -> bool {
     url.starts_with("http://") || url.starts_with("https://")
 }
 
 impl Raspberry {
     /// Dirección de su dashboard desde donde está la laptop ahora. Fuera de casa, la IP local
-    /// podría ser de otro equipo.
+    /// podría ser de otro equipo; ahí lleva un código de un solo uso, por si el navegador todavía
+    /// no está vinculado. Va después de `#`, que el navegador no manda por la red.
     pub fn dashboard(&self) -> String {
         match &self.dashboard_fuera {
-            Some(d) if es_web(d) && !self.en_casa() => d.clone(),
+            Some(d) if es_web(d) && !self.en_casa() => {
+                let codigo = self.telefono("vincular-telefono").unwrap_or_default();
+                con_codigo(d, &codigo)
+            }
             _ => self.dashboard_de_casa(),
         }
     }
@@ -245,4 +259,19 @@ pub fn atender(db: &mut Db, mut entrada: impl Read, mut salida: impl Write) -> R
     salida.write_all(&db.a_bytes()?)?;
     salida.flush()?;
     Ok(())
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::con_codigo;
+
+    #[test]
+    fn el_codigo_va_despues_del_gato() {
+        let u = "https://ejemplo.ts.net/raspberry/";
+        assert_eq!(
+            con_codigo(u, "0012 3456\n"),
+            format!("{u}#vincular=00123456")
+        );
+        assert_eq!(con_codigo(u, ""), u);
+    }
 }

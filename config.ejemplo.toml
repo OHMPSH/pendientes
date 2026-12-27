@@ -58,4 +58,4 @@ respaldos = 5
 # fuera = "pi@100.64.0.10"
 # Opcional: su página web, si no es https:// con la misma dirección.
 # dashboard = "http://192.168.1.50:8080"
-# dashboard_fuera = "https://ejemplo.ts.net"
+# dashboard_fuera = "https://ejemplo.ts.net/raspberry/"

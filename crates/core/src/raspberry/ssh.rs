@@ -64,9 +64,9 @@ impl Raspberry {
         leer(salida)
     }
 
-    /// ¿La laptop está en la misma red que ella? Lo pregunta en ese momento.
+    /// ¿Contesta en la dirección de casa? Lo pregunta en ese momento.
     pub(super) fn en_casa(&self) -> bool {
-        self.ssh("true", Vec::new()).is_err() || !FUERA.load(Ordering::Relaxed)
+        self.ssh("true", Vec::new()).is_ok() && !FUERA.load(Ordering::Relaxed)
     }
 
     fn intento(&self, destino: &str, orden: &str, entrada: Vec<u8>) -> Resultado<Output> {
