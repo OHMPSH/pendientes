@@ -6,10 +6,10 @@ pub mod estreno;
 pub mod fallas;
 pub mod monitoreo;
 pub mod sola;
+mod ssh;
 
 use std::io::{Read, Write};
 use std::path::PathBuf;
-use std::process::{Command, Stdio};
 
 use serde::Deserialize;
 
@@ -36,70 +36,44 @@ const EXCEL_VISTO: &str = "excel_visto";
 pub const ULTIMO: &str = "ultimo_cambio";
 /// Marca de la base que se pasó a la Raspberry.
 const BASE: &str = "base_principal";
-/// Códigos de salida que significan «ahí no hay motor»: `ssh` no se conectó (255), o la
-/// Raspberry contesta pero ya no tiene el programa (126 y 127).
-const SIN_MOTOR: [i32; 3] = [255, 126, 127];
 
 /// `[raspberry]` en config.toml.
 #[derive(Debug, Clone, Deserialize)]
 pub struct Raspberry {
     /// "usuario@dirección".
     pub destino: String,
+    /// Dirección fuera de casa (la de su red privada de Tailscale). Se prueba si `destino` no
+    /// contesta; debe ser la misma Raspberry.
+    pub fuera: Option<String>,
     /// Clave privada de SSH; sin ella, la predeterminada.
     pub clave: Option<PathBuf>,
     /// config.toml de la Raspberry, si no es el de siempre (pruebas).
     pub config: Option<String>,
     /// Dirección de su dashboard web, si no es https:// y la misma de `destino`.
     pub dashboard: Option<String>,
+    /// La misma página, desde fuera de casa.
+    pub dashboard_fuera: Option<String>,
+}
+
+fn es_web(url: &str) -> bool {
+    url.starts_with("http://") || url.starts_with("https://")
 }
 
 impl Raspberry {
+    /// Dirección de su dashboard desde donde está la laptop ahora. Fuera de casa, la IP local
+    /// podría ser de otro equipo.
     pub fn dashboard(&self) -> String {
-        match &self.dashboard {
-            Some(d) if d.starts_with("http://") || d.starts_with("https://") => d.clone(),
-            _ => {
-                let equipo = self.destino.rsplit('@').next().unwrap_or_default();
-                format!("https://{equipo}")
-            }
+        match &self.dashboard_fuera {
+            Some(d) if es_web(d) && !self.en_casa() => d.clone(),
+            _ => self.dashboard_de_casa(),
         }
     }
 
-    /// Corre una orden en la Raspberry y devuelve lo que escribió.
-    fn ssh(&self, orden: &str, entrada: Vec<u8>) -> Resultado<Vec<u8>> {
-        let mut c = Command::new("ssh");
-        c.args(["-T", "-C", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5"]);
-        c.args(["-o", "ServerAliveInterval=5", "-o", "ServerAliveCountMax=3"]);
-        if let Some(clave) = &self.clave {
-            c.arg("-i").arg(clave);
+    pub fn dashboard_de_casa(&self) -> String {
+        match &self.dashboard {
+            Some(d) if es_web(d) => d.clone(),
+            _ => format!("https://{}", ssh::equipo(&self.destino)),
         }
-        c.args(["--", &self.destino, orden])
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped());
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            // CREATE_NO_WINDOW: sin consola parpadeando.
-            c.creation_flags(0x0800_0000);
-        }
-        let mut hijo = c
-            .spawn()
-            .map_err(|e| Error::Raspberry(format!("no se pudo usar ssh: {e}")))?;
-        let dentro = hijo.stdin.take();
-        // Escribir va en otro hilo: así ninguna tubería llena detiene a la otra.
-        let escribe = std::thread::spawn(move || dentro.map(|mut d| d.write_all(&entrada)));
-        let salida = hijo.wait_with_output()?;
-        let _ = escribe.join();
-        if salida.status.success() {
-            return Ok(salida.stdout);
-        }
-        if salida.status.code().is_some_and(|c| SIN_MOTOR.contains(&c)) {
-            return Err(Error::SinRaspberry);
-        }
-        let texto = String::from_utf8_lossy(&salida.stderr);
-        Err(Error::Raspberry(
-            texto.trim().lines().last().unwrap_or("falló").to_string(),
-        ))
     }
 
     fn motor(&self, comando: &str) -> String {

@@ -252,6 +252,68 @@ fn al_reconectar_se_junta_lo_de_las_dos() {
     assert!(sola::sin_juntar(&laptop).unwrap().is_empty());
 }
 
+/// Lo mismo anotado en el teléfono (que usa la base de la Raspberry) y en la laptop queda una vez.
+#[test]
+fn lo_mismo_en_los_dos_lados_no_se_duplica() {
+    let pi = RefCell::new(Db::en_memoria().unwrap());
+    let ya = pendiente("Ya estaba");
+    pi.borrow().guardar_pendiente(&ya, AHORA).unwrap();
+    correo(&pi.borrow(), "g1");
+    let mut laptop = pi.borrow().clon().unwrap();
+
+    let g = laptop.correos().unwrap()[0].id;
+    sola::cambiar(&mut laptop, sin_red, |d| {
+        d.pendiente_de_correo(g, AHORA + 9)
+    })
+    .unwrap();
+    let pan = sola::cambiar(&mut laptop, sin_red, |d| {
+        d.guardar_pendiente(&pendiente("Pan"), AHORA + 9)
+    })
+    .unwrap();
+    sola::cambiar(&mut laptop, sin_red, |d| {
+        let mut p = pendiente("Pan");
+        p.id = Some(pan);
+        p.hecho = true;
+        d.guardar_pendiente(&p, AHORA + 10)
+    })
+    .unwrap();
+    // Dos iguales a propósito en la laptop: se respetan.
+    for _ in 0..2 {
+        let doble = pendiente("Doble");
+        sola::cambiar(&mut laptop, sin_red, |d| d.guardar_pendiente(&doble, AHORA)).unwrap();
+    }
+    sola::cambiar(&mut laptop, sin_red, |d| d.guardar_pendiente(&ya, AHORA)).unwrap();
+    // Mismo título con otra nota: no es lo mismo, no se pierde ninguno.
+    let mut nota = pendiente("Luz");
+    nota.notas = "Laptop".into();
+    sola::cambiar(&mut laptop, sin_red, |d| d.guardar_pendiente(&nota, AHORA)).unwrap();
+
+    pi.borrow().pendiente_de_correo(g, AHORA + 5).unwrap();
+    for t in ["Pan", "Luz"] {
+        pi.borrow()
+            .guardar_pendiente(&pendiente(t), AHORA + 5)
+            .unwrap();
+    }
+    sola::juntar(&mut laptop, canal(&pi)).unwrap();
+    for db in [&*pi.borrow(), &laptop] {
+        assert_eq!(
+            titulos(db),
+            [
+                "Correo g1",
+                "Doble",
+                "Doble",
+                "Luz",
+                "Luz",
+                "Pan",
+                "Ya estaba",
+                "Ya estaba"
+            ]
+        );
+        let p = db.pendientes().unwrap();
+        assert!(p.iter().any(|p| p.titulo == "Pan" && p.hecho));
+    }
+}
+
 /// Se aplicó pero la respuesta se perdió: no se duplica, ni al trabajar sola ni al juntar.
 #[test]
 fn una_respuesta_perdida_no_duplica() {

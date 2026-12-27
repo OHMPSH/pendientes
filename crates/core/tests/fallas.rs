@@ -71,7 +71,7 @@ fn direccion_del_dashboard() {
     let leer = |t: &str| {
         toml::from_str::<pendientes_core::raspberry::Raspberry>(t)
             .unwrap()
-            .dashboard()
+            .dashboard_de_casa()
     };
     let base = "destino = \"pi@192.168.1.50\"\n";
     assert_eq!(leer(base), "https://192.168.1.50");

@@ -44,6 +44,32 @@ fn unica(tabla: &str) -> bool {
     )
 }
 
+/// Lo que se puede anotar igual en el teléfono y en la laptop sin querer dos. Los movimientos no:
+/// dos gastos iguales el mismo día pueden ser de verdad.
+fn sin_gemelas(tabla: &str) -> bool {
+    matches!(
+        tabla,
+        "pendientes" | "deseos" | "habitos" | "apartados" | "suscripciones" | "deudas"
+    )
+}
+
+/// Filas con los mismos datos, sin contar su número ni cuándo se crearon.
+fn iguales(db: &Db, tabla: &str, cols: &[String], v: &[Value]) -> Resultado<Vec<i64>> {
+    let (mut donde, mut valores) = (Vec::new(), Vec::new());
+    for (c, x) in cols.iter().zip(v) {
+        if !matches!(c.as_str(), "id" | "creado_en") {
+            donde.push(format!("\"{c}\" IS ?"));
+            valores.push(a_sql(x));
+        }
+    }
+    let mut st = db.conn.prepare(&format!(
+        "SELECT rowid FROM \"{tabla}\" WHERE {} ORDER BY rowid DESC",
+        donde.join(" AND ")
+    ))?;
+    let f = st.query_map(params_from_iter(valores), |f| f.get(0))?;
+    Ok(f.collect::<Result<_, _>>()?)
+}
+
 struct Junta<'a> {
     laptop: &'a Db,
     base: &'a Db,
@@ -124,6 +150,34 @@ impl Junta<'_> {
         Ok(hallada)
     }
 
+    /// La misma cosa ya anotada en la Raspberry mientras no había conexión. Si la laptop tiene otras
+    /// iguales, esas ya estaban o son a propósito: tiene que haber más allá que aquí.
+    fn gemela(&mut self, tabla: &str, id: i64, v: &[Value]) -> Resultado<bool> {
+        if !sin_gemelas(tabla) {
+            return Ok(false);
+        }
+        let cols = columnas(self.base, tabla)?;
+        let alla = iguales(self.base, tabla, &cols, &self.traducir(tabla, &cols, v)?)?;
+        let otras = iguales(self.laptop, tabla, &cols, v)?
+            .into_iter()
+            .filter(|f| *f != id)
+            .count();
+        if alla.len() <= otras {
+            return Ok(false);
+        }
+        let usadas: Vec<i64> = self
+            .filas
+            .iter()
+            .filter(|((t, _), _)| t == tabla)
+            .map(|(_, f)| *f)
+            .collect();
+        let Some(f) = alla.into_iter().find(|f| !usadas.contains(f)) else {
+            return Ok(false);
+        };
+        self.filas.insert((tabla.to_string(), id), f);
+        Ok(true)
+    }
+
     fn agregar(&mut self, tabla: &str, fila: i64, v: &[Value]) -> Resultado<()> {
         let cols = columnas(self.base, tabla)?;
         let v = self.traducir(tabla, &cols, v)?;
@@ -187,6 +241,7 @@ impl Junta<'_> {
                 };
                 match igual {
                     Some(f) => self.actualizar(t, f, None, v)?,
+                    None if self.gemela(t, c.fila, v)? => {}
                     None => self.agregar(t, c.fila, v)?,
                 }
             }
