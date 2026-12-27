@@ -15,9 +15,7 @@ use pendientes_core::modelo::NivelAviso;
 use pendientes_core::raspberry::{self, Raspberry, fallas};
 use pendientes_core::reglas::MotorReglas;
 use pendientes_core::resumen_dia::{self, ResumenDia};
-use pendientes_core::{
-    Error, Resultado, corrida, horario, navegador, redactar, secretos, texto, tiempo,
-};
+use pendientes_core::{Error, Resultado, corrida, horario, navegador, redactar, secretos, tiempo};
 
 use crate::{celular, cuentas, notificar, registro};
 
