@@ -433,6 +433,29 @@ pub fn aviso_falla(config: &Path, extra: &[String]) -> Resultado<()> {
     fallas::marcar_avisada(&db, id)
 }
 
+/// `motor aviso-directo <id> <título> <cuerpo>`: el último recurso del monitoreo cuando
+/// `aviso-falla` no pudo. No abre la base principal, solo la de los teléfonos. Lleva el mismo id
+/// que `aviso-falla`: si salieron los dos, en el teléfono queda uno. Falla si a nadie le llegó.
+pub fn aviso_directo(config: &Path, extra: &[String]) -> Resultado<()> {
+    let [id, titulo, cuerpo] = extra else {
+        return Err(Error::Aviso(
+            "uso: motor aviso-directo <id> <título> <cuerpo>".into(),
+        ));
+    };
+    let m = push::Mensaje {
+        id: &ntfy::id_de(&["falla", id]),
+        titulo,
+        cuerpo,
+    };
+    if celular::avisar(&Config::cargar(config)?, &m)? {
+        Ok(())
+    } else {
+        Err(Error::Aviso(
+            "ningún teléfono tiene activadas las notificaciones".into(),
+        ))
+    }
+}
+
 /// Vuelve a revisar los últimos días con las reglas actuales: respalda la base,
 /// empieza una nueva y no muestra notificaciones de correos viejos.
 pub fn reprocesar(config: &Path) -> Resultado<()> {

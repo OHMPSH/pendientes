@@ -8,6 +8,6 @@ rm -f /etc/systemd/system/pendientes@.service /etc/systemd/system/pendientes-run
       /etc/systemd/system/pendientes-telefono.socket /etc/systemd/system/pendientes-telefono@.service \
       /etc/systemd/system/entrada-telefono.socket /etc/systemd/system/entrada-telefono.service \
       /etc/systemd/system/pendientes-pedido.path \
-      /usr/local/bin/motor
+      /usr/local/bin/motor /usr/local/bin/motor-anterior
 systemctl daemon-reload
 echo "Motor quitado. Siguen en su lugar /etc/pendientes, ~/.config/pendientes y ~/.local/share/pendientes."

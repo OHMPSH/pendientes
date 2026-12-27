@@ -71,6 +71,7 @@ Centro personal de seguimiento de postulaciones. Motor en Rust; app Tauri en la 
   eventos y el reporte de las 8:50). Solo lectura; esos archivos los escribe otro programa, fuera de este repo.
 - Fallas de la Raspberry (`raspberry/fallas.rs`): su monitoreo decide qué es una falla y la escribe en `~/monitoreo/fallas.json`
   (versión 1); `motor aviso-falla <id>` la guarda y la manda por ntfy una sola vez. Nunca se avisa si todo está bien ni cuando se arregla.
+  Si falla, el monitoreo usa `motor aviso-directo <id> <título> <cuerpo>` (solo abre `telefono.db`), y si el motor está dañado, `/usr/local/bin/motor-anterior`, que guarda `instalar.sh`.
 - Teléfono (`crates/core/src/telefono/`): página web en la Raspberry detrás de Nginx y Tailscale Funnel. Nunca manda
   el texto de los correos, no guarda cambios sin conexión, solo usa Claude con el botón «Actualizar» (`pendientes-pedido.path`) y solo contesta a teléfonos vinculados (`telefono.db`, solo huellas de las llaves).
   Presupuesto (`dinero.rs`, `web/presupuesto.js`): viaja solo el mes y lo ya sumado; desde ahí se anotan movimientos y abonos, lo demás se edita en la laptop.

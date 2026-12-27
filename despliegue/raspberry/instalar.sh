@@ -6,6 +6,10 @@ set -eu
 [ "$(id -u)" = 0 ] || { echo "Falta sudo." >&2; exit 1; }
 [ "$(uname -m)" = aarch64 ] || { echo "Esto no es una Raspberry de 64 bits." >&2; exit 1; }
 cd "$(dirname "$0")"
+# La versión que estaba se queda como motor-anterior: con ella avisa el monitoreo si la nueva falla.
+if [ -x /usr/local/bin/motor ] && ! cmp -s motor /usr/local/bin/motor; then
+  cp -p /usr/local/bin/motor /usr/local/bin/motor-anterior
+fi
 install -m 755 motor /usr/local/bin/motor
 install -d -m 700 /etc/pendientes
 install -m 644 pendientes@.service pendientes-run.timer /etc/systemd/system/
