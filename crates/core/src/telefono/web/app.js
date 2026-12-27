@@ -387,27 +387,25 @@ const filaCita = (c) => {
   );
 };
 
-/** Abre el correo en la app de Gmail, en la cuenta a la que llegó. Si el teléfono no puede, en su página. */
+/** Abre la app de Gmail. Ella no deja que otra le abra un correo exacto (esa entrada pide un permiso que solo
+    tienen las apps de Google), así que el correo sigue aquí hasta que se lea. Fuera de Android, abre su página. */
 function enGmail(d, ids) {
   const id = (ids || []).find((x) => d.gmail[x]);
   if (!id) return null;
+  if (/Android/.test(navigator.userAgent)) {
+    // Si no se puede, regresa aquí y lo dice; nunca manda al navegador.
+    const aqui = encodeURIComponent(location.href.split("#")[0] + "#sin-gmail");
+    return h("a.boton.gmail", { href: `intent:#Intent;action=android.intent.action.MAIN;package=com.google.android.gm;S.browser_fallback_url=${aqui};end` }, icono("mail", 20), "Abrir Gmail");
+  }
   const [correo, cuenta] = d.gmail[id];
-  const quien = encodeURIComponent(cuenta || "");
-  const pagina = `https://accounts.google.com/AccountChooser?Email=${quien}&continue=${encodeURIComponent(`https://mail.google.com/mail/#all/${correo}`)}`;
-  const app = `intent://mail.google.com/mail/u/?authuser=${quien}#all/${correo}#Intent;scheme=https;package=com.google.android.gm;S.browser_fallback_url=${encodeURIComponent(pagina)};end`;
-  const android = /Android/.test(navigator.userAgent);
-  return h(
-    "a.boton.gmail",
-    {
-      href: android ? app : pagina,
-      target: android ? null : "_blank",
-      rel: "noreferrer",
-      // Después de abrirlo: si se redibuja antes, el enlace se pierde.
-      onclick: () => setTimeout(() => sinRed() || cambiar({ tipo: "correo_leido", correo: id }), 0),
-    },
-    icono("mail", 20),
-    "Abrir en Gmail",
-  );
+  const pagina = `https://accounts.google.com/AccountChooser?Email=${encodeURIComponent(cuenta || "")}&continue=${encodeURIComponent(`https://mail.google.com/mail/#all/${correo}`)}`;
+  // Después de abrirlo: si se redibuja antes, el enlace se pierde.
+  return h("a.boton.gmail", { href: pagina, target: "_blank", rel: "noreferrer", onclick: () => setTimeout(() => sinRed() || cambiar({ tipo: "correo_leido", correo: id }), 0) }, icono("mail", 20), "Abrir en Gmail");
+}
+function sinGmail() {
+  if (location.hash !== "#sin-gmail") return;
+  history.replaceState(null, "", "#hoy");
+  avisar("No se pudo abrir la app de Gmail.");
 }
 
 // --- Pantallas --------------------------------------------------------------------------------
@@ -467,12 +465,12 @@ function hoy(d) {
   const deHoy = citas(d).filter((c) => c.dia === diaLocal() && c.pendiente === undefined && !(c.fin && new Date(c.fin) < ya));
   const habitos = d.habitos.filter(tocaHoy);
   return [
-    dashboard(),
-    invitarAvisos(d),
     h("section", null, ...partes),
+    invitarAvisos(d),
     seccion("Por hacer", urgentes.length, urgentes.length ? lista(urgentes.map(filaPendiente)) : vacio("Nada vence hoy", "Lo que tenga fecha de hoy, o ya haya vencido, aparecerá aquí.")),
     deHoy.length > 0 && seccion("En tu calendario", 0, lista(deHoy.map(filaCita))),
     habitos.length > 0 && seccion("Rutina", `${habitos.filter(hechoHoy).length} de ${habitos.length}`, lista(habitos.map(filaHabito))),
+    dashboard(),
   ];
 }
 
@@ -829,7 +827,7 @@ function pintar() {
   scrollTo(0, y);
 }
 
-addEventListener("popstate", pintar);
+addEventListener("popstate", () => (sinGmail(), pintar()));
 addEventListener("online", sincronizar);
 let visto = Date.now();
 document.addEventListener("visibilitychange", () => {
@@ -860,6 +858,7 @@ const codigoDeLaptop = /^#vincular=(\d{8})$/.exec(location.hash);
 if (codigoDeLaptop) vincularSolo(codigoDeLaptop[1]);
 else if (location.hash === "#resumen") abrirResumen();
 else {
+  sinGmail();
   pintar();
   sincronizar();
 }
