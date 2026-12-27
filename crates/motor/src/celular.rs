@@ -93,7 +93,10 @@ mod laptop {
 
     pub fn refrescar(r: &Raspberry) -> Resultado<()> {
         let ahora = tiempo::ahora();
-        if guardada()?.is_some_and(|(cuando, _)| (0..REFRESCAR).contains(&(ahora - cuando))) {
+        // Sin teléfonos se vuelve a pedir: puede que se acaben de activar las notificaciones.
+        if guardada()?.is_some_and(|(cuando, c)| {
+            !c.destinos.is_empty() && (0..REFRESCAR).contains(&(ahora - cuando))
+        }) {
             return Ok(());
         }
         let canal = Canal::de_texto(&r.telefono("avisos-telefono")?)?;
